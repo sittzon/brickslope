@@ -1,7 +1,9 @@
 # Brickslope
 
-A tiny brick ski resort you can play in any modern browser and install as an app. Watch the resort run, tap a guest
-to ride as them, and help fallen skiers back on their feet. Your best number of assists is saved on the device.
+A brick ski resort you can play in any modern browser and install as an app: two peaks, three chairlifts (Summit
+Express, East Peak, West Bowl), nine runs from green to black plus an off-piste line, and 180 guests skiing, queueing,
+riding and taking breaks at the lodge. Tap a guest to ride as them, and help fallen skiers back on their feet. Your
+best number of assists is saved on the device.
 
 Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as a git subtree:
 
