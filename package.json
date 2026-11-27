@@ -1,0 +1,14 @@
+{
+  "name": "brickslope",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny brick ski resort, as an installable PWA served by the fieldkit engine",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "DEV=1 node server.js",
+    "icons": "node scripts/make-icons.js",
+    "test": "node --test test/*.test.js"
+  }
+}

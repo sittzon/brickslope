@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0F172A"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Brickslope"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="A tiny brick ski resort: ride as any guest and help fallen skiers back up.">
+<title>Brickslope</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0F172A;color:#fff;font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
+.glass{background:rgba(15,23,42,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px}
+button,select{font:inherit;color:#fff;background:rgba(255,255,255,.08);border:0;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{background:#F97316;color:#0F172A;font-weight:650}
+#top{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));right:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}#statBox{padding:10px 14px;font-weight:600}#stat{white-space:nowrap}
+#tools{display:flex;gap:4px;padding:4px;align-items:center}#tools select{min-height:40px}
+#help{background:#F97316;color:#0F172A;font-weight:700;padding:0 14px}#fpsN{color:#94A3B8;font-size:12px;padding:0 6px}
+#isoCtl{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:4px;padding:4px}
+#isoCtl button{width:44px;padding:0;font-size:18px}
+#hint{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;font-size:13px;color:#CBD5E1;white-space:nowrap;max-width:calc(100vw - 230px);overflow:hidden;text-overflow:ellipsis}
+#card{position:fixed;width:264px;padding:14px;display:flex;flex-direction:column;gap:6px}#card[hidden]{display:none}
+#cardName{font-size:20px;font-weight:700}#cardAct{color:#FDBA74;font-weight:600}#cardSkill{color:#CBD5E1;font-size:13px}
+#cardGo{background:#F97316;color:#0F172A;font-weight:700;margin-top:6px}#cardX{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0}
+#labels{position:fixed;inset:0;pointer-events:none}.lab{position:absolute;transform:translate(-50%,-100%);padding:5px 10px;border-radius:999px;background:#F97316;color:#0F172A;font-weight:700;font-size:13px;white-space:nowrap}
+.lab.tip{background:rgba(15,23,42,.85);color:#fff;font-weight:600;box-shadow:0 0 0 2px #22D3EE}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:10px 16px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+#fpsHud{display:none}body.fps #fpsHud{display:block}body.fps #isoCtl,body.fps #hint,body.fps #card{display:none}
+#who{position:fixed;left:max(10px,env(safe-area-inset-left));top:64px;padding:10px 14px;font-weight:650}
+#bLeave{position:fixed;right:max(10px,env(safe-area-inset-right));top:64px;background:rgba(15,23,42,.78);font-weight:650}
+#speedo{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 16px;display:flex;align-items:baseline;gap:6px}
+#spd{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums}
+#bAct{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#F97316;color:#0F172A;font-weight:750;min-height:52px;padding:0 20px;border-radius:14px}
+#bAct[hidden]{display:none}#keys{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 14px;color:#CBD5E1;font-size:13px;line-height:1.6}
+#touch{display:none}.short{display:none}
+@media (max-width:700px){.long{display:none}.short{display:inline}#hint{left:max(10px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 220px)}#stat{white-space:normal;font-size:12px}body.fps #tools,body.fps #help{display:none}#tools{flex-wrap:wrap}}
+@media (pointer:coarse){body.fps #touch{display:block}body.fps #keys{display:none}#speedo{bottom:auto;top:116px}}
+#joy{position:fixed;left:max(20px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(15,23,42,.45);border:2px solid rgba(255,255,255,.35)}
+#knob{position:absolute;left:41px;top:41px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.85)}
+#tbtns{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#tbtns button{width:84px;height:64px;border-radius:18px;background:rgba(15,23,42,.6);font-weight:700}
+#install{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 60px);background:#F97316;color:#0F172A;font-weight:700}#install[hidden]{display:none}body.fps #install{display:none}
+.pad .long,.pad .short{display:none}.pad #hint::after{content:"Left stick pan · right stick turn and zoom · A ride the guest in the middle · Y find a fallen guest"}.pad #keys{font-size:0}.pad #keys::after{font-size:13px;content:"Left stick steer · RT push · LT brake · A interact · B leave"}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#CBD5E1;background:#0F172A;z-index:9;padding:24px;text-align:center}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="top">
+ <div id="statBox" class="glass"><span id="stat">Loading…</span></div>
+ <button id="help" class="glass" hidden><span id="helpN">0</span>&nbsp;need help</button>
+ <div id="tools" class="glass">
+  <button data-look="day" aria-pressed="true">Day</button><button data-look="golden" aria-pressed="false">Golden</button><button data-look="snow" aria-pressed="false">Snow</button>
+  <select id="qual" aria-label="Quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
+  <span id="fpsN"></span><span style="font-size:12px;color:#94A3B8;padding-right:6px">Assists <b id="assists" style="color:#fff">0</b> · best <b id="best" style="color:#fff">0</b></span><button id="mute" aria-label="Sound on or off" aria-pressed="false">🔊</button>
+ </div>
+</div>
+<button id="install" class="glass" hidden>Install app</button>
+<div id="isoCtl" class="glass"><button id="rotL" aria-label="Rotate left">⟲</button><button id="rotR" aria-label="Rotate right">⟳</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<div id="hint" class="glass"><span class="long">Drag to pan · scroll/pinch to zoom · Q/E or right-drag to rotate · tap a guest, then “Ride as”</span><span class="short">Tap a guest to ride as them</span></div>
+<div id="card" class="glass" hidden><button id="cardX" aria-label="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardSkill"></span><button id="cardGo">Ride as this guest</button></div>
+<div id="toast" class="glass"></div>
+<div id="fpsHud">
+ <div id="who" class="glass">Riding as <span id="whoN"></span></div>
+ <button id="bLeave">Leave · Esc</button>
+ <div id="speedo" class="glass"><span id="spd">0</span><span style="color:#CBD5E1">km/h</span></div>
+ <button id="bAct" hidden>E · <span id="actLbl"></span></button>
+ <div id="keys" class="glass">A/D steer · W push · S brake<br>Drag to look · E interact · Esc leave</div>
+ <div id="touch"><div id="joy" aria-label="Steer and brake"><div id="knob"></div></div><div id="tbtns"><button id="bPush">Push</button><button id="bBrake">Brake</button></div></div>
+</div>
+<div id="loading">Building the mountain…</div>
+<script src="/game.js"></script>
+<script type="module" src="/app.js"></script>
+
+</body></html>

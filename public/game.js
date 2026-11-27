@@ -1,69 +1,7 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0F172A"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Ski Resort — playable prototype</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0F172A;color:#fff;font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
-#c{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
-.glass{background:rgba(15,23,42,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px}
-button,select{font:inherit;color:#fff;background:rgba(255,255,255,.08);border:0;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
-button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{background:#F97316;color:#0F172A;font-weight:650}
-#top{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));right:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
-#top>*{pointer-events:auto}#statBox{padding:10px 14px;font-weight:600}#stat{white-space:nowrap}
-#tools{display:flex;gap:4px;padding:4px;align-items:center}#tools select{min-height:40px}
-#help{background:#F97316;color:#0F172A;font-weight:700;padding:0 14px}#fpsN{color:#94A3B8;font-size:12px;padding:0 6px}
-#isoCtl{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:4px;padding:4px}
-#isoCtl button{width:44px;padding:0;font-size:18px}
-#hint{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;font-size:13px;color:#CBD5E1;white-space:nowrap;max-width:calc(100vw - 230px);overflow:hidden;text-overflow:ellipsis}
-#card{position:fixed;width:264px;padding:14px;display:flex;flex-direction:column;gap:6px}#card[hidden]{display:none}
-#cardName{font-size:20px;font-weight:700}#cardAct{color:#FDBA74;font-weight:600}#cardSkill{color:#CBD5E1;font-size:13px}
-#cardGo{background:#F97316;color:#0F172A;font-weight:700;margin-top:6px}#cardX{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0}
-#labels{position:fixed;inset:0;pointer-events:none}.lab{position:absolute;transform:translate(-50%,-100%);padding:5px 10px;border-radius:999px;background:#F97316;color:#0F172A;font-weight:700;font-size:13px;white-space:nowrap}
-.lab.tip{background:rgba(15,23,42,.85);color:#fff;font-weight:600;box-shadow:0 0 0 2px #22D3EE}
-#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:10px 16px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
-#fpsHud{display:none}body.fps #fpsHud{display:block}body.fps #isoCtl,body.fps #hint,body.fps #card{display:none}
-#who{position:fixed;left:max(10px,env(safe-area-inset-left));top:64px;padding:10px 14px;font-weight:650}
-#bLeave{position:fixed;right:max(10px,env(safe-area-inset-right));top:64px;background:rgba(15,23,42,.78);font-weight:650}
-#speedo{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 16px;display:flex;align-items:baseline;gap:6px}
-#spd{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums}
-#bAct{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#F97316;color:#0F172A;font-weight:750;min-height:52px;padding:0 20px;border-radius:14px}
-#bAct[hidden]{display:none}#keys{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 14px;color:#CBD5E1;font-size:13px;line-height:1.6}
-#touch{display:none}.short{display:none}
-@media (max-width:700px){.long{display:none}.short{display:inline}#hint{left:max(10px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 220px)}#stat{white-space:normal;font-size:12px}body.fps #tools,body.fps #help{display:none}#tools{flex-wrap:wrap}}
-@media (pointer:coarse){body.fps #touch{display:block}body.fps #keys{display:none}#speedo{bottom:auto;top:116px}}
-#joy{position:fixed;left:max(20px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(15,23,42,.45);border:2px solid rgba(255,255,255,.35)}
-#knob{position:absolute;left:41px;top:41px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.85)}
-#tbtns{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
-#tbtns button{width:84px;height:64px;border-radius:18px;background:rgba(15,23,42,.6);font-weight:700}
-#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#CBD5E1;background:#0F172A;z-index:9;padding:24px;text-align:center}
-</style></head><body>
-<canvas id="c"></canvas>
-<div id="labels"></div>
-<div id="top">
- <div id="statBox" class="glass"><span id="stat">Loading…</span></div>
- <button id="help" class="glass" hidden><span id="helpN">0</span>&nbsp;need help</button>
- <div id="tools" class="glass">
-  <button data-look="day" aria-pressed="true">Day</button><button data-look="golden" aria-pressed="false">Golden</button><button data-look="snow" aria-pressed="false">Snow</button>
-  <select id="qual" aria-label="Quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
-  <span id="fpsN"></span><span style="font-size:12px;color:#94A3B8;padding-right:6px">Assists <b id="assists" style="color:#fff">0</b></span>
- </div>
-</div>
-<div id="isoCtl" class="glass"><button id="rotL" aria-label="Rotate left">⟲</button><button id="rotR" aria-label="Rotate right">⟳</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
-<div id="hint" class="glass"><span class="long">Drag to pan · scroll/pinch to zoom · Q/E or right-drag to rotate · tap a guest, then “Ride as”</span><span class="short">Tap a guest to ride as them</span></div>
-<div id="card" class="glass" hidden><button id="cardX" aria-label="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardSkill"></span><button id="cardGo">Ride as this guest</button></div>
-<div id="toast" class="glass"></div>
-<div id="fpsHud">
- <div id="who" class="glass">Riding as <span id="whoN"></span></div>
- <button id="bLeave">Leave · Esc</button>
- <div id="speedo" class="glass"><span id="spd">0</span><span style="color:#CBD5E1">km/h</span></div>
- <button id="bAct" hidden>E · <span id="actLbl"></span></button>
- <div id="keys" class="glass">A/D steer · W push · S brake<br>Drag to look · E interact · Esc leave</div>
- <div id="touch"><div id="joy" aria-label="Steer and brake"><div id="knob"></div></div><div id="tbtns"><button id="bPush">Push</button><button id="bBrake">Brake</button></div></div>
-</div>
-<div id="loading">Building the mountain…</div>
-<script>// ===== Brick renderer: WebGL2, instanced, glossy rounded-edge plastic, shadows, SSAO, bloom, tilt-shift =====
+// ===== Brick renderer: WebGL2, instanced, glossy rounded-edge plastic, shadows, SSAO, bloom, tilt-shift =====
 'use strict';
+// app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
+const HOOKS={frame:null,event:null};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
 // ---------- math ----------
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -682,7 +620,7 @@ const TYPES=['box','cyl','cone','sph','stud'];
 class RT{
  constructor(canvas){this.c=canvas;const gl=this.gl=canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
   if(!gl)throw new Error('This browser has no WebGL2 support.');
-  if(!gl.getExtension('EXT_color_buffer_float'))throw new Error('Missing EXT_color_buffer_float.');gl.getExtension('OES_texture_float_linear');
+  this.f32=!!gl.getExtension('EXT_color_buffer_float');if(!this.f32&&!gl.getExtension('EXT_color_buffer_half_float'))throw new Error('This GPU cannot render to float textures.');gl.getExtension('OES_texture_float_linear');
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;};
   const prog=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
    const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name);}return{p,u};};
@@ -709,16 +647,16 @@ class RT{
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;}
  fbo(ts,depth){const gl=this.gl,f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);ts.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0));
   if(depth)gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);gl.drawBuffers(ts.map((_,i)=>gl.COLOR_ATTACHMENT0+i));return f;}
- targets(IW,IH){if(this.size[0]===IW&&this.size[1]===IH)return;const gl=this.gl;this.size=[IW,IH];
+ targets(IW,IH){if(this.res&&this.size[0]===IW&&this.size[1]===IH)return;const gl=this.gl;
   if(this.res)for(const t of this.res.tex)gl.deleteTexture(t);
-  const F=[gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT];const R={};R.col=this.tex(IW,IH,...F,gl.LINEAR);R.pos=this.tex(IW,IH,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST);R.nor=this.tex(IW,IH,...F,gl.NEAREST);
+  const F=[gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT];const R={};R.col=this.tex(IW,IH,...F,gl.LINEAR);R.pos=this.f32?this.tex(IW,IH,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST):this.tex(IW,IH,...F,gl.NEAREST);R.nor=this.tex(IW,IH,...F,gl.NEAREST);
   const rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,IW,IH);R.fScene=this.fbo([R.col,R.pos,R.nor],rb);
   R.AW=Math.max(1,IW>>1);R.AH=Math.max(1,IH>>1);R.ao=this.tex(R.AW,R.AH,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);R.fAO=this.fbo([R.ao]);
   R.comp=this.tex(IW,IH,...F,gl.LINEAR);R.fComp=this.fbo([R.comp]);
   R.B1W=Math.max(1,IW>>2);R.B1H=Math.max(1,IH>>2);R.B2W=Math.max(1,IW>>4);R.B2H=Math.max(1,IH>>4);
   R.b1a=this.tex(R.B1W,R.B1H,...F,gl.LINEAR);R.b1b=this.tex(R.B1W,R.B1H,...F,gl.LINEAR);R.b2a=this.tex(R.B2W,R.B2H,...F,gl.LINEAR);R.b2b=this.tex(R.B2W,R.B2H,...F,gl.LINEAR);
   R.f1a=this.fbo([R.b1a]);R.f1b=this.fbo([R.b1b]);R.f2a=this.fbo([R.b2a]);R.f2b=this.fbo([R.b2b]);
-  R.tex=[R.col,R.pos,R.nor,R.ao,R.comp,R.b1a,R.b1b,R.b2a,R.b2b];this.res=R;
+  R.tex=[R.col,R.pos,R.nor,R.ao,R.comp,R.b1a,R.b1b,R.b2a,R.b2b];this.res=R;this.size=[IW,IH];
   // white AO texture for when SSAO is off
   if(!this.white){this.white=this.tex(1,1,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);gl.bindTexture(gl.TEXTURE_2D,this.white);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));}}
  shadow(res){if(this.shRes===res)return;const gl=this.gl;this.shRes=res;if(this.shTex)gl.deleteTexture(this.shTex);
@@ -814,7 +752,7 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
  // lift
  const speed=3.2,up=G.up.len;for(const c of G.chairs){const prev=c.s;c.s=(c.s+speed*dt)%G.loop;
   if(prev<up&&c.s>=up){for(const g of c.riders){g.chair=null;g.pos=add(G.topOut,scl(G.L.perp,(grng()-.5)*1.6));g.pos[1]=hAt(g.pos[0],g.pos[2]);g.yaw=G.yawL;
-    if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[0].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast('Top of the mountain — off you go!');}else{g.state='toPiste';g.path=pickPath(g);}}c.riders=[];}
+    if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[0].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast('Top of the mountain — off you go!');emit('top',g.pos);}else{g.state='toPiste';g.path=pickPath(g);}}c.riders=[];}
   if(c.s<prev){// passed the base: board
    let n=0;while(G.queue.length&&n<3){const g=G.queue[0];if(!g.ready&&!g.ctrl)break;G.queue.shift();g.state='lift';g.chair=c;g.ready=false;c.riders.push(g);n++;}}}
  G.queue.forEach((g,j)=>{g.slot=j;});
@@ -843,8 +781,8 @@ function chairPos(c){const up=G.up.len;let p,fy;if(c.s<up){p=polyAt(G.up,c.s);fy
 function playerFwd(g){return[Math.sin(g.yaw),0,Math.cos(g.yaw)];}
 function treeHit(x,z){const xi=Math.floor(x),zi=Math.floor(z);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=G.TH.get((xi+i)+','+(zi+j));if(!a)continue;for(const t of a)if(Math.hypot(t[0]-x,t[1]-z)<0.32*t[2]+0.2)return true;}return false;}
 function updatePlayer(g,dt){const P=G.pl;const K=G.keys;
- const steer=clamp((K.ArrowLeft||K.KeyA?1:0)-(K.ArrowRight||K.KeyD?1:0)+P.joyX*-1,-1,1);
- const brake=Math.max(K.ArrowDown||K.KeyS?1:0,P.joyY>0.25?P.joyY:0,P.btnBrake?1:0),push=Math.max(K.ArrowUp||K.KeyW?1:0,P.joyY<-0.25?-P.joyY:0,P.btnPush?1:0);
+ const steer=clamp((K.ArrowLeft||K.KeyA?1:0)-(K.ArrowRight||K.KeyD?1:0)+(P.joyX+(P.padX||0))*-1,-1,1);
+ const jy=P.joyY+(P.padY||0);const brake=Math.max(K.ArrowDown||K.KeyS?1:0,jy>0.25?Math.min(1,jy):0,P.btnBrake?1:0,P.padBrake||0),push=Math.max(K.ArrowUp||K.KeyW?1:0,jy<-0.25?Math.min(1,-jy):0,P.btnPush?1:0);
  P.steer=mix(P.steer,steer,Math.min(1,dt*8));P.brake=brake;
  if(P.crash>0){P.crash-=dt;P.v=0;if(P.crash<=0)toast('Back on your feet.');return;}
  const f=playerFwd(g);const h0=surfAt(g.pos[0],g.pos[2]),h1=surfAt(g.pos[0]+f[0]*.6,g.pos[2]+f[2]*.6);const slope=clamp((h0-h1)/.6,-1.2,1.4);P.slope=slope;
@@ -861,14 +799,14 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;
  // spring look back to centre when not dragging
  if(!P.dragging){P.lookYaw*=Math.pow(0.15,dt);P.lookPitch*=Math.pow(0.15,dt);}
 }
-function crash(g,msg){G.pl.crash=1.8;G.pl.v=0;toast(msg);const f=playerFwd(g);for(let i=0;i<8;i++){const x=g.pos[0]-f[0]*.25,z=g.pos[2]-f[2]*.25;g.pos=[x,hAt(x,z),z];if(!treeHit(x+f[0]*.6,z+f[2]*.6)&&!treeHit(x,z))break;}g.yaw+=0.9*(Math.random()<.5?-1:1);}
+function crash(g,msg){emit('crash',g.pos);G.pl.crash=1.8;G.pl.v=0;toast(msg);const f=playerFwd(g);for(let i=0;i<8;i++){const x=g.pos[0]-f[0]*.25,z=g.pos[2]-f[2]*.25;g.pos=[x,hAt(x,z),z];if(!treeHit(x+f[0]*.6,z+f[2]*.6)&&!treeHit(x,z))break;}g.yaw+=0.9*(Math.random()<.5?-1:1);}
 function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='queue'||g.state==='lift')return null;
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
  if(best)return{type:'help',who:best,label:`Help ${best.name} up`};
  if(Math.hypot(g.pos[0]-G.L.A[0],g.pos[2]-G.L.A[2])<6)return{type:'lift',label:'Board the chairlift'};return null;}
 function doAction(){const g=G.sel;const a=nearbyAction(g);if(!a)return;
- if(a.type==='help'){a.who.state='ski';G.assists++;toast(`You helped ${a.who.name} up! Assists: ${G.assists}`);}
- if(a.type==='lift'){g.state='queue';g.ready=true;G.queue=G.queue.filter(x=>x!==g);G.queue.unshift(g);g.pos=slotPos(0);g.yaw=G.yawL;G.pl.v=0;toast('Waiting for the next chair…');}}
+ if(a.type==='help'){a.who.state='ski';G.assists++;emit('help',a.who.pos);toast(`You helped ${a.who.name} up! Assists: ${G.assists}`);}
+ if(a.type==='lift'){g.state='queue';g.ready=true;G.queue=G.queue.filter(x=>x!==g);G.queue.unshift(g);g.pos=slotPos(0);g.yaw=G.yawL;G.pl.v=0;toast('Waiting for the next chair…');emit('queue',g.pos);}}
 function releaseToAI(g){g.ctrl=false;if(g.state==='queue'||g.state==='lift')return;
  let best=null;G.paths.forEach((P,pi)=>{P.s.forEach((s,i)=>{const d=Math.hypot(s[0]-g.pos[0],s[1]-g.pos[2]);if(!best||d<best.d)best={d,pi,dd:P.c[i]};});});
  if(best&&best.d<6){g.state='ski';g.path=best.pi;g.d=best.dd;g.v=Math.max(2.5,Math.min(G.pl.v,4+g.skill*4));}else{g.state='toQueue';joinQueue(g);}}
@@ -924,7 +862,8 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
 // ---------- frame ----------
 function lerpLook(a,b,t){for(const k in b){if(Array.isArray(b[k]))a[k]=a[k]?a[k].map((v,i)=>mix(v,b[k][i],t)):b[k].slice();else if(typeof b[k]==='number')a[k]=a[k]==null?b[k]:mix(a[k],b[k],t);}a.sun=norm(a.sun);}
 let last=performance.now(),fpsAcc=0,fpsN=0;
-function frame(now){const dt=Math.min(0.1,(now-last)/1000);last=now;fpsAcc+=dt;fpsN++;if(fpsAcc>1){G.fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;}
+function frame(now){requestAnimationFrame(frame);// first, so one bad frame doesn't stop the game
+ const dt=Math.min(0.1,(now-last)/1000);last=now;fpsAcc+=dt;fpsN++;if(fpsAcc>1){G.fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;}
  // transitions
  if(G.mode==='enter'){G.k=Math.min(1,G.k+dt/1.9);if(G.k>=1){G.mode='fps';const g=G.sel;g.ctrl=true;if(g.state==='ski'||g.state==='toPiste'||g.state==='toQueue'||g.state==='toLodge'){G.queue=G.queue.filter(x=>x!==g);G.pl.v=g.state==='ski'?g.v:0;g.state='player';}G.pl.crash=0;showFPS(true);}}
  if(G.mode==='leave'){G.k=Math.max(0,G.k-dt/1.6);if(G.sel)G.iso.target=vmix(G.iso.target,add(G.sel.pos,[0,0,0]),Math.min(1,dt*3));if(G.k<=0){G.mode='iso';G.sel=null;}}
@@ -934,16 +873,16 @@ function frame(now){const dt=Math.min(0.1,(now-last)/1000);last=now;fpsAcc+=dt;f
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-25,90);I.target[2]=clamp(I.target[2],-25,90);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player')updatePlayer(G.sel,dt);
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player')updatePlayer(G.sel,dt);
  lerpLook(G.look,LOOKSG[G.lookName],Math.min(1,dt*1.5));
  const cam=camera();drawDynamic(cam);
  // render settings
- const Q=QUAL[G.quality],cv=$('c');const dpr=Math.min(window.devicePixelRatio||1,Q.dpr);const W2=Math.round(innerWidth*dpr),H2=Math.round(innerHeight*dpr);if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
+ const Q=QUAL[G.quality],cv=$('c');const dpr=Math.min(window.devicePixelRatio||1,Q.dpr);const W2=Math.max(2,Math.round(innerWidth*dpr)),H2=Math.max(2,Math.round(innerHeight*dpr));if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
  const IW=Math.round(W2*Q.ss),IH=Math.round(H2*Q.ss);const k=G.k,e3=ease(smooth(0.3,1,k));
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
  const F={shadowRes:Q.sh,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
   tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:12,range:40,r:3*H2/1080,amt:smooth(0.55,1,k)},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/24*0.35:0,time:G.t,fade:Math.min(1,G.t*1.5)};
- const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);requestAnimationFrame(frame);}
+ const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);}
 
 // ---------- input ----------
 function project(p){const q=m4p(G.VP,p);return[(q[0]*.5+.5)*innerWidth,(1-(q[1]*.5+.5))*innerHeight,q[2]];}
@@ -1000,5 +939,4 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
 function toast(m){$('toast').textContent=m;G.toastT=G.t+3;}
 // ---------- boot ----------
 window.addEventListener('load',()=>{try{setup();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent='Could not start: '+e.message;console.error(e);}});
-</script>
-</body></html>
+
