@@ -135,7 +135,7 @@ const MAP = (() => {
     LIFTS.forEach((l) => { const T = LIFT_TYPES[l.type]; label(ctx, roomy ? `${tr(l.name)} (${tr(T.label)})` : tr(l.name), mx((l.A[0] + l.B[0]) / 2), my((l.A[1] + l.B[1]) / 2) + 12, { color: '#fff', bg: 'rgba(15,23,42,.85)', size: 10 }); });
     // where you are: the rider, or the overview camera
     if (G.sel && G.mode !== 'iso') {
-      const g = G.sel, x = mx(g.pos[0]), y = my(g.pos[2]), a = eyeOf(g).yaw;
+      const g = G.sel, x = mx(g.pos[0]), y = my(g.pos[2]), a = g.yaw;
       ctx.save(); ctx.translate(x, y); ctx.rotate(-a);
       ctx.fillStyle = '#F97316'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(7, -7); ctx.lineTo(0, -3); ctx.lineTo(-7, -7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
@@ -182,7 +182,7 @@ const MAP = (() => {
       if (G.mode !== 'iso') return;
       const x = (e.clientX - ox) / scale + view.x0, z = (e.clientY - oy) / scale + view.z0;
       if (x < view.x0 || z < view.z0 || x > view.x0 + view.w || z > view.z0 + view.h) return;
-      G.iso.target = [x, hAt(x, z), z]; G.iso.halfGoal = Math.min(G.iso.halfGoal, 20);
+      flyTo([x, hAt(x, z), z], Math.min(G.iso.halfGoal, 20));
       toggle(false);
     });
   });

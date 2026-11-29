@@ -349,7 +349,7 @@ const MISSIONS = (() => {
     const nav = document.getElementById('nav');
     const g = G.sel, t = M.tracked && M.tracked.target;
     if (G.mode === 'fps' && g && t) {
-      const E = eyeOf(g), dx = t[0] - g.pos[0], dz = t[2] - g.pos[2];
+      const E = viewEye(g), dx = t[0] - g.pos[0], dz = t[2] - g.pos[2];
       const fwd = [Math.sin(E.yaw), Math.cos(E.yaw)], right = [-Math.cos(E.yaw), Math.sin(E.yaw)];
       const ang = Math.atan2(dx * right[0] + dz * right[1], dx * fwd[0] + dz * fwd[1]);
       nav.hidden = false;
@@ -369,7 +369,7 @@ const MISSIONS = (() => {
     M.tracked = m; hudT = 0;
     if (G.mode !== 'iso') return;
     const t = m.target;
-    if (el.dataset.show && t) { G.iso.target = [t[0], t[1], t[2]]; G.iso.halfGoal = 12; }
+    if (el.dataset.show && t) { flyTo(t, 12); }
     if (el.dataset.ride && t) {
       let best = null, bd = 1e9;
       for (const g of G.guests) {
@@ -378,7 +378,7 @@ const MISSIONS = (() => {
         const d = dist2(g.pos, t);
         if (d < bd && (m.kind !== 'seek' || d > 12)) { bd = d; best = g; }
       }
-      if (best) { G.iso.target = [...best.pos]; enter(best); }
+      if (best) enter(best);   // (the way in is a glide from here to the skier's eyes)
     }
   }
   addEventListener('DOMContentLoaded', () => document.getElementById('missions').addEventListener('click', onPanelClick));

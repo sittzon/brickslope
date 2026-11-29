@@ -24,6 +24,9 @@ const TOYS = (() => {
   const rnd = Math.random;
   const fwdOf = (yaw) => [Math.sin(yaw), 0, Math.cos(yaw)];
   const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+  // a toy that goes melts down over half a second (t.melt counts down)
+  const sizeOf = (t) => popIn(t.age) * (t.melt != null ? smooth(0, 0.5, t.melt) : 1);
+  const melting = [];
   const popIn = (age) => { const t = clamp(age / 0.45, 0, 1), c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
   // ---------- stars ----------
@@ -143,7 +146,7 @@ const TOYS = (() => {
     return t;
   }
   function remove(t) {
-    T.items.splice(T.items.indexOf(t), 1);
+    T.items.splice(T.items.indexOf(t), 1); t.melt = 0.5; melting.push(t);
     puff(add(t.p, [0, .6, 0]), 20, 2, 3);
     for (const g of G.guests) if (g.state === 'toy' && g.toy && g.toy.t === t) leaveToy(g);
   }
@@ -206,7 +209,7 @@ const TOYS = (() => {
   function sync(list) {
     const byId = new Map(T.items.filter((t) => t.id != null).map((t) => [t.id, t])), first = !T.synced;
     const next = list.map((s) => byId.get(s.id) || { kind: s.kind, id: s.id, p: [s.x, hAt(s.x, s.z), s.z], yaw: s.yaw, col: s.col, age: first ? 9 : 0, wob: 0, waveT: 0, fresh: !first });
-    for (const t of T.items) if (t.kind !== 'fireworks' && !next.includes(t)) { if (!first) puff(add(t.p, [0, .6, 0]), 20, 2, 3); for (const g of G.guests) if (g.state === 'toy' && g.toy && g.toy.t === t) leaveToy(g); }
+    for (const t of T.items) if (t.kind !== 'fireworks' && !next.includes(t)) { if (!first) { puff(add(t.p, [0, .6, 0]), 20, 2, 3); t.melt = 0.5; melting.push(t); } for (const g of G.guests) if (g.state === 'toy' && g.toy && g.toy.t === t) leaveToy(g); }
     for (const t of next) if (t.fresh) { t.fresh = false; puff(add(t.p, [0, .3, 0]), 16, 2.2, 2.6); }
     T.items = [...next, ...T.items.filter((t) => t.kind === 'fireworks')];
     T.synced = true;
@@ -320,6 +323,7 @@ const TOYS = (() => {
 
   // ---------- update and draw ----------
   function update(dt) {
+    for (let i = melting.length - 1; i >= 0; i--) if ((melting[i].melt -= dt) <= 0) melting.splice(i, 1);
     for (const t of T.items) { t.age += dt; if (t.wob > 0) t.wob = Math.max(0, t.wob - dt * 1.2); if (t.waveT > 0) t.waveT -= dt; }
     for (const t of T.items.slice()) if (t.kind === 'fireworks' && (t.life -= dt) <= 0) T.items.splice(T.items.indexOf(t), 1);
     for (const s of T.stars) if (s.taken >= 0 && G.t - s.taken > 45) s.taken = -1;
@@ -340,7 +344,7 @@ const TOYS = (() => {
   }
 
   function drawSnowman(t) {
-    const k = popIn(t.age), w = Math.sin(G.t * 16) * t.wob * 0.18;
+    const k = sizeOf(t), w = Math.sin(G.t * 16) * t.wob * 0.18;
     const g = new Grp(t.p, m3mul(rY(t.yaw), rZ(w)));
     const S = (v) => v.map((x) => x * k), snow = MAT(0.2);
     g.sph(S([0, .42, 0]), S([.95, .85, .95]), C.white, snow);
@@ -362,7 +366,7 @@ const TOYS = (() => {
     g.beam(S([.3, 1.15, 0]), S(t.waveT > 0 ? [.75 + wave, 1.75, 0] : [.85, 1.35, 0]), .05 * k, C.trunk, MAT(.7), 'cyl');
   }
   function drawRamp(t) {
-    const k = popIn(t.age), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k);
+    const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k);
     g.box(S([0, .44, 0]), S([2.3, .18, 2.9]), C.orange, MAT(.85), rX(-0.32));
     for (const sx of [-1, 1]) g.box(S([sx * 1.05, .5, 0]), S([.2, .2, 2.92]), C.yellow, MAT(.85), rX(-0.32));
     g.box(S([0, .4, .95]), S([2.2, .8, .9]), C.wood, MAT(.6));
@@ -372,7 +376,7 @@ const TOYS = (() => {
     }
   }
   function drawCocoa(t) {
-    const k = popIn(t.age), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k);
+    const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k);
     g.box(S([0, .5, 0]), S([2.2, 1, 1.1]), C.wood, MAT(.6));
     g.box(S([0, 1.04, .05]), S([2.3, .08, 1.2]), C.cream, MAT(.5));
     g.box(S([0, .55, .56]), S([1.6, .5, .02]), C.white, MAT(.5));
@@ -393,7 +397,7 @@ const TOYS = (() => {
     for (const [x, z] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) g.cyl([x, .55, z], [.14, .4, .14], C.red, MAT(.8));
   }
   function draw() {
-    for (const t of T.items) {
+    for (const t of [...T.items, ...melting]) {
       if (t.kind === 'snowman') drawSnowman(t);
       else if (t.kind === 'ramp') drawRamp(t);
       else if (t.kind === 'cocoa') drawCocoa(t);

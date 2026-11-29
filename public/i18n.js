@@ -29,7 +29,8 @@ const I18N = (() => {
     '🎮 A ride · X toy · Y help': '🎮 A åk · X leksak · Y hjälp',
     '🎿 Ride!': '🎿 Åk!', '👋 Wave': '👋 Vinka', '🎩 Hat': '🎩 Hatt',
     'Go': 'Åk', 'Stop': 'Stopp', 'Steer left and right': 'Styr åt vänster och höger',
-    '◀ ▶ steer · ▲ go · ▼ stop · E help · Esc back': '◀ ▶ styr · ▲ åk · ▼ stanna · E hjälp · Esc tillbaka',
+    '◀ ▶ steer · ▲ go · ▼ stop · E help · V camera · Esc back': '◀ ▶ styr · ▲ åk · ▼ stanna · E hjälp · V kamera · Esc tillbaka',
+    'Switch camera': 'Byt kamera',
     '🎮 Stick steer · RT go · LT stop · A help · B back': '🎮 Spak styr · RT åk · LT stanna · A hjälp · B tillbaka',
     'Show me': 'Visa',
     // guests

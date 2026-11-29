@@ -143,7 +143,7 @@ export function startNet() {
   }
   $('friends').addEventListener('click', (e) => {   // tap a friend: look at where they ride
     const el = e.target.closest('[data-id]'), g = el && riders.get(Number(el.dataset.id));
-    if (g && G.mode === 'iso') { G.iso.target = [...g.pos]; G.iso.halfGoal = Math.min(G.iso.halfGoal, 12); }
+    if (g && G.mode === 'iso') { flyTo(g.pos, Math.min(G.iso.halfGoal, 12)); }
   });
   function showState(state) {
     const el = $('netState');
