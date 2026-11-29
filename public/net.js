@@ -86,7 +86,7 @@ export function startNet() {
   function myState() {
     const g = G.sel, riding = g && (G.mode === 'fps' || G.mode === 'enter');
     if (!riding) return { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, hat: -1, stars: G.stars };
-    const pose = g.state === 'player' ? POSE.SKI : g.state === 'lift' ? POSE.LIFT | ((g.lift || 0) << 3) : POSE.STAND;
+    const pose = g.state === 'player' ? POSE.SKI : g.state === 'lift' ? POSE.LIFT | ((g.lift || 0) << 3) : g.state === 'train' ? POSE.TRAIN : POSE.STAND;
     const c = g.state === 'lift' && g.chair;
     return { guest: g.id, x: g.pos[0], y: g.pos[1], z: g.pos[2], yaw: g.yaw, jy: G.pl.jy || 0, pose, hat: HATS.indexOf(g.app.hat), stars: G.stars,
       chair: c ? c.ci : -1, seat: c ? c.riders.indexOf(g) : 0, seats: c ? c.riders.length : 0 };
@@ -111,14 +111,14 @@ export function startNet() {
       keep.add(id);
       const was = riders.get(id);
       if (was && was !== g) { was.remote = null; releaseToAI(was); }
-      if (!g.remote) { unqueue(g); if (g.chair) { g.chair.riders = g.chair.riders.filter((x) => x !== g); g.chair = null; } g.toy = null; g.hiding = false; }
+      if (!g.remote) { unqueue(g); leaveTrain(g); if (g.chair) { g.chair.riders = g.chair.riders.filter((x) => x !== g); g.chair = null; } g.toy = null; g.hiding = false; }
       riders.set(id, g);
       g.remote = { id, animal: ANIMALS[pb.slot], color: COLORS[pb.slot] };
       const x = lerp(p.x, pb.x, k), z = lerp(p.z, pb.z, k);
       g.rv = Math.hypot(x - g.pos[0], z - g.pos[2]) / Math.max(dt, 1e-3);
       g.pos = [x, lerp(p.y, pb.y, k), z]; g.yaw = lerpAngle(p.yaw, pb.yaw, k); g.jy = lerp(p.jy, pb.jy, k);
       const pose = pb.pose & 7;
-      g.state = pose === POSE.LIFT ? 'lift' : pose === POSE.SKI ? 'player' : 'queue'; g.ready = true;
+      g.state = pose === POSE.LIFT ? 'lift' : pose === POSE.SKI ? 'player' : pose === POSE.TRAIN ? 'train' : 'queue'; g.ready = true;   // (on the train: in the seat their device reports, which is where the train is here too)
       if (pose === POSE.LIFT) {   // in the chair their device reports, which is in the same place here
         g.lift = pb.pose >> 3;
         const lf = G.lifts[g.lift], c = lf && lf.chairs[pb.chair];

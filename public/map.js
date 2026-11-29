@@ -13,6 +13,13 @@ const MAP = (() => {
     const x1 = Math.min(X0 + SPAN, Math.max(...pts.map((p) => p[0])) + m), z1 = Math.min(Z0 + SPAN, Math.max(...pts.map((p) => p[1])) + m);
     return { x0, z0, w: x1 - x0, h: z1 - z0 };
   })();
+  // the railway in stretches, each open or in a tunnel
+  let runs = null;
+  const railRuns = () => runs || (runs = (() => {
+    const out = []; let cur = null;
+    TRACK.pts.forEach((p, i) => { const open = !TRACK.tun[i]; if (!cur || cur[0] !== open) { if (cur) cur[1].push(p); cur = [open, [p]]; out.push(cur); } else cur[1].push(p); });
+    cur[1].push(TRACK.pts[0]); return out;
+  })());
   const cv = () => document.getElementById('map');
   const css = (c) => `rgb(${c.map((v) => Math.round(Math.min(1, v) * 255)).join(',')})`;
   const metres = (h) => Math.round(1150 + h * 42);   // brick units to a believable altitude
@@ -83,9 +90,13 @@ const MAP = (() => {
     // runs: a white casing, then the colour
     for (const P of PISTES) { line(ctx, P.s, (P.w * 2 + .8) * s, 'rgba(255,255,255,.95)'); line(ctx, P.s, Math.max(2, P.w * .9 * s), css(P.col)); }
     for (const o of OFFPS) line(ctx, o.s, Math.max(1.5, .55 * s), '#F97316', [6, 5]);
-    // the railway and its station
-    line(ctx, TRACK.s, Math.max(3, 1.3 * s), '#5B3A21'); line(ctx, TRACK.s, Math.max(1, .45 * s), '#C5CBD1', [3, 3]);
-    label(ctx, `🚂 ${tr('Station')}`, mx((STATION[0] + STATION[1]) / 2), my(STATION[2]) - 6, { size: 12, bold: true });
+    // the railway round the island (faint where it runs in a tunnel), its stations and the trains
+    for (const [open, pts] of railRuns()) {
+      if (open) { line(ctx, pts, Math.max(3, 1.3 * s), '#5B3A21'); line(ctx, pts, Math.max(1, .45 * s), '#C5CBD1', [3, 3]); }
+      else line(ctx, pts, Math.max(2, .8 * s), 'rgba(91,58,33,.45)', [4, 4]);
+    }
+    for (const st of STATIONS) label(ctx, `🚉 ${tr(st.name)}`, mx(st.mid[0] + st.side[0] * 5), my(st.mid[1] + st.side[1] * 5), { size: 11, bold: true });
+    TRAINS.forEach((t, k) => { const c = carPose((t.S || trainAt(k)).s, 1); label(ctx, '🚂', mx(c.x), my(c.z), { size: 14 }); });
     // lifts by kind
     LIFTS.forEach((l, i) => {
       const T = LIFT_TYPES[l.type], a = [mx(l.A[0]), my(l.A[1])], b = [mx(l.B[0]), my(l.B[1])];

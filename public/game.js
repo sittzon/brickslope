@@ -306,12 +306,16 @@ const EPEAK=[88,15],NPEAK=[60,-32],SENTINEL=[-36,8];
 const PEAKS=[{name:'Brick Summit',p:[8,8]},{name:'East Peak',p:EPEAK},{name:'North Peak',p:NPEAK},{name:'Sentinel',p:SENTINEL}];
 function rectM(x,z,x0,x1,z0,z1,e){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1);return 1-smooth(0,e,Math.hypot(dx,dz));}
 const SUMMIT=[15,15];
-function Hf(x,z){let h=rawH(x,z);
+function Hf0(x,z){let h=rawH(x,z);
  h=mix(h,rawH(SUMMIT[0],SUMMIT[1])+0.6,1-smooth(4,7,Math.hypot(x-SUMMIT[0]-1.5,z-SUMMIT[1]-1.5)));
  h=mix(h,2.4,rectM(x,z,44,70,46,70,5));
  for(let i=1;i<LIFTS.length;i++){const l=LIFTS[i];h=mix(h,rawH(l.B[0],l.B[1])+0.6,1-smooth(3,5.5,Math.hypot(x-l.B[0],z-l.B[1])));h=mix(h,rawH(l.A[0],l.A[1]),1-smooth(5,8,Math.hypot(x-l.A[0],z-l.A[1])));}
  h=mix(h,q(rawH(26,59))-0.4,rectM(x,z,22,30,56,62,2.5));
- h=mix(h,TRACK.y,Math.max(1-smooth(1.5,4.5,trackDist(x,z)),rectM(x,z,STATION[0],STATION[1],STATION[2],STATION[3],1.5)));
+ return h;}
+// ... and the railway's bed: cut down to the rails, or (over a tunnel) kept well above them; the stations level
+function Hf(x,z){let h=Hf0(x,z);const T=trackQ(x,z);
+ if(T){const k=1-smooth(2,5.5,T.d);if(k>0)h=mix(h,mix(Math.max(h,T.h+3.6),T.h,T.w),k);}
+ for(const st of STATIONS)h=mix(h,st.y,rectM(x,z,st.rect[0],st.rect[1],st.rect[2],st.rect[3],1.5));
  return h;}
 const q=h=>Math.max(PL,Math.round(h/PL)*PL);
 // pistes
@@ -343,8 +347,8 @@ function pisteDist(x,z){let best={d:1e9,i:-1};PISTES.forEach((p,i)=>{if(x<p.bb[0
 const OFFPS=[
  {label:'Off-piste',lift:0,w:1.4,pts:[[23,15],[31,10],[39,9],[45,13],[47,18],[51,26],[53,34],[52,42],[50,47]]},
  {label:'North Couloir',lift:4,w:1.4,pts:[[63,-20],[57,-18],[51,-16],[47,-11],[48,-4],[51,3],[52,10],[52,20],[54,30],[58,37]]},
- {label:'East Back Bowl',lift:1,w:1.5,pts:[[88,23],[97,20],[104,26],[106,36],[101,46],[90,52],[78,55]]},
- {label:'West Trees',lift:2,w:1.4,pts:[[-18,30],[-28,34],[-34,42],[-34,52],[-26,61],[-12,67],[2,69]]}];
+ {label:'East Back Bowl',lift:1,w:1.5,pts:[[88,23],[97,20],[104,26],[106,36],[103,48],[99,62],[89,62],[78,56]]},
+ {label:'West Trees',lift:2,w:1.4,pts:[[-18,30],[-24,36],[-27,44],[-25,53],[-19,61],[-8,67],[2,69]]}];
 for(const o of OFFPS){o.s=cr(o.pts,8);let a=[1e9,1e9],b=[-1e9,-1e9];for(const q of o.s){a=[Math.min(a[0],q[0]),Math.min(a[1],q[1])];b=[Math.max(b[0],q[0]),Math.max(b[1],q[1])];}o.bb=[a[0]-4,a[1]-4,b[0]+4,b[1]+4];}
 const OFFP=OFFPS[0];
 function offDist(x,z){let d=1e9;for(const o of OFFPS){if(x<o.bb[0]||z<o.bb[1]||x>o.bb[2]||z>o.bb[3])continue;for(let k=0;k<o.s.length-1;k++)d=Math.min(d,segDist(x,z,o.s[k],o.s[k+1]));}return d;}
@@ -362,21 +366,57 @@ const LIFTS=[
  {name:'Shoulder T-bar',type:'tbar',A:[72,-2],B:[66,-22],col:C.orange},
  {name:'Back Side lift',type:'chair2',A:[-17,-24],B:[6,3],col:hex('#A855F7')}];
 const LIFT=LIFTS[0];
-// the little train: round a loop in the flat valley south of the village, stopping at its station (TRACK starts there)
-const TRACK=(()=>{const pts=[],R=5,x0=34,x1=74,zN=75,zS=85,cz=(zN+zS)/2;
- for(let x=54;x<x1;x+=2)pts.push([x,zN]);
- for(let i=0;i<=12;i++){const a=-Math.PI/2+i/12*Math.PI;pts.push([x1+Math.cos(a)*R,cz+Math.sin(a)*R]);}
- for(let x=x1-2;x>x0;x-=2)pts.push([x,zS]);
- for(let i=0;i<=12;i++){const a=Math.PI/2+i/12*Math.PI;pts.push([x0+Math.cos(a)*R,cz+Math.sin(a)*R]);}
- for(let x=x0+2;x<=54;x+=2)pts.push([x,zN]);
- const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{s:pts,c,len:c[c.length-1],y:1.6};})();
-const trackDist=(x,z)=>{if(x<26||x>82||z<66||z>92)return 1e9;let d=1e9;for(let k=0;k<TRACK.s.length-1;k++)d=Math.min(d,segDist(x,z,TRACK.s[k],TRACK.s[k+1]));return d;};
-const STATION=[48,60,70.6,74.2];// x0,x1,z0,z1: the platform and the station house
 const liftDist=(x,z)=>{let d=1e9;for(const l of LIFTS)d=Math.min(d,segDist(x,z,l.A,l.B));return d;};
 // the flat ground round the new lifts' stations
 const liftPad=(x,z)=>{for(let i=1;i<LIFTS.length;i++){const l=LIFTS[i];if(Math.hypot(x-l.B[0],z-l.B[1])<4.5||Math.hypot(x-l.A[0],z-l.A[1])<4)return true;}return false;};
 // ---------- endless terrain: smooth slope pieces + stepped bricks only where steep ----------
 const G0=-48,GS=160,CQ=0.2,qc=h=>Math.round(h/CQ)*CQ;
+// The railway round the island: a loop near its edge, through tunnels under the peaks, with a station by four of
+// the lifts. TRACK starts by the village; the trains go round it clockwise, as the map shows it.
+const STATIONS=[{name:'Village',a:[48,75],b:[60,75],roof:C.blue},{name:'East Peak',a:[95,58],b:[95,46],roof:C.green},
+ {name:'Back Side',a:[-10,-32],b:[-22,-32],roof:C.orange},{name:'West Bowl',a:[0,78],b:[12,78],roof:hex('#A855F7')}];
+const TRACK=(()=>{const P=[[40,75],[46,75],[54,75],[62,75],[68,75],[80,73],[89,67],[95,62],[95,58],[95,52],[95,46],[95,40],[96,28],[96,16],[94,2],[90,-10],[84,-20],[74,-28],
+  [62,-32],[46,-32],[30,-32],[14,-32],[4,-32],[-6,-32],[-16,-32],[-22,-32],[-26,-30],[-31,-20],[-34,-6],[-34,8],[-34,22],[-33,38],[-30,52],[-24,63],[-15,72],[-6,78],[0,78],[6,78],[12,78],[18,78],[28,77],[34,76]];
+ const n=P.length,s=[];
+ for(let i=0;i<n;i++){const p0=P[(i-1+n)%n],p1=P[i],p2=P[(i+1)%n],p3=P[(i+2)%n];for(let j=0;j<8;j++){const t=j/8,t2=t*t,t3=t2*t,f=(a,b,c,d)=>.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);s.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])]);}}
+ s.push([...s[0]]);const c=[0];for(let i=1;i<s.length;i++)c.push(c[i-1]+Math.hypot(s[i][0]-s[i-1][0],s[i][1]-s[i-1][1]));
+ const T={s,c,len:c[c.length-1]},M=Math.ceil(T.len),dl=T.len/M,pts=[];for(let i=0;i<M;i++)pts.push(pathAt(T,i*dl).p);
+ const near=p=>{let bi=0,bd=1e9;pts.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd){bd=d;bi=i;}});return bi;};
+ const sm=(a,r)=>{const o=new Float32Array(M);for(let i=0;i<M;i++){let t=0,w=0;for(let k=-r;k<=r;k++){const ww=r+1-Math.abs(k);t+=a[(i+k+M)%M]*ww;w+=ww;}o[i]=t/w;}return o;};
+ // the rails' height: the ground smoothed, then never steeper than 6% (so it cuts through the hills), level at the stations
+ const g=pts.map(p=>Hf0(p[0],p[1])),gs=sm(g,8),h=new Float32Array(M);for(let i=0;i<M;i++)h[i]=Math.max(1.6,gs[i]);
+ for(const st of STATIONS){st.i0=near(st.a);st.i1=near(st.b);}
+ const each=(st,f)=>{for(let i=st.i0-2;i<=st.i1+2;i++)f((i+M)%M);};
+ const level=()=>{for(const st of STATIONS){let m=1e9;each(st,i=>{m=Math.min(m,h[i]);});st.y=m;each(st,i=>{h[i]=m;});}};
+ const grade=()=>{const k=.06*dl;for(let r=0;r<3;r++){for(let i=0;i<M;i++)h[i]=Math.min(h[i],h[(i-1+M)%M]+k);for(let i=M-1;i>=0;i--)h[i]=Math.min(h[i],h[(i+1)%M]+k);}};
+ level();grade();h.set(sm(h,3));level();grade();
+ // a tunnel where the ground stays well above the rails (short gaps between two are tunnel too, and very short ones a cutting)
+ const g2=sm(g,2),tun=new Uint8Array(M);for(let i=0;i<M;i++)tun[i]=g2[i]-h[i]>3?1:0;
+ const flip=(v,len)=>{for(let i=0;i<M;){if(tun[i]!==v){i++;continue;}let j=i;while(j<M&&tun[j]===v)j++;if(j-i<len&&i>0&&j<M)tun.fill(1-v,i,j);i=j;}};
+ flip(0,14);flip(1,8);for(const st of STATIONS)each(st,i=>{tun[i]=0;});
+ T.portals=[];for(let i=0;i<M;i++){const was=tun[(i-1+M)%M];if(was!==tun[i])T.portals.push({d:(i-.5)*dl,into:tun[i]?1:-1});}
+ // each station: which way the trains go through it, the platform's side (toward the middle of the island), where the
+ // engine stops (so the wagons stand along the platform), and the ground it levels
+ for(const st of STATIONS){const L=Math.hypot(st.b[0]-st.a[0],st.b[1]-st.a[1]),d=[(st.b[0]-st.a[0])/L,(st.b[1]-st.a[1])/L];
+  let sd=[d[1],-d[0]];const m=[(st.a[0]+st.b[0])/2,(st.a[1]+st.b[1])/2];if(sd[0]*(32-m[0])+sd[1]*(32-m[1])<0)sd=[-sd[0],-sd[1]];
+  Object.assign(st,{L,dir:d,side:sd,mid:m,yaw:Math.atan2(d[0],d[1]),stop:st.i1*dl-1});
+  const box=(o0,o1,e)=>{const q=[st.a,st.b].flatMap(p=>[o0,o1].map(o=>[p[0]+sd[0]*o,p[1]+sd[1]*o]));return[Math.min(...q.map(p=>p[0]))-e,Math.max(...q.map(p=>p[0]))+e,Math.min(...q.map(p=>p[1]))-e,Math.max(...q.map(p=>p[1]))+e];};
+  st.rect=box(0,4.6,.5);st.plat=box(.8,2.4,0);}
+ // a lookup on the 1 m grid: how far to the rails, their height there, and 0 over a tunnel (else 1)
+ const N1=GS+1,QD=new Float32Array(N1*N1).fill(99),QH=new Float32Array(N1*N1),QW=new Float32Array(N1*N1);
+ pts.forEach((p,i)=>{for(let x=Math.ceil(p[0]-8);x<=p[0]+8;x++)for(let z=Math.ceil(p[1]-8);z<=p[1]+8;z++){if(x<G0||z<G0||x>G0+GS||z>G0+GS)continue;
+  const dd=Math.hypot(x-p[0],z-p[1]),k=(x-G0)*N1+(z-G0);if(dd<QD[k]){QD[k]=dd;QH[k]=h[i];QW[k]=tun[i]?0:1;}}});
+ return Object.assign(T,{M,dl,pts,h,tun,Q:{QD,QH,QW}});})();
+function trackQ(x,z){if(x<G0||z<G0||x>=G0+GS||z>=G0+GS)return null;const xi=Math.floor(x),zi=Math.floor(z),u=x-xi,v=z-zi,N1=GS+1,k=(xi-G0)*N1+(zi-G0),{QD,QH,QW}=TRACK.Q;
+ const a=(1-u)*(1-v),b=u*(1-v),c=(1-u)*v,e=u*v,d=QD[k]*a+QD[k+N1]*b+QD[k+1]*c+QD[k+N1+1]*e;if(d>8)return null;
+ return{d,h:QH[k]*a+QH[k+N1]*b+QH[k+1]*c+QH[k+N1+1]*e,w:QW[k]*a+QW[k+N1]*b+QW[k+1]*c+QW[k+N1+1]*e};}
+const trackIdx=d=>{const M=TRACK.M,f=(((d%TRACK.len)+TRACK.len)%TRACK.len)/TRACK.dl,i=Math.floor(f)%M;return[i,(i+1)%M,f-Math.floor(f)];};
+const thAt=d=>{const[i,j,u]=trackIdx(d);return mix(TRACK.h[i],TRACK.h[j],u);};
+const tunAt=d=>{const[i,j,u]=trackIdx(d);return TRACK.tun[u<.5?i:j];};
+const trackAt=d=>pathAt(TRACK,((d%TRACK.len)+TRACK.len)%TRACK.len);
+const inRect=(r,x,z,e=0)=>x>r[0]-e&&x<r[1]+e&&z>r[2]-e&&z<r[3]+e;
+const stationAt=(x,z,e=0)=>STATIONS.findIndex(st=>inRect(st.rect,x,z,e));
+const onRails=(x,z,r)=>{const T=trackQ(x,z);return!!T&&T.d<r&&T.w>.5;};
 const inFine=(x,z)=>x>=G0&&z>=G0&&x<G0+GS&&z<G0+GS;
 const CH=new Float32Array((GS+1)*(GS+1));const ci=(i,j)=>(i-G0)*(GS+1)+(j-G0);
 const PBOX=[G0,G0,G0+GS,G0+GS];// (pisteDist rejects per piste by its own box)
@@ -392,7 +432,7 @@ for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){
  const pd=(cx>PBOX[0]-3&&cx<PBOX[2]+3&&cz>PBOX[1]-8&&cz<PBOX[3]+3)?pisteDist(cx,cz):{d:9,i:-1};
  let steep=mx-mn>1.5&&!(pd.d<0.3);/* groomed runs stay a smooth ramp, never brick steps */const g=grad(cx,cz);const outcrop=!steep&&pd.d>1.5&&g>0.75&&fbm(x*.3,z*.3)>0.62;
  if(pd.d<0&&!steep)t='piste';else if(steep||outcrop)t='rock';
- if(village(x,z)||trackDist(cx,cz)<1.4||(cx>STATION[0]&&cx<STATION[1]&&cz>STATION[2]&&cz<STATION[3]))t='path';if(x>=23&&x<29&&z>=57&&z<62)t='ice';
+ if(village(x,z)||onRails(cx,cz,1.4)||stationAt(cx,cz)>=0)t='path';if(x>=23&&x<29&&z>=57&&z<62)t='ice';
  if(Math.hypot(cx-SUMMIT[0]-1.5,cz-SUMMIT[1]-1.5)<5.5||liftPad(cx,cz)){t='path';steep=false;}
  if(outcrop&&!village(x,z)&&!liftPad(cx,cz)&&Math.hypot(cx-SUMMIT[0]-1.5,cz-SUMMIT[1]-1.5)>=5.5)steep=true;
  const colH=steep?Math.max(PL,Math.round((c[0]+c[1]+c[2]+c[3])/4/PL)*PL+(outcrop?PL:0)):0;
@@ -474,7 +514,7 @@ const TREES=[];function tree(x,y,z,s=1){TREES.push([x,z,s]);const g=new Grp([x,y
 function buildTrees(){for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){const c=CELL[cid(x,z)];if(c.t!=='snow'||c.steep)continue;const cx=x+.5,cz=z+.5;
  if(surfAt(cx,cz)>19)continue;if(c.mn+2<surfAt(cx,cz))continue;
  if(pisteDist(cx,cz).d<0.9)continue;if(liftDist(cx,cz)<2.2)continue;if(LIFTS.some(l=>Math.hypot(cx-l.A[0],cz-l.A[1])<8||Math.hypot(cx-l.B[0],cz-l.B[1])<5.5))continue;if(HUTS.some(h=>cx>h[0]-1.5&&cz>h[1]-1.5&&cx<h[0]+h[2]+1.5&&cz<h[1]+h[3]+1.5))continue;
- if(Math.hypot(cx-RS[0],cz-RS[1])<6.5)continue;if(offDist(cx,cz)<2.2)continue;if(cx>32&&cx<44&&cz>53&&cz<66)continue;if(cx>21&&cx<31&&cz>55&&cz<63)continue;if(village(x,z))continue;if(trackDist(cx,cz)<3)continue;if(cx>STATION[0]-2&&cx<STATION[1]+2&&cz>STATION[2]-2&&cz<STATION[3]+1)continue;
+ if(Math.hypot(cx-RS[0],cz-RS[1])<6.5)continue;if(offDist(cx,cz)<2.2)continue;if(cx>32&&cx<44&&cz>53&&cz<66)continue;if(cx>21&&cx<31&&cz>55&&cz<63)continue;if(village(x,z))continue;if(onRails(cx,cz,3.2))continue;if(stationAt(cx,cz,2)>=0)continue;
  const out=!(x>=0&&z>=0&&x<N&&z<N)&&Math.hypot(cx-EPEAK[0],cz-EPEAK[1])>34;
  if(fbm(x*.16+5,z*.16+1)>(out?0.5:0.47)&&h2(x*1.3,z*.7)<(out?0.38:0.42)){TGT=isleIn(cx,cz)?SC:FAR;tree(cx+rr(-.15,.15),hAt(cx,cz)-.05,cz+rr(-.15,.15),0.8+rnd()*0.45);TGT=SC;}}}
 // ---------- people ----------
@@ -549,19 +589,34 @@ function house(x0,z0,w,d,y,o){// walls brick rows, windows on +x and +z faces, p
   W.box(add(c,m3v(R,[0,.17,0])),[w+.4,.14,sl-.1],C.white,MAT(.35,0,1),R);}
  for(let k=0;k<6;k++){const hh=half*Math.tan(a);const ww=(d-.2)*(1-k/6);if(ww<.3)break;for(const xx of[x0+.15,x0+w-.15])W.box([xx,top+(k+.5)*hh/6,cz],[.3,hh/6,ww],k%2?wc:wc2,MAT(.45));}
  return top;}
-function buildRailway(o){const y0=TRACK.y;
- for(let d=0;d<TRACK.len;d+=.6){const a=pathAt(TRACK,d),yaw=Math.atan2(a.d[0],a.d[1]);W.box([a.p[0],hAt(a.p[0],a.p[1])+.05,a.p[1]],[1.5,.1,.28],C.wood,MAT(.4),rY(yaw));}
- for(let k=0;k<TRACK.s.length-1;k++){const a=TRACK.s[k],b=TRACK.s[k+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=dz/L,nz=-dx/L,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
-  for(const sd of[-1,1])W.box([mx+nx*sd*.5,hAt(mx,mz)+.16,mz+nz*sd*.5],[.1,.12,L+.06],C.metal,MAT(.9));}
- // the platform, its yellow edge, two benches and lamps, and the station house behind
- const[x0,x1,z0,z1]=STATION,pz=73.4,py=y0+.35;
- W.box([(x0+x1)/2,y0+.175,pz],[x1-x0-1,.35,1.6],C.concrete,MAT(.3));W.box([(x0+x1)/2,py+.01,74.1],[x1-x0-1,.02,.15],C.yellow,MAT(.5));
- for(const bx of[50.5,57.5]){W.box([bx,py+.25,pz-.4],[1.4,.08,.4],C.wood2,MAT(.4));W.box([bx,py+.5,pz-.62],[1.4,.4,.08],C.wood2,MAT(.4));for(const sx of[-.6,.6])W.box([bx+sx,py+.12,pz-.4],[.08,.24,.36],C.dgrey,MAT(.8));}
- for(const lx of[49,59]){W.cyl([lx,py+1.2,pz+.3],[.1,2.4,.1],C.dgrey,MAT(.8));W.sph([lx,py+2.45,pz+.3],[.34,.34,.34],C.warm,MAT(.5,o.golden?3:1.2),I3,false);}
- house(51,70.6,6,2,y0,{winZ:3,winX:1,door:0,wall:C.red,wall2:hex('#B91C1C'),roof:C.blue,glow:o.golden});
- // its sign: a yellow board with a little red engine on it
- W.box([54,y0+3.9,71.6],[2.6,.7,.12],C.yellow,MAT(.6));W.box([53.7,y0+3.85,71.52],[.8,.3,.04],C.red,MAT(.6));W.box([54.25,y0+3.95,71.52],[.3,.45,.04],C.red,MAT(.6));
- for(const sx of[-1,1])W.box([54+sx*1.1,y0+3.3,71.6],[.1,.8,.1],C.dgrey,MAT(.8));}
+function buildRailway(o){const T=TRACK;
+ // sleepers and rails (not inside the tunnels, where nobody sees them)
+ for(let d=0;d<T.len;d+=.6){if(tunAt(d))continue;const a=trackAt(d);W.box([a.p[0],thAt(d)+.02,a.p[1]],[1.5,.2,.28],C.wood,MAT(.4),rY(Math.atan2(a.d[0],a.d[1])));}
+ for(let d=0;d<T.len;d+=2){if(tunAt(d)&&tunAt(d+2))continue;const a=trackAt(d),b=trackAt(d+2),ya=thAt(d)+.18,yb=thAt(d+2)+.18;
+  for(const sd of[-1,1]){const na=[a.d[1]*sd*.5,-a.d[0]*sd*.5],nb=[b.d[1]*sd*.5,-b.d[0]*sd*.5];wbeam([a.p[0]+na[0],ya,a.p[1]+na[1]],[b.p[0]+nb[0],yb,b.p[1]+nb[1]],.11,C.metal,MAT(.9));}}
+ // the tunnel mouths: brick pillars, a red arch with snow on it, and the dark inside
+ for(const pt of T.portals){const a=trackAt(pt.d),g=new Grp([a.p[0],thAt(pt.d),a.p[1]],rY(Math.atan2(a.d[0],a.d[1])+(pt.into<0?Math.PI:0)));
+  for(const sx of[-1,1]){for(let r=0;r<6;r++)g.box([sx*1.4,.25+r*.5,0],[.6,.5,1],r%2?C.grey:C.dgrey,MAT(.4));g.box([sx*.95,2.8,0],[.4,.4,1],C.grey,MAT(.4));}
+  g.box([0,3.2,0],[3.4,.5,1],C.red,MAT(.6));g.box([0,3.5,0],[3.6,.14,1.1],C.white,MAT(.35,0,1));g.box([0,1.45,1],[2.2,2.9,1.9],C.black,MAT(.1),I3,false);}
+ // the stations: a platform with a yellow edge, benches, lamps and a sign, and a little house behind
+ STATIONS.forEach((st,si)=>{const g=new Grp([st.mid[0],st.y,st.mid[1]],rY(st.yaw)),lx=sub(g.at([1,0,0]),g.p),sx=Math.sign(lx[0]*st.side[0]+lx[2]*st.side[1]),L=st.L,py=.35;
+  g.box([sx*1.6,py/2,0],[1.6,py,L-1],C.concrete,MAT(.3));g.box([sx*.9,py+.01,0],[.15,.02,L-1],C.yellow,MAT(.5));
+  for(const bz of[-3.4,3.4]){g.box([sx*2.0,py+.25,bz],[.4,.08,1.4],C.wood2,MAT(.4));g.box([sx*2.22,py+.5,bz],[.08,.4,1.4],C.wood2,MAT(.4));for(const sz of[-.6,.6])g.box([sx*2.0,py+.12,bz+sz],[.36,.24,.08],C.dgrey,MAT(.8));}
+  for(const lz of[-5.2,5.2]){g.cyl([sx*2.2,py+1.2,lz],[.1,2.4,.1],C.dgrey,MAT(.8));g.sph([sx*2.2,py+2.45,lz],[.34,.34,.34],C.warm,MAT(.5,o.golden?3:1.2),I3,false);}
+  // the sign: a yellow board with a little red engine on both faces
+  for(const sz of[-1.1,1.1])g.box([sx*1.9,py+1.3,sz],[.1,2.6,.1],C.dgrey,MAT(.8));g.box([sx*1.9,py+2.5,0],[.12,.7,2.6],C.yellow,MAT(.6));
+  for(const f of[-1,1]){g.box([sx*1.9+f*.07,py+2.45,-.3],[.04,.3,.8],C.red,MAT(.6));g.box([sx*1.9+f*.07,py+2.55,.25],[.04,.45,.3],C.red,MAT(.6));}
+  stationHouse(g.sub([sx*3.6,0,0],sx>0?I3:rY(Math.PI)),{wall:si%2?C.wood:C.red,wall2:si%2?C.wood2:hex('#B91C1C'),roof:st.roof,glow:o.golden});});}
+// a station house in its own frame: the track side at x=-1, 6 m long along z
+function stationHouse(g,o){const rows=5,bh=.5,W2=1,L2=3;
+ for(let r=0;r<rows;r++){const yy=bh/2+r*bh,c=r%2?o.wall:o.wall2;
+  g.box([-W2+.15,yy,0],[.3,bh,2*L2],c,MAT(.45));g.box([W2-.15,yy,0],[.3,bh,2*L2],c,MAT(.45));g.box([0,yy,-L2+.15],[2*W2-.6,bh,.3],c,MAT(.45));g.box([0,yy,L2-.15],[2*W2-.6,bh,.3],c,MAT(.45));}
+ const gm=MAT(1,o.glow?0.9:0.05,3),gc=o.glow?C.warm:C.glass;
+ for(const z of[-1.8,1.8]){g.box([-W2+.12,1.15,z],[.34,.9,.9],gc,gm);g.box([-W2+.08,.66,z],[.42,.08,1.1],C.white,MAT(.5));}
+ g.box([-W2+.1,.8,0],[.36,1.6,.8],hex('#3B2414'),MAT(.6));
+ const top=rows*bh,a=.55,half=W2+.35,sl=half/Math.cos(a),hh=half*Math.tan(a);
+ for(const sd of[-1,1]){const R=rZ(-sd*a),c=[sd*half/2,top+hh/2+.1,0];g.box(c,[sl,.22,2*L2+.6],o.roof,MAT(.7),R);g.box(add(c,[0,.17,0]),[sl-.1,.14,2*L2+.4],C.white,MAT(.35,0,1),R);}
+ for(let k=0;k<6;k++){const ww=(2*W2-.2)*(1-k/6);for(const zz of[-L2+.15,L2-.15])g.box([0,top+(k+.5)*hh/6,zz],[ww,hh/6,.3],k%2?o.wall:o.wall2,MAT(.45));}}
 function buildVillage(o){
  const y=2.4;
  // lodge restaurant
@@ -911,6 +966,7 @@ function setup(){
  for(let i=0;i<180;i++)G.guests.push(newGuest(i));
  // spread them over activities
  G.guests.forEach((g,i)=>{const r=grng();if(r<0.58){startSki(g,Math.floor(grng()*paths.length),grng()*0.9);}else if(r<0.72){const lf=gpick(lifts);joinQueue(g,lf.li);g.pos=slotPos(lf,lf.queue.length-1);}else if(r<0.84){g.state='inside';g.timer=gr(2,30);g.pos=[...G.door];}else{const lf=gpick(lifts),c=gpick(lf.chairs);if(c.s<lf.up.len&&c.riders.length<lf.T.seats-1){c.riders.push(g);g.state='lift';g.chair=c;g.lift=lf.li;}else startSki(g,Math.floor(grng()*paths.length),grng()*0.5);}});
+ for(let i=0;i<10;i++){const g=G.guests[i*17+3];if(g.state!=='ski')continue;goTrain(g,i%STATIONS.length);g.pos=[...g.spot];g.state='platform';}
 }
 function newGuest(i){const board=grng()<0.18;const skill=grng();
  return{id:i,name:NAMES[i%NAMES.length]+(i>=NAMES.length?' '+String.fromCharCode(65+Math.floor(i/NAMES.length)):''),skill,board,
@@ -942,25 +998,32 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
    if(c.friends)for(const[fg,f]of c.friends)if(G.t-f.t>0.5)c.friends.delete(fg);
    for(let j=0;j<lf.queue.length&&c.riders.length+(c.friends?c.friends.size:0)<lf.T.seats;){const g=lf.queue[j];if(!g.ready&&!g.ctrl){j++;continue;}lf.queue.splice(j,1);g.state='lift';g.chair=c;g.ready=false;c.riders.push(g);}}}
   lf.queue.forEach((g,j)=>{g.slot=j;});}
+ railStep();
  let fallen=0;for(const g of G.guests)if(g.state==='fallen')fallen++;
  if(G.crowd!==Q.crowd){const grow=Q.crowd>G.crowd;G.crowd=Q.crowd;if(grow)for(const g of G.guests)if(g.state==='inside'&&g.id<G.crowd)g.timer=gr(1,20);}
- for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle'].includes(g.state)){unqueue(g);g.toy=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
+ for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle','toTrain','platform','boarding'].includes(g.state)){unqueue(g);leaveTrain(g);g.toy=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
   if(g.ctrl&&G.mode==='fps'&&['ski','toPiste','toQueue','toLodge','idle','toy'].includes(g.state)){unqueue(g);g.toy=null;G.pl.v=g.state==='ski'?g.v:0;g.state='player';}
   if(g.ctrl&&g.state==='player')continue;if(g.remote)continue;// (a friend rides it: net.js moves it)
   switch(g.state){
-   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*(g.ctrl?1:1);if(g.d>=P.len){if(grng()<(P.toLift<2?0.3:0.12))g.state='toLodge';else joinQueue(g,nextLift(g.pos));break;}
+   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*(g.ctrl?1:1);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(grng()<(P.toLift<2?0.3:0.12))g.state='toLodge';else joinQueue(g,nextLift(g.pos));break;}
     const a=pathAt(P,g.d);const n=[-a.d[1],a.d[0]];const off=P.w*0.55*Math.sin(g.phase+g.d*g.freq);const x=a.p[0]+n[0]*off,z=a.p[1]+n[1]*off;
     g.pos=[x,hAt(x,z),z];const mv=[x-prevPos[0],z-prevPos[2]];if(Math.hypot(mv[0],mv[1])>1e-4)g.yaw=angLerp(g.yaw,Math.atan2(mv[0],mv[1]),Math.min(1,dt*10));
     const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*dt){g.state='fallen';g.fallT=0;fallen++;}break;}
    case 'toQueue':case 'queue':{const lf=G.lifts[g.lift||0];if(!lf.queue.includes(g))lf.queue.push(g);g.state='queue';const s=slotPos(lf,lf.queue.indexOf(g));g.ready=stepTo(g,s,2.2,dt);if(g.ready)g.yaw=angLerp(g.yaw,lf.yawL,Math.min(1,dt*6));break;}
    case 'toLodge':{if(stepTo(g,G.door,2.0,dt)){g.state='inside';g.timer=gr(18,45);}break;}
-   case 'inside':{if(g.id>=G.crowd)break;g.timer-=dt;if(g.timer<=0){joinQueue(g,grng()<0.6?0:1);g.pos=[G.door[0]+.6,hAt(G.door[0]+.6,G.door[2]),G.door[2]];}break;}
+   case 'inside':{if(g.id>=G.crowd)break;g.timer-=dt;if(g.timer<=0){joinQueue(g,grng()<0.6?0:1);g.pos=[G.door[0]+.6,hAt(G.door[0]+.6,G.door[2]),G.door[2]];if(grng()<0.12&&roomAt(0))goTrain(g,0);}break;}
    case 'lift':{if(!g.chair){g.state='toQueue';break;}const c=g.chair,fr=c.friends&&c.friends.size?c.friends:null;
     if(!fr){seatOn(g,c,c.riders.indexOf(g),c.riders.length);break;}
     // friends sit where their devices put them; this device's riders take the seats left over
     const taken=new Set([...fr.values()].map(f=>f.seat));let k=c.riders.indexOf(g),seat=0;for(;seat<8;seat++){if(taken.has(seat))continue;if(k--<=0)break;}
     seatOn(g,c,seat,Math.max(G.lifts[c.li].T.seats,seat+1));break;}
    case 'toPiste':{const P=G.paths[g.path];const s=P.s[0];if(stepTo(g,[s[0],0,s[1]],2.4,dt))startSki(g,g.path,0);break;}
+   case 'toTrain':{if(stepTo(g,g.spot,2.2,dt))g.state='platform';onPlat(g);break;}
+   case 'platform':{const st=STATIONS[g.st];g.yaw=angLerp(g.yaw,Math.atan2(-st.side[0],-st.side[1]),Math.min(1,dt*4));g.pos[1]=st.y+.35;
+    if(!g.ctrl&&(g.wait+=dt)>100)joinQueue(g,nearestLift(g.pos));break;}
+   case 'boarding':{const t=TRAINS[g.train],st=STATIONS[g.st];if(!t||!t.S||t.S.at!==g.st){g.state='platform';leaveTrain(g);break;}
+    if(stepTo(g,doorAt(g.train,t.riders.indexOf(g),st),2.6,dt))g.state='train';onPlat(g);break;}
+   case 'train':break;// (railStep keeps them in their seats)
    case 'fallen':{g.fallT+=dt;if(g.fallT>55){g.state='ski';}break;}
    case 'buried':case 'scripted':case 'toy':case 'hidden':break;// (missions.js and toys.js move these)// (missions.js and toys.js move these)
    case 'idle':default:{g.state='toQueue';}
@@ -1010,14 +1073,16 @@ function runAhead(p,f){let best=null;for(const P of G.paths){if(P.off)continue;f
   const t=clamp(((p[0]-a[0])*vx+(p[2]-a[1])*vz)/L2,0,1),px=a[0]+vx*t,pz=a[1]+vz*t,d=Math.hypot(p[0]-px,p[2]-pz);if(d<P.w+4&&(!best||d<best.d)){const L=Math.sqrt(L2);best={d,x:px,z:pz,dx:vx/L,dz:vz/L};}}}
  if(!best||best.dx*f[0]+best.dz*f[2]<0.2)return null;const tx=best.x+best.dx*5-p[0],tz=best.z+best.dz*5-p[2];return Math.atan2(tx,tz);}
 function crash(g,msg){TOYS.bump(g,false);G.pl.crash=0.8;G.pl.v=0;toast(msg);const f=playerFwd(g);for(let i=0;i<8;i++){const x=g.pos[0]-f[0]*.25,z=g.pos[2]-f[2]*.25;g.pos=[x,hAt(x,z),z];if(!treeHit(x+f[0]*.6,z+f[2]*.6)&&!treeHit(x,z))break;}g.yaw+=0.9*(Math.random()<.5?-1:1);}
-function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='queue'||g.state==='lift')return null;{const m=MISSIONS.nearby(g);if(m)return m;}
+function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
  if(best)return{type:'help',who:best,label:tr('🤝 Help {name}',{name:best.name})};
- for(const lf of G.lifts)if(Math.hypot(g.pos[0]-lf.L.A[0],g.pos[2]-lf.L.A[2])<6)return{type:'lift',li:lf.li,label:tr('🚡 Ride the lift')};return null;}
+ for(const lf of G.lifts)if(Math.hypot(g.pos[0]-lf.L.A[0],g.pos[2]-lf.L.A[2])<6)return{type:'lift',li:lf.li,label:tr('🚡 Ride the lift')};
+ {const j=nearStation(g.pos,7);if(j>=0)return{type:'train',st:j,label:tr('🚂 Take the train')};}return null;}
 function doAction(){const g=G.sel;const a=nearbyAction(g);if(!a)return;if(a.type==='mission'){a.run();return;}
  if(a.type==='help'){a.who.state='ski';G.assists++;emit('help',a.who.pos);TOYS.give(3,tr('{name} is up again!',{name:a.who.name}),a.who.pos);a.who.waveT=2.5;}
- if(a.type==='lift'){const lf=G.lifts[a.li];unqueue(g);g.lift=a.li;g.state='queue';g.ready=true;lf.queue.unshift(g);g.pos=slotPos(lf,0);g.yaw=lf.yawL;G.pl.v=0;toast(tr('🚡 Wait for the chair…'));emit('queue',g.pos);}}
-function releaseToAI(g){g.ctrl=false;if(g.state==='queue'||g.state==='lift')return;
+ if(a.type==='lift'){const lf=G.lifts[a.li];unqueue(g);g.lift=a.li;g.state='queue';g.ready=true;lf.queue.unshift(g);g.pos=slotPos(lf,0);g.yaw=lf.yawL;G.pl.v=0;toast(tr('🚡 Wait for the chair…'));emit('queue',g.pos);}
+ if(a.type==='train'){goTrain(g,a.st);g.dest=(a.st+1)%STATIONS.length;g.pos=[...g.spot];g.state='platform';G.pl.v=0;toast(tr('🚉 Wait for the train…'));emit('queue',g.pos);}}
+function releaseToAI(g){g.ctrl=false;if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return;
  let best=null;G.paths.forEach((P,pi)=>{P.s.forEach((s,i)=>{const d=Math.hypot(s[0]-g.pos[0],s[1]-g.pos[2]);if(!best||d<best.d)best={d,pi,dd:P.c[i]};});});
  if(best&&best.d<6){g.state='ski';g.path=best.pi;g.d=best.dd;g.v=Math.max(2.5,Math.min(G.pl.v,4+g.skill*4));}else joinQueue(g,nearestLift(g.pos));}
 
@@ -1027,11 +1092,11 @@ function isoCam(){const I=G.iso;const d=[Math.sin(I.yaw)*Math.cos(ISO_PITCH),Mat
 const KID={vmax:14,roll:0.03,blur:0.12,eyeRate:1.6,follow:true,tiltRate:1.8,tilt:0.22,assist:1.2};
 // the ground under the rider, averaged over about a metre and without the studs, so bricks don't jolt the view
 function groundAvg(x,z){let s=0;for(const[a,b]of[[0,0],[.6,0],[-.6,0],[0,.6],[0,-.6]])s+=surfAt(x+a,z+b);return s/5;}
-function eyeTarget(g){if(g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar')return g.pos[1];return groundAvg(g.pos[0],g.pos[2]);}
+function eyeTarget(g){if((g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar')||g.state==='train'||g.state==='platform')return g.pos[1];return groundAvg(g.pos[0],g.pos[2]);}
 // once a frame, for the guest being ridden: ease the eye height and the downhill tilt toward the terrain
 function updateEye(dt){const g=G.sel,P=G.pl;if(!g)return;const f=playerFwd(g);
- const onCable=g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar';
- const sl=g.state==='player'?clamp((groundAvg(g.pos[0]-f[0],g.pos[2]-f[2])-groundAvg(g.pos[0]+f[0]*1.5,g.pos[2]+f[2]*1.5))/2.5,-1,1.2):g.state==='lift'?0:0.35;
+ const onCable=(g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar')||g.state==='train';
+ const sl=g.state==='player'?clamp((groundAvg(g.pos[0]-f[0],g.pos[2]-f[2])-groundAvg(g.pos[0]+f[0]*1.5,g.pos[2]+f[2]*1.5))/2.5,-1,1.2):g.state==='lift'||g.state==='train'?0:0.35;
  if(P.slS==null)P.slS=sl;P.slS+=(sl-P.slS)*(1-Math.exp(-dt*KID.tiltRate));
  const ty=eyeTarget(g);if(P.eyeY==null||Math.abs(P.eyeY-ty)>4)P.eyeY=ty;
  // ride the run's average slope at the current speed, then ease out the bumps on top of it (no lag on long slopes)
@@ -1050,7 +1115,7 @@ function inTree(q){const xi=Math.floor(q[0]),zi=Math.floor(q[2]);for(let i=-2;i<
  for(const t of a)if(Math.hypot(t[0]-q[0],t[1]-q[2])<0.7*t[2]+0.35&&q[1]<hAt(t[0],t[1])+2.3*t[2]+0.3)return true;}return false;}
 // how far back the camera can be along a direction before a tree or the snow is in the way
 function clearance(F,back,D){for(let s=0.8;s<=D;s+=0.35){const q=add(F,scl(back,s));if(q[1]<hAt(q[0],q[2])+0.5||inTree(q))return s-0.4;}return D;}
-function updateChase(g,dt){const P=G.pl,lift=g.state==='lift';
+function updateChase(g,dt){const P=G.pl,lift=g.state==='lift'||g.state==='train';
  const want=g.yaw+(g.yo||0)+P.lookYaw;if(P.chYaw==null)P.chYaw=want;P.chYaw=angLerp(P.chYaw,want,1-Math.exp(-dt*(lift?1.5:3.2)));
  const D=lift?6.5:5.2,a0=clamp((lift?0.42:0.34)-P.lookPitch*0.6,0.08,1.1),F=chaseFocus(g);
  const dirAt=(a)=>[-Math.sin(P.chYaw)*Math.cos(a),Math.sin(a),-Math.cos(P.chYaw)*Math.cos(a)];
@@ -1061,7 +1126,7 @@ function updateChase(g,dt){const P=G.pl,lift=g.state==='lift';
  if(P.chD==null){P.chD=d;P.chA=a;}
  P.chD+=(d-P.chD)*(1-Math.exp(-dt*(d<P.chD?10:1.5)));P.chA+=(a-P.chA)*(1-Math.exp(-dt*3));}
 function chaseFocus(g){const P=G.pl,o=g.off||[0,0,0],mine=g===G.sel&&P.eyeY!=null;
- return[g.pos[0]+o[0],(mine&&g.state!=='lift'?P.eyeY+(P.jy||0)*0.7:g.pos[1]+o[1]+(g.jy||0))+1.1,g.pos[2]+o[2]];}
+ return[g.pos[0]+o[0],(mine&&g.state!=='lift'&&g.state!=='train'?P.eyeY+(P.jy||0)*0.7:g.pos[1]+o[1]+(g.jy||0))+1.1,g.pos[2]+o[2]];}
 function chaseOf(g){const P=G.pl,yaw=P.chYaw??g.yaw,a=P.chA??0.34,d=P.chD??5.2,F=chaseFocus(g);
  const eye=add(F,[-Math.sin(yaw)*Math.cos(a)*d,Math.sin(a)*d,-Math.cos(yaw)*Math.cos(a)*d]);eye[1]=Math.max(eye[1],hAt(eye[0],eye[2])+0.5);
  // looking a little above the skier, so they sit low in the picture with the slope ahead in view
@@ -1070,7 +1135,7 @@ function chaseOf(g){const P=G.pl,yaw=P.chYaw??g.yaw,a=P.chA??0.34,d=P.chD??5.2,F
 function viewEye(g){const k=G.vk;if(k<=0.001)return eyeOf(g);const C=chaseOf(g);if(k>=0.999)return C;const E=eyeOf(g),e=ease(k);
  return{eye:vmix(E.eye,C.eye,e),yaw:angLerp(E.yaw,C.yaw,e),pitch:mix(E.pitch,C.pitch,e),roll:mix(E.roll,0,e)};}
 function eyeOf(g){const f=playerFwd(g);const P=G.pl;const mine=g===G.sel&&P.eyeY!=null;
- const o=g.off||[0,0,0];if(g.state==='lift')return{eye:[g.pos[0]+o[0],(mine?P.eyeY:g.pos[1]+o[1])+1.25,g.pos[2]+o[2]],yaw:g.yaw+(g.yo||0)+(g.ctrl?P.lookYaw:0),pitch:-0.12+(g.ctrl?P.lookPitch:0),roll:0};
+ const o=g.off||[0,0,0];if(g.state==='lift'||g.state==='train')return{eye:[g.pos[0]+o[0],(mine?P.eyeY:g.pos[1]+o[1])+1.25,g.pos[2]+o[2]],yaw:g.yaw+(g.yo||0)+(g.ctrl?P.lookYaw:0),pitch:-0.12+(g.ctrl?P.lookPitch:0),roll:0};
  const sit=g.ctrl&&P.crash>0?Math.sin(Math.min(P.crash,1.8)/1.8*Math.PI)*0.25:0;
  const base=mine?[g.pos[0]+o[0],P.eyeY+(P.jy||0),g.pos[2]+o[2]]:add(g.pos,[o[0],o[1]+(g.jy||0),o[2]]);
  return{eye:add(add(base,[0,1.12-sit,0]),scl(f,.3)),yaw:g.yaw+(g.yo||0)+(g.ctrl?P.lookYaw:0),pitch:-0.22+(mine?P.tilt:-Math.atan(0.35)*KID.tilt)+(g.ctrl?P.lookPitch:0),roll:g.ctrl?P.roll:0};}
@@ -1086,33 +1151,68 @@ function camera(){const k=G.k,I=isoCam();
 
 // ---------- dynamic drawing ----------
 const DYN={cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]}};
-// The train runs on the lifts' clock (shared when playing together): it waits at the station, then rolls once round,
-// speeding up and slowing down smoothly
-const TRAIN={stop:7,run:0,cars:[C.blue,C.yellow,C.green]};TRAIN.run=TRACK.len/2.6;
-function trainAt(t=G.liftT||0){const P=TRAIN.stop+TRAIN.run,tt=((t%P)+P)%P;if(tt<TRAIN.stop)return{s:0,v:0};const u=(tt-TRAIN.stop)/TRAIN.run;
- return{s:TRACK.len*(u-Math.sin(2*Math.PI*u)/(2*Math.PI)),v:(1-Math.cos(2*Math.PI*u))*TRACK.len/TRAIN.run};}
-const trackAt=d=>pathAt(TRACK,((d%TRACK.len)+TRACK.len)%TRACK.len);
-function drawTrain(){const{s,v}=trainAt(),skin=hex('#F3D2B3');
- for(let i=0;i<=TRAIN.cars.length;i++){const c=s+4.5-i*2.5,f=trackAt(c+.8).p,b=trackAt(c-.8).p,x=(f[0]+b[0])/2,z=(f[1]+b[1])/2;
-  const g=new Grp([x,hAt(x,z)+.12,z],rY(Math.atan2(f[0]-b[0],f[1]-b[1])));
+// The trains run on the lifts' clock (shared when playing together), on one timetable a third of a lap apart: from each
+// station to the next one speeding up, rolling and slowing down, then waiting while passengers get off and on
+const TRAINS=[{eng:C.red,cars:[C.blue,C.yellow,C.green]},{eng:C.green,cars:[C.orange,C.azure,C.red]},{eng:C.blue,cars:[C.red,C.yellow,C.orange]}].map(t=>Object.assign(t,{riders:Array(6).fill(null),next:0,S:null}));
+const RAIL=(()=>{const R={dwell:10,v:4.5,a:.6,legs:[]};let P=0;
+ STATIONS.forEach((st,j)=>{const nx=STATIONS[(j+1)%STATIONS.length],L=((nx.stop-st.stop)%TRACK.len+TRACK.len)%TRACK.len,v=Math.min(R.v,Math.sqrt(L*R.a)),T=L/v+v/R.a;R.legs.push({L,v,T});P+=R.dwell+T;});
+ R.period=P;return R;})();
+function trainAt(k,t=G.liftT||0){const P=RAIL.period;let tt=(((t+k*P/TRAINS.length)%P)+P)%P;
+ for(let j=0;j<STATIONS.length;j++){const st=STATIONS[j],lg=RAIL.legs[j];
+  if(tt<RAIL.dwell)return{s:st.stop,v:0,at:j,left:RAIL.dwell-tt};tt-=RAIL.dwell;
+  if(tt<lg.T){const ta=lg.v/RAIL.a;let x,v;if(tt<ta){x=.5*RAIL.a*tt*tt;v=RAIL.a*tt;}else if(tt<lg.T-ta){x=.5*RAIL.a*ta*ta+lg.v*(tt-ta);v=lg.v;}else{const r=lg.T-tt;x=lg.L-.5*RAIL.a*r*r;v=RAIL.a*r;}
+   return{s:st.stop+x,v,at:-1};}tt-=lg.T;}
+ return{s:STATIONS[0].stop,v:0,at:0,left:0};}
+// car i of a train (0 the engine) when the engine is at s along the track
+function carPose(s,i){const c=s-i*2.5,f=trackAt(c+.8).p,b=trackAt(c-.8).p,x=(f[0]+b[0])/2,z=(f[1]+b[1])/2,yaw=Math.atan2(f[0]-b[0],f[1]-b[1]);
+ return{x,z,y:thAt(c)+.22,yaw,g:new Grp([x,thAt(c)+.22,z],rY(yaw))};}
+// seat n: two to a wagon
+const seatCar=n=>1+(n>>1),seatZ=n=>n&1?-.45:.45;
+function doorAt(k,n,st){const c=carPose(TRAINS[k].S.s,seatCar(n)),z=seatZ(n);const p=c.g.at([0,0,z]);return[p[0]+st.side[0]*1.3,st.y+.35,p[2]+st.side[1]*1.3];}
+function platSpot(st){const u=1.5+grng()*(st.L-3),o=1.5+grng()*.8;return[st.a[0]+st.dir[0]*u+st.side[0]*o,st.y+.35,st.a[1]+st.dir[1]*u+st.side[1]*o];}
+const onPlat=g=>{const st=STATIONS[g.st];if(st&&inRect(st.plat,g.pos[0],g.pos[2]))g.pos[1]=st.y+.35;};
+// a guest off to catch a train at station j, going to another one
+function goTrain(g,j){unqueue(g);g.state='toTrain';g.st=j;g.dest=(j+1+Math.floor(grng()*(STATIONS.length-1)))%STATIONS.length;g.spot=platSpot(STATIONS[j]);g.wait=0;}
+// a platform takes six waiting at most (a train has six seats)
+const roomAt=j=>G.guests.filter(g=>(g.state==='toTrain'||g.state==='platform')&&g.st===j).length<6;
+function nearStation(p,r){let bi=-1,bd=r;STATIONS.forEach((st,j)=>{const d=Math.hypot(st.mid[0]+st.side[0]*1.6-p[0],st.mid[1]+st.side[1]*1.6-p[2]);if(d<bd){bd=d;bi=j;}});return bi;}
+function leaveTrain(g){for(const t of TRAINS){const n=t.riders.indexOf(g);if(n>=0)t.riders[n]=null;}}
+function alight(g,k,st){g.train=null;g.pos=doorAt(k,TRAINS[k].riders.indexOf(g),st);g.yaw=Math.atan2(st.side[0],st.side[1]);
+ if(g.ctrl){g.state='player';G.pl.v=0;toast(tr('🚉 Here we are!'));emit('train',g.pos);}
+ else if(st===STATIONS[0]&&grng()<.35)g.state='toLodge';else joinQueue(g,nearestLift(g.pos));}
+function railStep(){
+ TRAINS.forEach((t,k)=>{const S=t.S=trainAt(k);
+  t.riders.forEach((g,n)=>{if(!g)return;if(g.remote||g.train!==k||(g.state!=='train'&&g.state!=='boarding')){t.riders[n]=null;return;}
+   if(g.state==='train'){const c=carPose(S.s,seatCar(n));g.pos=c.g.at([0,.3,seatZ(n)]);g.yaw=c.yaw;}});
+  if(S.at<0||G.t<t.next)return;
+  const st=STATIONS[S.at];
+  // first everyone for this station gets off, one at a time; then those waiting get on while there are seats
+  const off=t.riders.find(g=>g&&g.state==='train'&&g.dest===S.at);
+  if(off&&S.left>.8){alight(off,k,st);t.riders[t.riders.indexOf(off)]=null;t.next=G.t+.45;return;}
+  if(S.left<1.6){t.riders.forEach((g,n)=>{if(g&&g.state==='boarding'){g.state='platform';t.riders[n]=null;}});return;}
+  const free=t.riders.indexOf(null);if(free<0||off)return;
+  const w=G.guests.find(g=>g.state==='platform'&&g.st===S.at&&g.ctrl)||G.guests.find(g=>g.state==='platform'&&g.st===S.at&&!g.remote);
+  if(w){w.state='boarding';w.train=k;t.riders[free]=w;t.next=G.t+.35;}});}
+function drawTrain(k){const t=TRAINS[k],{s,v}=t.S||trainAt(k);
+ for(let i=0;i<=t.cars.length;i++){const c=carPose(s,i),g=c.g;if(tunAt(s-i*2.5+1.2)&&tunAt(s-i*2.5-1.2))continue;// (deep in a tunnel)
   g.box([0,.35,0],[1.0,.2,i?1.9:2.1],C.black,MAT(.6));
   for(const wz of i?[-.6,.6]:[-.65,0,.65])for(const sx of[-1,1])g.cyl([sx*.52,.27,wz],[.42,.1,.42],C.red,MAT(.6),rZ(Math.PI/2));
-  if(!i){// the engine: a red boiler and cab, yellow trim, a puffing chimney
-   g.cyl([0,.82,.35],[.8,1.3,.8],C.red,MAT(.85),rX(Math.PI/2));g.cyl([0,.82,1.01],[.62,.06,.62],C.yellow,MAT(.8),rX(Math.PI/2));
+  if(!i){// the engine: a boiler and cab, yellow trim, a puffing chimney
+   g.cyl([0,.82,.35],[.8,1.3,.8],t.eng,MAT(.85),rX(Math.PI/2));g.cyl([0,.82,1.01],[.62,.06,.62],C.yellow,MAT(.8),rX(Math.PI/2));
    g.cyl([0,1.4,.75],[.26,.55,.26],C.black,MAT(.6));g.cyl([0,1.7,.75],[.38,.1,.38],C.yellow,MAT(.8));g.sph([0,1.25,.15],[.34,.26,.34],C.yellow,MAT(.8));
-   g.box([0,1.05,-.6],[1.0,1.2,.8],C.red,MAT(.85));g.box([0,1.25,-.6],[1.03,.38,.5],C.glass,MAT(1,0,3));g.box([0,1.7,-.6],[1.2,.1,1.0],C.black,MAT(.6));
+   g.box([0,1.05,-.6],[1.0,1.2,.8],t.eng,MAT(.85));g.box([0,1.25,-.6],[1.03,.38,.5],C.glass,MAT(1,0,3));g.box([0,1.7,-.6],[1.2,.1,1.0],C.black,MAT(.6));
    g.box([0,.28,1.15],[.9,.2,.2],C.yellow,MAT(.8));g.sph([0,.82,1.06],[.18,.18,.08],C.warm,MAT(.5,2),I3,false);
-   const n=v>0.1?6:3;for(let k=0;k<n;k++){const a=(G.t*(v>0.1?1.4:.5)+k/n)%1,r=.22+a*.45;g.sph([(h2(k,3)-.5)*.3*a,1.9+a*(v>0.1?1.0:1.8),.75-a*v*.35],[r,r,r],C.white,MAT(.05,.2),I3,false);}}
-  else{// a wagon with two passengers waving their mittens
-   const col=TRAIN.cars[i-1];g.box([0,.75,0],[1.0,.6,1.9],col,MAT(.85));g.box([0,1.08,0],[1.04,.06,1.94],C.white,MAT(.5));
-   for(const pz of[-.45,.45]){const jc=JACK[(i*3+(pz>0?1:0))%JACK.length];g.box([0,1.2,pz],[.42,.4,.26],jc,MAT(.6));g.cyl([0,1.56,pz],[.3,.3,.3],skin,MAT(.5));g.cyl([0,1.76,pz],[.32,.12,.32],jc,MAT(.6));}}}}
+   if(!tunAt(s))for(let n=v>0.1?6:3,q=0;q<n;q++){const a=(G.t*(v>0.1?1.4:.5)+q/n)%1,r=.22+a*.45;g.sph([(h2(q,3)-.5)*.3*a,1.9+a*(v>0.1?1.0:1.8),.75-a*v*.35],[r,r,r],C.white,MAT(.05,.2),I3,false);}}
+  else{// a wagon: low sides, two benches (the passengers are guests, drawn with the others)
+   const col=t.cars[i-1];g.box([0,.62,0],[1.0,.34,1.9],col,MAT(.85));g.box([0,.82,0],[1.04,.06,1.94],C.white,MAT(.5));
+   for(const z of[-.45,.45])g.box([0,.6,z-.12],[.8,.12,.36],C.wood2,MAT(.4));}}}
 function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of TYPES)DYN[g][t].length=0;
  for(const lf of G.lifts){const T=lf.T,w=T.seats*.42+.07;for(const c of lf.chairs){const cp=chairPos(c),g=cp.g,upSide=c.s<lf.up.len;
   if(T.kind==='gondola'){if(G.k>0.9&&G.sel&&G.sel.chair===c)continue;// (the player is inside it)
    g.box([0,-.55,0],[.06,1.1,.06],C.dgrey,MAT(.8));g.box([0,-1.9,0],[1.5,1.5,1.6],lf.col,MAT(.85));g.box([0,-1.7,0],[1.56,.6,1.66],C.glass,MAT(1,0,3));g.box([0,-1.1,0],[1.2,.12,1.3],C.white,MAT(.6));}
   else if(T.kind==='tbar'){const L=upSide?Math.max(.8,cp.p[1]-hAt(cp.p[0],cp.p[2])-.95):1;g.box([0,-L/2,0],[.05,L,.05],C.dgrey,MAT(.8));g.box([0,-L,0],[1.0,.07,.07],lf.col,MAT(.8));}
   else{g.box([0,-.55,0],[.05,1.1,.05],C.dgrey,MAT(.8));g.box([0,-1.1,-.05],[w,.06,.06],C.dgrey,MAT(.8));g.box([0,-1.2,.05],[w,.08,.4],lf.col,MAT(.8));g.box([0,-.95,-.15],[w,.45,.07],lf.col,MAT(.8));}}}
- drawTrain();
+ TRAINS.forEach((_,k)=>drawTrain(k));
  const hideSel=G.sel&&G.k>0.9&&len(sub(cam.pos,chaseFocus(G.sel)))<1.5;
  // guests: only those in view, each at the detail its size on screen needs (fieldkit's governor raises Q.figBias
  // when the page's own work is what slows the frame)
@@ -1121,11 +1221,12 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   if(!sphereIn(VW.P,[g.pos[0],g.pos[1]+.9,g.pos[2]],1.8))continue;
   const ppm=VW.k/Math.max(1,len(sub(g.pos,cam.pos)))/fb,lod=g.remote||g===G.hover||g===G.sel?0:ppm<5?2:ppm<13?1:0;
   if(lod){if(g.state==='lift'&&G.lifts[g.lift||0].T.kind==='gondola')continue;simpleGuest(g,lod);if(g.state==='fallen'){const b=.5+.5*Math.sin(G.t*4);bang(add(g.pos,[0,2.4+b*.15,0]),C.orange);}continue;}
+  if(g.state==='train'){figure(g.pos,g.yaw,Object.assign({},A,{pose:'sit',skis:false,board:null,arms:g.arms||undefined}));continue;}
   if(g.state==='lift'){const kind=G.lifts[g.lift||0].T.kind;if(kind==='gondola')continue;if(kind==='tbar'){rider(g.pos,g.yaw,Object.assign({},A,{board:null,lean:.12,arms:[[-.9,.2],[-.9,.2]]}));continue;}figure(g.pos,g.yaw,Object.assign({},A,{pose:'sit',skis:!g.board,board:null,arms:g.arms||undefined}));continue;}
   if(g.state==='fallen'){figure(add(g.pos,[0,.2,0]),g.yaw,Object.assign({},A,{R:rX(-Math.PI/2),skis:false,board:null,arms:[[-2.6,.3],[-.2,.6]]}));
    W.box(add(g.pos,[1.1,.03,.5]),[.09,.03,1.3],A.skiCol,MAT(.95),rY(.4+g.id));W.box(add(g.pos,[-.7,.03,1.1]),[.09,.03,1.3],A.skiCol,MAT(.95),rY(-.9+g.id));
    const b=.5+.5*Math.sin(G.t*4);ring([g.pos[0],g.pos[1]+.15,g.pos[2]],1.4+b*.15,C.orange,1.5+b*1.5,28);bang(add(g.pos,[0,2.4+b*.15,0]),C.orange);continue;}
-  const moving=g.state==='ski'||(g.ctrl&&G.pl.v>0.5)||(g.remote&&g.state==='player'&&g.rv>0.5);const walk=g.state==='toQueue'||g.state==='toLodge'||g.state==='toPiste'||g.state==='scripted'||(g.state==='queue'&&!g.ready)||(g.state==='toy'&&g.toy&&g.toy.phase==='walk');
+  const moving=g.state==='ski'||(g.ctrl&&G.pl.v>0.5)||(g.remote&&g.state==='player'&&g.rv>0.5);const walk=g.state==='toQueue'||g.state==='toLodge'||g.state==='toPiste'||g.state==='scripted'||g.state==='toTrain'||g.state==='boarding'||(g.state==='queue'&&!g.ready)||(g.state==='toy'&&g.toy&&g.toy.phase==='walk');
   const bob=walk?Math.abs(Math.sin(G.t*7+g.id))*0.05:0;const p=add(g.pos,[0,bob+(g.jy||0),0]),yw=g.yaw+(g.spinA||0);
   if(g.state==='toy'){figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:g.arms||undefined}));}
   else if(A.board)figure(p,yw-Math.PI/2,Object.assign({},A,{pose:'stand',spread:.08,arms:g.arms||[[-.2,.9],[-.2,.9]],lean:moving?.1:0,skis:false}));
@@ -1152,7 +1253,7 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
  TGT=SC;rt.setDynamic(DYN);}
 
 // a guest far away: a few boxes (lod 1) or a body and a head (lod 2), in the same colours as the full figure
-function simpleGuest(g,lod){const A=g.app,fall=g.state==='fallen',sit=g.state==='lift',y=g.jy||0;
+function simpleGuest(g,lod){const A=g.app,fall=g.state==='fallen',sit=g.state==='lift'||g.state==='train',y=g.jy||0;
  const gg=new Grp(add(g.pos,[0,fall?.2:y,0]),fall?m3mul(rY(g.yaw),rX(-Math.PI/2)):rY(g.yaw+(g.spinA||0))),M=MAT(.6);
  if(lod===2){gg.box([0,sit?.55:.6,0],[.42,sit?.6:.95,.3],A.jacket,M);gg.sph([0,sit?1.0:1.27,0],[.36,.36,.36],A.helmet,MAT(.9));return;}
  if(sit)gg.box([0,.48,.18],[.36,.18,.5],A.pants,M);else gg.box([0,.27,0],[.36,.52,.22],A.pants,M);
@@ -1245,7 +1346,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
  $('zin').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal/1.4,4,62));$('zout').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal*1.4,4,62));
  $('help').onclick=()=>{const f=G.guests.find(g=>g.state==='fallen');if(f&&G.mode==='iso'){flyTo(f.pos,8,()=>showCard(f,innerWidth/2,innerHeight/2));}};}
-function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr('🏠 Going inside');case 'inside':return tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return tr('🆘 Fell over!');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr('☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');default:return'';}}
+function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr('🏠 Going inside');case 'inside':return tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return tr('🆘 Fell over!');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr('☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');default:return'';}}
 // the weather: everyone playing together shares it (NET sends a change made here)
 const WEATHER=['day','golden','snow'],WEATHER_ICON={day:'☀️',golden:'🌅',snow:'❄️'};
 function setWeather(w,mine){if(!WEATHER.includes(w))return;G.lookName=w;$('weatherI').textContent=WEATHER_ICON[w];if(mine){NET.weather(w);emit('place',null);}}

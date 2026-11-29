@@ -77,7 +77,8 @@ const I18N = (() => {
     'North Couloir': 'Norra rännan', 'North Face': 'Nordväggen', 'Northern Traverse': 'Norra traversen',
     'East Back Bowl': 'Östra bakskålen', 'Off-piste': 'Offpist', 'Shoulder Link': 'Axellänken', 'West Trees': 'Västra skogen',
     'Back Side lift': 'Baksidesliften', 'Sunrise': 'Soluppgången', 'Back Bowl': 'Bakre skålen', 'Round the Top': 'Runt toppen', 'Sunset Link': 'Solnedgångslänken',
-    'Station': 'Station', 'Train': 'Tåg',
+    'Village': 'Byn', 'Back Side': 'Baksidan', '🚂 Take the train': '🚂 Åk tåg', '🚉 Wait for the train…': '🚉 Vänta på tåget…', '🚉 Here we are!': '🚉 Framme!',
+    '🚉 Waiting for the train': '🚉 Väntar på tåget', '🚂 On the train': '🚂 Åker tåg',
   };
 
   function detect() {

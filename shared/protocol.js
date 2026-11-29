@@ -10,7 +10,7 @@
 // against what each device confirmed).
 import { Writer } from '../fieldkit/wire/codec.js';
 
-export const VERSION = 3;            // bump when a message changes: an old page is told to reload
+export const VERSION = 4;            // bump when a message changes: an old page is told to reload
 export const TICK_RATE = 20, TICK_MS = 1000 / TICK_RATE, SNAPSHOT_EVERY = 1;
 export const MAX_PLAYERS = 8, MAX_TOYS = 12, MAX_MISSIONS = 4;
 
@@ -28,7 +28,7 @@ export const TOY_KINDS = ['snowman', 'ramp', 'cocoa'];
 export const WEATHERS = ['day', 'golden', 'snow'];
 export const HATS = ['party', 'crown', 'top', 'antlers'];
 // what a player's skier is doing (low 3 bits; the lift's index above them)
-export const POSE = { NONE: 0, SKI: 1, STAND: 2, LIFT: 3 };
+export const POSE = { NONE: 0, SKI: 1, STAND: 2, LIFT: 3, TRAIN: 4 };
 
 const TAU = Math.PI * 2;
 const angle = (a) => Math.round(((a % TAU) + TAU) % TAU / TAU * 65535);
