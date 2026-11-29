@@ -77,13 +77,6 @@ const MAP = (() => {
     ctx.imageSmoothingEnabled = true; ctx.drawImage(base, (view.x0 - X0) * PX, (view.z0 - Z0) * PX, view.w * PX, view.h * PX, ox, oy, mw, mh);
     const s = scale;
 
-    // avalanche danger: the zones tinted by level, the active slide in red
-    const lvl = Math.min(4, Math.floor(MISSIONS.risk() * 5));
-    const zoneCol = ['rgba(34,197,94,.0)', 'rgba(250,204,21,.25)', 'rgba(249,115,22,.32)', 'rgba(239,68,68,.38)', 'rgba(17,24,39,.4)'][lvl];
-    for (const z of MISSIONS.zones) {
-      const o = OFFPS[z.oi], k0 = Math.floor(z.f0 * (o.s.length - 1)), k1 = Math.ceil(z.f1 * (o.s.length - 1));
-      line(ctx, o.s.slice(k0, k1 + 1), o.w * 5 * s, zoneCol);
-    }
     // runs: a white casing, then the colour
     for (const P of PISTES) { line(ctx, P.s, (P.w * 2 + .8) * s, 'rgba(255,255,255,.95)'); line(ctx, P.s, Math.max(2, P.w * .9 * s), css(P.col)); }
     for (const o of OFFPS) line(ctx, o.s, Math.max(1.5, .55 * s), '#F97316', [6, 5]);
@@ -118,31 +111,35 @@ const MAP = (() => {
     for (const m of MISSIONS.state.list) {
       const t = m.target; if (!t) continue;
       const x = mx(t[0]), y = my(t[2]), r = m.fuzzy ? m.fuzzy * s : pulse;
-      ctx.strokeStyle = m.kind === 'avalanche' ? '#EF4444' : '#F97316'; ctx.lineWidth = 3;
+      ctx.strokeStyle = m.kind === 'slide' ? '#38BDF8' : '#F97316'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
       if (m.fuzzy) { ctx.fillStyle = 'rgba(249,115,22,.15)'; ctx.fill(); }
-      label(ctx, m.title, x, y - r - 12, { bg: m.kind === 'avalanche' ? '#EF4444' : '#F97316', color: '#fff', size: 11, bold: true });
+      label(ctx, `${m.icon} ${m.title}`, x, y - r - 12, { bg: m.kind === 'slide' ? '#0284C7' : '#F97316', color: '#fff', size: 11, bold: true });
     }
+    // the toys
+    const ICON = { snowman: '⛄', ramp: '🚩', cocoa: '☕', fireworks: '🎆' };
+    ctx.font = '16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const t of TOYS.items) ctx.fillText(ICON[t.kind] || '', mx(t.p[0]), my(t.p[2]));
     // peaks
     for (const pk of PEAKS) {
       let best = pk.p, bh = -1;   // the highest point near the named centre
       for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) { const h = surfAt(pk.p[0] + dx, pk.p[1] + dz); if (h > bh) { bh = h; best = [pk.p[0] + dx, pk.p[1] + dz]; } }
       const x = mx(best[0]), y = my(best[1]);
       ctx.fillStyle = '#0F172A'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y + 5); ctx.lineTo(x - 7, y + 5); ctx.closePath(); ctx.fill();
-      label(ctx, `${pk.name} ${metres(bh)} m`, x, y - 19, { bold: true });
+      label(ctx, `${tr(pk.name)} ${metres(bh)} m`, x, y - 19, { bold: true });
     }
     // run and lift names
     const roomy = scale > 3.2;   // a small map (a phone) keeps only peaks and lifts named
-    if (roomy) for (const P of PISTES) { const q = P.s[Math.floor(P.s.length * .45)]; label(ctx, P.label, mx(q[0]), my(q[1]), { color: css(P.col).replace('rgb(250,252,255)', '#0F172A'), size: 10 }); }
-    if (roomy) for (const o of OFFPS) { const q = o.s[Math.floor(o.s.length * .5)]; label(ctx, o.label, mx(q[0]), my(q[1]), { color: '#C2410C', size: 10 }); }
-    LIFTS.forEach((l) => { const T = LIFT_TYPES[l.type]; label(ctx, roomy ? `${l.name} (${T.label})` : l.name, mx((l.A[0] + l.B[0]) / 2), my((l.A[1] + l.B[1]) / 2) + 12, { color: '#fff', bg: 'rgba(15,23,42,.85)', size: 10 }); });
+    if (roomy) for (const P of PISTES) { const q = P.s[Math.floor(P.s.length * .45)]; label(ctx, tr(P.label), mx(q[0]), my(q[1]), { color: css(P.col).replace('rgb(250,252,255)', '#0F172A'), size: 10 }); }
+    if (roomy) for (const o of OFFPS) { const q = o.s[Math.floor(o.s.length * .5)]; label(ctx, tr(o.label), mx(q[0]), my(q[1]), { color: '#C2410C', size: 10 }); }
+    LIFTS.forEach((l) => { const T = LIFT_TYPES[l.type]; label(ctx, roomy ? `${tr(l.name)} (${tr(T.label)})` : tr(l.name), mx((l.A[0] + l.B[0]) / 2), my((l.A[1] + l.B[1]) / 2) + 12, { color: '#fff', bg: 'rgba(15,23,42,.85)', size: 10 }); });
     // where you are: the rider, or the overview camera
     if (G.sel && G.mode !== 'iso') {
       const g = G.sel, x = mx(g.pos[0]), y = my(g.pos[2]), a = eyeOf(g).yaw;
       ctx.save(); ctx.translate(x, y); ctx.rotate(-a);
       ctx.fillStyle = '#F97316'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(7, -7); ctx.lineTo(0, -3); ctx.lineTo(-7, -7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-      label(ctx, 'You', x, y + 18, { bg: '#F97316', color: '#fff', size: 11, bold: true });
+      label(ctx, tr('You'), x, y + 18, { bg: '#F97316', color: '#fff', size: 11, bold: true });
     } else {
       const I = G.iso, r = I.halfH * 1.2 * s;
       ctx.strokeStyle = 'rgba(15,23,42,.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
@@ -151,23 +148,20 @@ const MAP = (() => {
     ctx.restore();
     // legend and compass (a small map gets one line: the danger level)
     if (!roomy) {
-      const lv = Math.min(4, Math.floor(MISSIONS.risk() * 5));
-      label(ctx, `Avalanche danger ${lv + 1}/5 · tap ✕ to close`, ox + mw / 2, oy + mh - 16, { size: 11, bold: true });
+      label(ctx, tr('Tap ✕ to close'), ox + mw / 2, oy + mh - 16, { size: 11, bold: true });
       return;
     }
-    const lx = ox + 12, ly = oy + mh - 190;
-    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.roundRect(lx, ly, 184, 178, 10); ctx.fill();
+    const lx = ox + 12, ly = oy + mh - 171;
+    ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.roundRect(lx, ly, 184, 159, 10); ctx.fill();
     ctx.font = '700 13px system-ui, sans-serif'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('Brickslope resort', lx + 10, ly + 16);
-    const rows = [[C.green, 'Easy'], [C.blue, 'Intermediate'], [C.red, 'Advanced'], [C.black, 'Expert']];
+    ctx.fillText('Brickslope', lx + 10, ly + 16);
+    const rows = [[C.green, tr('Easy')], [C.blue, tr('Intermediate')], [C.red, tr('Advanced')], [C.black, tr('Expert')]];
     ctx.font = '600 11px system-ui, sans-serif';
     rows.forEach(([col, t], i) => { ctx.fillStyle = css(col); ctx.fillRect(lx + 10, ly + 34 + i * 17, 18, 5); ctx.fillStyle = '#0F172A'; ctx.fillText(t, lx + 36, ly + 37 + i * 17); });
     ctx.strokeStyle = '#F97316'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx + 10, ly + 105); ctx.lineTo(lx + 28, ly + 105); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillText('Off-piste (unmarked)', lx + 36, ly + 105);
-    ctx.fillText('Gondola  ━   Chairlift  ┼   T-bar  ┄', lx + 10, ly + 124);
-    const lv = Math.min(4, Math.floor(MISSIONS.risk() * 5));
-    ctx.fillText(`Avalanche danger: ${lv + 1} of 5`, lx + 10, ly + 143);
-    ctx.fillText(G.mode === 'iso' ? 'Click the map to look there' : 'M or Esc to close', lx + 10, ly + 162);
+    ctx.fillText(tr('Off-piste (unmarked)'), lx + 36, ly + 105);
+    ctx.fillText(tr('Gondola  ━   Chairlift  ┼   T-bar  ┄'), lx + 10, ly + 124);
+    ctx.fillText(tr(G.mode === 'iso' ? 'Click the map to look there' : 'M or Esc to close'), lx + 10, ly + 143);
     ctx.font = '700 14px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
     ctx.fillText('N', ox + mw - 22, oy + mh - 44); ctx.beginPath(); ctx.moveTo(ox + mw - 22, oy + mh - 34); ctx.lineTo(ox + mw - 16, oy + mh - 22); ctx.lineTo(ox + mw - 28, oy + mh - 22); ctx.closePath(); ctx.fill();
   }

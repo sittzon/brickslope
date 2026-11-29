@@ -1,40 +1,71 @@
 # Brickslope
 
-A brick ski resort you can play in any modern browser and install as an app.
+A brick ski resort for young players (about 5 to 8) that you can play in any modern browser and install as an app.
+Buttons are pictures with a word or two, nothing can go badly wrong, and there is always something to poke at. The
+game fills the screen: one row of buttons at the top, the toys at the bottom, hints that fade, and settings behind ⚙️.
 
-- **Four peaks**: Brick Summit, East Peak, North Peak and the Sentinel.
-- **Five lifts of four kinds**: Summit Express and East Peak lift (four-seat chairs), West Bowl double (two-seat chair),
-  North Gondola (six-seat cabins) and Shoulder T-bar.
-- **Twelve runs** from green to black, and **four off-piste lines**, with trail-map boards at every lift station.
-- **180 guests** skiing, queueing, riding and taking breaks at the lodge.
-- **Missions**: dig out a stuck snowmobile, catch a pickpocket from their description, find a lost child, and help
-  fallen skiers. Ride as any guest and press E (A on a pad) at the target.
-- **Avalanches**: the danger level (1-5) rises while people ski off-piste, faster in snowfall. Place control charges
-  to release a slope safely, or, when one releases on its own, follow the beacons and dig out the buried skiers
-  before time runs out.
-- **Resort map**: an overlay of the whole resort with lifts, runs, peaks, guests, missions and danger zones (Map, M,
-  or View on a pad). In the overview, click it to look there.
+- **Toy box**: put snowmen, jump ramps, cocoa stands and fireworks on the snow with a tap, or change the weather. Guests wave at the
+  snowmen, fly off the ramps (good skiers spin), walk over for a cup of cocoa and cheer at the fireworks. Tap a toy to
+  wiggle it. Up to twelve toys stay out, saved on the device; a ramp put near a run lines up with it.
+- **Ride as anyone**: tap a guest, then *Ride!* (or *Wave*, or *Hat* for a party hat, crown, top hat or antlers).
+  Riding is gentle: let go of the steering and the skis follow the run, trees and rock steps are soft bumps, and
+  ramps send you flying.
+- **Stars**: trails of gold stars along the runs, big jumps, helping fallen skiers and missions all give stars. Every
+  20 stars there are fireworks.
+- **Missions**: dig out a stuck snowmobile, find a child lost from ski school, play hide and seek with the guest in the
+  golden crown, and dig out skiers after a snow slide (no timer). An arrow shows the way while riding.
+- **The resort**: four peaks, five lifts (chairs, a gondola and a T-bar), twelve runs and four off-piste lines, 180
+  guests, and a map of it all (🗺️ or M).
 
-Your best score is saved on the device.
+- **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
+  network). Everyone is an animal (🦊🐻🐼🐸🐧🐰🦁🐯) and sees the others ski; toys, fireworks and the weather are
+  shared. Up to eight players. Each device keeps its own guests and missions.
+- **English or Swedish**: Swedish on a device set to Swedish, in Sweden, or on Stockholm time; English otherwise.
+  ⚙️ switches it.
+- **Slow devices welcome**: fieldkit's quality governor picks the frame rate, resolution, effects and detail for the
+  device and remembers it (⚙️ Picture: Auto, or Low / Medium / High). See [Detail](#detail).
+
+The stars collected are saved on the device.
 
 Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as a git subtree:
 
 - **Server** (`server.js`): fieldkit's static host (brotli / gzip, ETags) and its generated service worker. The
   worker's version is a hash of every file, so each deploy updates installed copies and the game plays offline.
+- **Playing together** (`resort.js`, `shared/protocol.js`, `public/net.js`): fieldkit's WebSocket endpoint, snapshot
+  sessions (deltas against what each device confirmed) and fixed 20 Hz loop on the server; its `Connection`
+  (reconnect, resume, clock sync) on the page. Each device is the authority on its own skier; the server keeps the
+  toys (in `TOYS_FILE` if set) and the weather. A copy of `public/` on a plain static host plays alone.
+- **Quality** (`public/app.js`): fieldkit's `QualityGovernor` with its per-device-class policies and `gfx/device.js`
+  pixel budgets.
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
-  sounds: ski hiss, crash, rescue chime, lift clack) and `input/devices.js` (gamepad).
-- **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/missions.js` the missions and
-  avalanches; `public/map.js` the resort map.
+  sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
+- **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars,
+  jumps and hats; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
+  `public/i18n.js` the English and Swedish text.
+
+## Detail
+
+The governor moves three dials, one at a time, by what is slowing the frame:
+
+- **Render scale** on the device's pixel budget (2560x1440 on a desktop, 1920x1080 on a tablet, 1280x720 on a phone,
+  in the screen's own shape).
+- **Effect level** 0-8: finer to coarser shadows, ambient occlusion off, a detail bias, bloom off, shadows off, and the
+  lowest detail everywhere.
+- **CPU level** 0-3: 180, 120 or 80 guests on the slopes, simpler far guests, less snowfall and fewer particles.
+
+Detail follows size on screen. The static scene is cut into 32 m squares; each frame draws only the squares in view
+(and only those in the light's box for the shadow map), each with 12-, 7- or 5-sided round shapes and, far away,
+without the studs. Guests out of view are skipped; far ones are a few boxes, very far ones two.
 
 ## Run
 
 ```sh
-npm start             # http://localhost:8080  (PORT, HOST)
+npm start             # http://localhost:8080  (PORT, HOST, TOYS_FILE)
 npm run dev           # reads files from disk on each request
 npm test
 ```
 
-No dependencies to install; Node 20+.
+No dependencies to install; Node 20+ (the tests use Node 22's WebSocket for two headless players).
 
 ## Docker
 
@@ -43,6 +74,7 @@ docker compose up -d --build      # http://localhost:8080  (PORT=9000 docker com
 ```
 
 Or `docker build -t brickslope . && docker run -p 8080:8080 brickslope`. Health check: `GET /healthz`.
+The toys on the snow are kept in the `toys` volume. A reverse proxy needs to pass WebSocket upgrades on `/ws`.
 
 Browsers only treat it as an installable, offline app over HTTPS (or on `localhost`), so put it behind your usual
 TLS reverse proxy when you host it.
@@ -51,8 +83,8 @@ TLS reverse proxy when you host it.
 
 | | Keyboard / mouse | Touch | Gamepad |
 |---|---|---|---|
-| Overview | drag to pan, wheel zoom, Q/E rotate, click a guest, M map | drag, pinch and twist, tap a guest | left stick pan, right stick turn/zoom, A ride, Y find a fallen guest, View map |
-| Riding | A/D steer, W push, S brake, E interact, M map, Esc leave | stick, Push, Brake, Map | left stick, RT push, LT brake, A interact, B leave, View map |
+| Overview | drag to pan, wheel zoom, Q/E rotate (or the ⟲ ⟳ + − buttons), click a guest or a toy button then the snow, M map, Esc drop the toy | drag, pinch and twist, tap a guest or a toy button then the snow | left stick pan, right stick turn/zoom, A ride, X put a toy in the middle, Y find a fallen guest, View map |
+| Riding | A/D steer, W go, S stop, E help, M map, Esc back | stick, Go, Stop, the big orange button to help | left stick, RT go, LT stop, A help, B back, View map |
 
 ## fieldkit subtree
 

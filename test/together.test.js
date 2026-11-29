@@ -1,0 +1,86 @@
+// Playing together, headless: two devices on fieldkit's Connection against a real server (Node's own WebSocket).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createGameServer } from '../server.js';
+import { Connection } from '../fieldkit/client/connection.js';
+import { Writer } from '../fieldkit/wire/codec.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, MAX_TOYS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, readSnapshot } from '../shared/protocol.js';
+
+class Device extends Connection {
+  constructor(port) {
+    super({ welcome: (w) => { this.welcomed = w; }, snapshot: (r) => { this.last = readSnapshot(r); }, status: () => {} },
+      { types: { welcome: S.WELCOME, snapshot: S.SNAPSHOT, delta: S.DELTA, pong: S.PONG }, tickMs: TICK_MS, snapshotEvery: SNAPSHOT_EVERY, url: `ws://127.0.0.1:${port}/ws` });
+    this.events = [];
+  }
+  hello() { return helloMessage(this.token); }
+  readWelcome(r) { return { id: r.u8(), tick: r.u32(), token: r.str(), slot: r.u8(), fresh: !!r.u8() }; }
+  ackMessage(tick) { return new Writer(5).u8(6).u32(tick).bytes(); }
+  pingMessage() { return new Writer(9).u8(7).f64(performance.now()).bytes(); }
+  message(type, r) {
+    if (type !== S.EVENTS) return;
+    r.u32();
+    for (let n = r.u16(); n > 0; n--) {
+      const kind = r.u8();
+      if (kind === E.FIREWORKS) this.events.push({ kind, x: r.pos(), y: r.pos(), z: r.pos(), n: r.u8() });
+      else if (kind === E.TAKEN) this.events.push({ kind, guest: r.u16() });
+      else this.events.push({ kind, slot: r.u8() });
+    }
+  }
+}
+const until = async (what, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = what(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timed out'); };
+const riding = (guest, x) => ({ guest, x, y: 2, z: 30, yaw: 1, jy: 0.5, pose: POSE.SKI, hat: 1, stars: 7 });
+
+test('two devices share toys, weather, fireworks and their skiers', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'brickslope-'));
+  const srv = await createGameServer({ port: 0, host: '127.0.0.1', toysFile: join(dir, 'toys.json') });
+  const a = new Device(srv.port), b = new Device(srv.port);
+  try {
+    a.connect(''); await until(() => a.welcomed);
+    assert.equal(a.welcomed.fresh, true, 'a server that never had toys asks for them');
+    b.connect(''); await until(() => b.welcomed);
+    assert.notEqual(a.welcomed.slot, b.welcomed.slot, 'each player is a different animal');
+    await until(() => a.events.some((e) => e.kind === E.JOINED && e.slot === b.welcomed.slot), 2000);   // (sent with the next tick)
+
+    // a toy from one device shows up on the other
+    a.send(toyMessage({ kind: 0, x: 20.5, z: 31.25, yaw: 1.2, col: 3 }));
+    const toys = await until(() => b.last?.toys.length && b.last.toys);
+    assert.equal(toys[0].kind, 0); assert.equal(toys[0].x, 20.5); assert.equal(toys[0].z, 31.25);
+
+    // at most MAX_TOYS: the oldest goes
+    for (let i = 0; i < MAX_TOYS + 3; i++) a.send(toyMessage({ kind: 1, x: i, z: 40, yaw: 0, col: 0 }));
+    await until(() => b.last.toys.length === MAX_TOYS && b.last.toys.every((t) => t.kind === 1));
+
+    // weather and fireworks
+    b.send(weatherMessage(2));
+    await until(() => a.last.weather === 2);
+    a.send(fireworksMessage(10, 5, 12, 7));
+    const fw = await until(() => b.events.find((e) => e.kind === E.FIREWORKS));
+    assert.deepEqual([fw.x, fw.y, fw.z, fw.n], [10, 5, 12, 7]);
+
+    // a's skier, seen by b; b may not ride the same guest
+    a.send(stateMessage(riding(37, 21)));
+    const seen = await until(() => [...b.last.players.values()].find((p) => p.guest === 37));
+    assert.equal(seen.slot, a.welcomed.slot); assert.equal(seen.x, 21); assert.equal(seen.stars, 7); assert.equal(seen.hat, 1);
+    b.send(stateMessage(riding(37, 50)));
+    const taken = await until(() => b.events.find((e) => e.kind === E.TAKEN));
+    assert.equal(taken.guest, 37);
+
+    // the toys outlive the server
+    await new Promise((r) => setTimeout(r, 1200));
+    const saved = JSON.parse(readFileSync(join(dir, 'toys.json'), 'utf8'));
+    assert.equal(saved.toys.length, MAX_TOYS); assert.equal(saved.weather, 2); assert.equal(saved.seeded, true);
+  } finally { a.close(); b.close(); await srv.close(); }
+});
+
+test('the network address is offered to other devices', async () => {
+  const srv = await createGameServer({ port: 0, host: '127.0.0.1' });
+  try {
+    const lan = await (await fetch(`http://127.0.0.1:${srv.port}/api/lan`)).json();
+    assert.ok(Array.isArray(lan.addresses)); assert.equal(lan.players, 0);
+    assert.equal((await fetch(`http://127.0.0.1:${srv.port}/shared/protocol.js`)).status, 200);
+    assert.equal((await fetch(`http://127.0.0.1:${srv.port}/fieldkit/quality/governor.js`)).status, 200);
+  } finally { await srv.close(); }
+});

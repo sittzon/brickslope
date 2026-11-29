@@ -1,0 +1,109 @@
+// Brickslope in English and Swedish. The English text is the key: tr('Find {name}', { name }) gives the Swedish
+// when the game speaks Swedish, and the English (with {name} filled in) otherwise, so a missing translation shows
+// English rather than a key.
+//
+// The language: the player's choice if they made one (⚙️), else Swedish for a device set to Swedish, a device in
+// Sweden or Åland (a locale like en-SE), or one on Stockholm time; else English.
+// Page text: an element with data-t="English text" gets its translation as its text; data-t-aria and data-t-title
+// do the same for aria-label and title. I18N.apply() redoes the page (setLang calls it) and fires 'langchange'.
+// Classic script, loaded first: game.js, missions.js, toys.js and map.js use tr().
+'use strict';
+const I18N = (() => {
+  const KEY = 'brickslope.lang';
+  const SV = {
+    // page
+    'Building the mountain…': 'Bygger berget…',
+    'Could not start: ': 'Kunde inte starta: ',
+    'A new version is ready. Reload to play it.': 'En ny version finns. Ladda om för att spela den.',
+    'Install app': 'Installera appen',
+    'Stars': 'Stjärnor',
+    'Someone needs help': 'Någon behöver hjälp',
+    'Map': 'Karta', 'Settings': 'Inställningar', 'Close': 'Stäng', 'Back': 'Tillbaka',
+    'Sound': 'Ljud', 'Language': 'Språk', 'Picture': 'Bild',
+    'Auto': 'Auto', 'Low': 'Låg', 'Medium': 'Mellan', 'High': 'Hög',
+    'Toys': 'Leksaker', 'Snowman': 'Snögubbe', 'Jump': 'Hopp', 'Cocoa': 'Choklad', 'Fireworks': 'Fyrverkeri',
+    'Weather': 'Väder', 'Sunny': 'Sol', 'Sunset': 'Solnedgång', 'Snowing': 'Snöfall',
+    'Rotate left': 'Vrid åt vänster', 'Rotate right': 'Vrid åt höger', 'Zoom in': 'Zooma in', 'Zoom out': 'Zooma ut',
+    '👆 Tap a skier to ride': '👆 Tryck på en åkare för att åka',
+    '👆 Tap the snow!': '👆 Tryck på snön!',
+    '🎮 A ride · X toy · Y help': '🎮 A åk · X leksak · Y hjälp',
+    '🎿 Ride!': '🎿 Åk!', '👋 Wave': '👋 Vinka', '🎩 Hat': '🎩 Hatt',
+    'Go': 'Åk', 'Stop': 'Stopp', 'Steer left and right': 'Styr åt vänster och höger',
+    '◀ ▶ steer · ▲ go · ▼ stop · E help · Esc back': '◀ ▶ styr · ▲ åk · ▼ stanna · E hjälp · Esc tillbaka',
+    '🎮 Stick steer · RT go · LT stop · A help · B back': '🎮 Spak styr · RT åk · LT stanna · A hjälp · B tillbaka',
+    'Show me': 'Visa',
+    // guests
+    '⛷️ Skiing': '⛷️ Åker skidor', '⏳ Waiting for the lift': '⏳ Väntar på liften', '🚡 On the lift': '🚡 Åker lift',
+    '🏠 Going inside': '🏠 Går in', '🍲 Having lunch': '🍲 Äter lunch', '⛷️ Going skiing': '⛷️ Ska åka',
+    '🆘 Fell over!': '🆘 Ramlade!', '⭐ You': '⭐ Du', '❄️ Stuck in the snow!': '❄️ Fast i snön!', '🚶 Walking': '🚶 Går',
+    '☕ Cocoa time': '☕ Chokladpaus', '{friend} is riding': '{friend} åker',
+    // riding
+    '⛷️ Off you go!': '⛷️ Iväg!', 'Boing! 🌲': 'Boing! 🌲', 'Oops! 💫': 'Hoppsan! 💫',
+    '🚡 Wait for the chair…': '🚡 Vänta på stolen…', '🚡 Ride the lift': '🚡 Åk lift',
+    "🙈 That's {name}! Find them as someone else.": '🙈 Det är {name}! Leta med någon annan.',
+    "That's {friend}'s skier!": 'Den åkaren är {friend}s!',
+    '🤝 Help {name}': '🤝 Hjälp {name}', '{name} is up again!': '{name} är uppe igen!',
+    'Nice jump!': 'Fint hopp!', 'Super jump!': 'Superhopp!',
+    // toys and stars
+    '{n} stars! Hooray!': '{n} stjärnor! Hurra!', '🙅 Not there. Try the snow!': '🙅 Inte där. Prova snön!',
+    '✨ A whole trail!': '✨ En hel rad!', '👑 That crown stays on!': '👑 Kronan sitter kvar!',
+    // missions
+    'Stuck snowmobile': 'Snöskotern sitter fast', 'Dig it out!': 'Gräv loss den!', '⛏️ Dig it out': '⛏️ Gräv loss',
+    'The snowmobile is free!': 'Snöskotern är loss!',
+    'Find {name}': 'Hitta {name}', 'Wears a golden crown': 'Har en guldkrona', '🙌 Found {name}!': '🙌 Hittade {name}!',
+    'You found {name}!': 'Du hittade {name}!',
+    'Lost from ski school': 'Borta från skidskolan', '🤝 Take {name} back': '🤝 Följ {name} tillbaka',
+    '{name} is going back to ski school.': '{name} går tillbaka till skidskolan.',
+    'Snow slide!': 'Snöras!', 'Dig out {n} friend': 'Gräv fram {n} kompis', 'Dig out {n} friends': 'Gräv fram {n} kompisar',
+    '⛏️ Dig out {name}': '⛏️ Gräv fram {name}', '{name} is out!': '{name} är fri!', 'Everyone is out. Hooray!': 'Alla är fria. Hurra!',
+    'close!': 'nära!', '🎿 Go!': '🎿 Åk!',
+    // together
+    'Play together': 'Spela tillsammans',
+    'Open this on another device on the same network:': 'Öppna det här på en annan enhet i samma nätverk:',
+    'Playing alone': 'Spelar ensam', 'Connecting…': 'Ansluter…',
+    'You are {animal}': 'Du är {animal}', '{animal} joined!': '{animal} är med!', '{animal} left': '{animal} gick',
+    // the map
+    'Tap ✕ to close': 'Tryck ✕ för att stänga', 'Easy': 'Lätt', 'Intermediate': 'Medel', 'Advanced': 'Svår', 'Expert': 'Expert',
+    'Off-piste (unmarked)': 'Offpist (omarkerad)', 'Gondola  ━   Chairlift  ┼   T-bar  ┄': 'Gondol  ━   Stollift  ┼   Ankarlift  ┄',
+    'Click the map to look there': 'Klicka på kartan för att titta där', 'M or Esc to close': 'M eller Esc för att stänga', 'You': 'Du',
+    'chairlift': 'stollift', 'double chair': 'dubbelstol', 'gondola': 'gondol', 'T-bar': 'ankarlift',
+    // places
+    'Brick Summit': 'Klosstoppen', 'East Peak': 'Östtoppen', 'North Peak': 'Nordtoppen', 'Sentinel': 'Väktaren',
+    'Summit Express': 'Toppexpressen', 'East Peak lift': 'Östtoppsliften', 'West Bowl double': 'Västskålens dubbel',
+    'North Gondola': 'Norra gondolen', 'Shoulder T-bar': 'Axelliften',
+    'Valley run': 'Dalbacken', 'Meadow': 'Ängen', 'Sunny Side': 'Solsidan', 'Couloir': 'Rännan', 'West Bowl': 'Västra skålen',
+    'Ridge': 'Kammen', 'Black run': 'Svarta backen', 'Blue run': 'Blå backen', 'Red run': 'Röda backen',
+    'North Couloir': 'Norra rännan', 'North Face': 'Nordväggen', 'Northern Traverse': 'Norra traversen',
+    'East Back Bowl': 'Östra bakskålen', 'Off-piste': 'Offpist', 'Shoulder Link': 'Axellänken', 'West Trees': 'Västra skogen',
+  };
+
+  function detect() {
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch { /* no storage */ }
+    if (saved === 'sv' || saved === 'en') return saved;
+    const langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']).map((l) => String(l).toLowerCase());
+    if (langs.some((l) => l === 'sv' || l.startsWith('sv-'))) return 'sv';
+    if (langs.some((l) => /-(se|ax)$/.test(l))) return 'sv';   // in Sweden or Åland, whatever the language
+    try { if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Stockholm') return 'sv'; } catch { /* no Intl */ }
+    return 'en';
+  }
+
+  let lang = detect();
+  const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s);
+  function t(en, vars) { return fill(lang === 'sv' ? SV[en] ?? en : en, vars); }
+  function apply(root = document) {
+    document.documentElement.lang = lang;
+    for (const el of root.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+    for (const el of root.querySelectorAll('[data-t-aria]')) el.setAttribute('aria-label', t(el.dataset.tAria));
+    for (const el of root.querySelectorAll('[data-t-title]')) el.title = t(el.dataset.tTitle);
+  }
+  function setLang(l) {
+    lang = l === 'sv' ? 'sv' : 'en';
+    try { localStorage.setItem(KEY, lang); } catch { /* no storage */ }
+    apply();
+    dispatchEvent(new Event('langchange'));
+  }
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => apply()); else apply();
+  return { t, apply, setLang, get lang() { return lang; }, missing: () => Object.keys(SV).length };
+})();
+const tr = I18N.t;   // (not t: the game has many locals called t)

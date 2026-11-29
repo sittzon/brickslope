@@ -1,0 +1,123 @@
+// The shared resort: what every device playing together sees the same. On fieldkit's server parts: a
+// SnapshotSession per device (snapshots as deltas against what it confirmed, events, backpressure) and a fixed 20 Hz
+// loop. The messages are in shared/protocol.js.
+//
+//   toys      put down by anyone; at most MAX_TOYS, the oldest melts first; kept in a file when one is given
+//   weather   changed by anyone, for everyone
+//   players   up to MAX_PLAYERS, each an animal; a device reports its own skier and the server passes it on, and
+//             tells a device whose skier someone else already rides (E.TAKEN)
+//   events    fireworks, joined, left
+import { randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { Reader, Writer } from './fieldkit/wire/codec.js';
+import { EventQueue, SnapshotSession, createNetStats } from './fieldkit/server/session.js';
+import { VERSION, MAX_PLAYERS, MAX_TOYS, C, S, E, TOY_KINDS, WEATHERS, POSE, readState, readToyRequest, writeCommon } from './shared/protocol.js';
+
+const TYPES = { events: S.EVENTS, snapshot: S.SNAPSHOT, delta: S.DELTA };
+const NOBODY = { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, hat: -1, stars: 0 };
+const GRACE_MS = 10000;   // a dropped device has this long to come back as the same player
+
+export class Resort {
+  constructor({ toysFile = null, log = () => {} } = {}) {
+    this.tick = 0; this.players = new Map(); this.nextId = 1; this.nextToy = 1;
+    this.toys = []; this.weather = 0; this.seeded = false;
+    this.events = new EventQueue(256); this.stats = createNetStats(); this.common = new Writer(1024);
+    this.toysFile = toysFile; this.log = log; this.saveTimer = null;
+    if (toysFile) this.load();
+  }
+
+  // ---------- toys on disk (a restart keeps the snowmen) ----------
+  load() {
+    try {
+      const d = JSON.parse(readFileSync(this.toysFile, 'utf8'));
+      this.toys = (d.toys || []).slice(-MAX_TOYS).map((t) => ({ ...t, id: this.nextToy++ }));
+      this.weather = d.weather | 0; this.seeded = !!d.seeded;
+    } catch { /* none yet */ }
+  }
+  save() {
+    if (!this.toysFile || this.saveTimer) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      try { mkdirSync(dirname(this.toysFile), { recursive: true }); writeFileSync(this.toysFile, JSON.stringify({ seeded: this.seeded, weather: this.weather, toys: this.toys.map(({ id, ...t }) => t) })); } catch (e) { this.log('[resort] could not save toys', e.message); }
+    }, 1000);
+    this.saveTimer.unref?.();
+  }
+
+  // ---------- players ----------
+  freeSlot() { const used = new Set([...this.players.values()].map((p) => p.slot)); for (let i = 0; i < MAX_PLAYERS; i++) if (!used.has(i)) return i; return -1; }
+  add(conn, slot) {
+    const p = { id: this.nextId++, slot, conn, grace: false, token: randomBytes(8).toString('hex'), state: { ...NOBODY }, events: new EventQueue(32) };
+    p.session = new SnapshotSession(conn, { types: TYPES, stats: this.stats });
+    this.players.set(p.id, p);
+    if (this.nextId > 250) this.nextId = 1;   // (ids are a byte on the wire)
+    return p;
+  }
+  joinedEvent(p, kind) { this.events.push().u8(kind).u8(p.slot); }
+
+  // ---------- the world ----------
+  addToy(req) {
+    if (!TOY_KINDS[req.kind]) return;
+    this.toys.push({ id: this.nextToy++, kind: req.kind, x: req.x, z: req.z, yaw: req.yaw, col: req.col });
+    while (this.toys.length > MAX_TOYS) this.toys.shift();
+    if (this.nextToy > 65000) this.nextToy = 1;
+    this.seeded = true; this.save();
+  }
+
+  update() {
+    this.tick++;
+    if (!this.players.size) { this.events.reset(); return; }
+    // the part every snapshot shares, written once
+    const w = this.common.reset();
+    writeCommon(w, this);
+    const common = w.bytes().slice();
+    for (const p of this.players.values()) {
+      if (!p.conn) continue;
+      p.session.flush(this.tick, this.events, p.events, (b) => b.u8(p.id), common);
+    }
+    this.events.reset();
+  }
+
+  message(p, data, conn) {
+    const r = new Reader(data), type = r.u8();
+    if (type === C.STATE) {
+      const s = readState(r);
+      // someone else already rides that guest: this device lets go of it
+      if (s.guest >= 0 && [...this.players.values()].some((q) => q !== p && q.state.guest === s.guest)) { p.events.push().u8(E.TAKEN).u16(s.guest); s.guest = -1; s.pose = POSE.NONE; }
+      p.state = s;
+    } else if (type === C.TOY) this.addToy(readToyRequest(r));
+    else if (type === C.FIREWORKS) { const x = r.pos(), y = r.pos(), z = r.pos(), n = Math.min(12, r.u8()); this.events.push().u8(E.FIREWORKS).pos(x).pos(y).pos(z).u8(n); }
+    else if (type === C.WEATHER) { const v = r.u8(); if (WEATHERS[v]) { this.weather = v; this.save(); } }
+    else if (type === C.ACK) p.session.ack(r.u32());
+    else if (type === C.PING) conn.send(new Writer(17).u8(S.PONG).f64(r.f64()).f64(this.tick).bytes());
+  }
+
+  connect(conn) {
+    let p = null;
+    conn.on('message', (data, binary) => {
+      if (!binary) return conn.close(1003, 'binary only');
+      try {
+        if (p) return this.message(p, data, conn);
+        const r = new Reader(data);
+        if (r.u8() !== C.HELLO) return conn.close(4001, 'expected hello');
+        if (r.u8() !== VERSION) { conn.send(new Writer(16).u8(S.KICK).str('old').bytes()); return conn.close(4002, 'version'); }
+        const token = r.str();
+        p = [...this.players.values()].find((q) => q.token === token) || null;
+        if (p) { p.conn = conn; p.grace = false; p.session = new SnapshotSession(conn, { types: TYPES, stats: this.stats }); }   // back after a drop
+        else {
+          const slot = this.freeSlot();
+          if (slot < 0) { conn.send(new Writer(16).u8(S.KICK).str('full').bytes()); return conn.close(4003, 'full'); }
+          p = this.add(conn, slot);
+          this.joinedEvent(p, E.JOINED);
+        }
+        // fresh: the server has never had toys, so this device may send the ones it has saved
+        conn.send(new Writer(64).u8(S.WELCOME).u8(p.id).u32(this.tick).str(p.token).u8(p.slot).u8(this.seeded ? 0 : 1).bytes());
+      } catch { conn.close(4000, 'bad message'); }
+    });
+    conn.on('close', () => {
+      if (!p || p.conn !== conn) return;
+      const gone = p; gone.conn = null; gone.grace = true;
+      setTimeout(() => { if (!gone.conn && this.players.get(gone.id) === gone) { this.players.delete(gone.id); this.joinedEvent(gone, E.LEFT); } }, GRACE_MS).unref?.();
+    });
+  }
+}

@@ -1,0 +1,70 @@
+// Brickslope together: the messages between the server (server.js) and each device (public/net.js), on fieldkit's
+// wire codec. The same file runs in Node and in the browser (served at /shared/, beside /fieldkit/).
+//
+// What is shared: the toys on the snow, the weather, fireworks, and every player's own skier. What is not: the
+// resort's other guests and the missions, which each device simulates for itself. Every device builds the same 180
+// guests from the same seed, so "riding guest 37" is enough to show a friend as that guest everywhere.
+//
+// A device is the authority on its own skier (there is nothing to win, so nothing to cheat at): it sends where the
+// skier is ~15 times a second, and the server passes everyone on in its 20 snapshots a second (fieldkit deltas
+// against what each device confirmed).
+import { Writer } from '../fieldkit/wire/codec.js';
+
+export const VERSION = 1;            // bump when a message changes: an old page is told to reload
+export const TICK_RATE = 20, TICK_MS = 1000 / TICK_RATE, SNAPSHOT_EVERY = 1;
+export const MAX_PLAYERS = 8, MAX_TOYS = 12;
+
+// device -> server
+export const C = { HELLO: 1, STATE: 2, TOY: 3, FIREWORKS: 4, WEATHER: 5, ACK: 6, PING: 7 };
+// server -> device (snapshot and delta are framed by fieldkit's SnapshotSession)
+export const S = { WELCOME: 10, SNAPSHOT: 11, DELTA: 12, EVENTS: 13, PONG: 14, KICK: 15 };
+// events
+export const E = { FIREWORKS: 1, TAKEN: 2, JOINED: 3, LEFT: 4 };
+
+// who a player is: an animal and a colour, so nobody has to read or type a name
+export const ANIMALS = ['🦊', '🐻', '🐼', '🐸', '🐧', '🐰', '🦁', '🐯'];
+export const COLORS = ['#F97316', '#3B82F6', '#22C55E', '#EAB308', '#EC4899', '#A855F7', '#14B8A6', '#EF4444'];
+export const TOY_KINDS = ['snowman', 'ramp', 'cocoa'];
+export const WEATHERS = ['day', 'golden', 'snow'];
+export const HATS = ['party', 'crown', 'top', 'antlers'];
+// what a player's skier is doing (low 3 bits; the lift's index above them)
+export const POSE = { NONE: 0, SKI: 1, STAND: 2, LIFT: 3 };
+
+const TAU = Math.PI * 2;
+const angle = (a) => Math.round(((a % TAU) + TAU) % TAU / TAU * 65535);
+const unangle = (u) => u / 65535 * TAU;
+
+// a player's skier: guest -1 when the player is looking at the overview
+export function writeState(w, s) {
+  w.u16(s.guest + 1).pos(s.x).pos(s.y).pos(s.z).u16(angle(s.yaw)).u8(Math.round(Math.max(0, Math.min(7.9, s.jy)) * 32)).u8(s.pose).u8(s.hat < 0 ? 255 : s.hat).u16(s.stars);
+}
+export function readState(r) {
+  const guest = r.u16() - 1, x = r.pos(), y = r.pos(), z = r.pos(), yaw = unangle(r.u16()), jy = r.u8() / 32, pose = r.u8(), hat = r.u8(), stars = r.u16();
+  return { guest, x, y, z, yaw, jy, pose, hat: hat === 255 ? -1 : hat, stars };
+}
+export const stateMessage = (s) => { const w = new Writer(24).u8(C.STATE); writeState(w, s); return w.bytes(); };
+
+export function writeToy(w, t) { w.u16(t.id).u8(t.kind).pos(t.x).pos(t.z).u16(angle(t.yaw)).u8(t.col); }
+export function readToy(r) { return { id: r.u16(), kind: r.u8(), x: r.pos(), z: r.pos(), yaw: unangle(r.u16()), col: r.u8() }; }
+export const toyMessage = (t) => { const w = new Writer(16).u8(C.TOY).u8(t.kind).pos(t.x).pos(t.z).u16(angle(t.yaw)).u8(t.col); return w.bytes(); };
+export const readToyRequest = (r) => ({ kind: r.u8(), x: r.pos(), z: r.pos(), yaw: unangle(r.u16()), col: r.u8() });
+
+export const fireworksMessage = (x, y, z, n) => new Writer(10).u8(C.FIREWORKS).pos(x).pos(y).pos(z).u8(n).bytes();
+export const weatherMessage = (w) => new Writer(2).u8(C.WEATHER).u8(w).bytes();
+export const helloMessage = (token) => new Writer(64).u8(C.HELLO).u8(VERSION).str(token).bytes();
+
+// The snapshot body: the receiving player's id, then the part shared by all (written once a tick):
+//   u8 weather, u8 toys, toys..., u8 players, players: u8 id, u8 slot (animal), state
+export function writeCommon(w, world) {
+  w.u8(world.weather).u8(world.toys.length);
+  for (const t of world.toys) writeToy(w, t);
+  const ps = [...world.players.values()].filter((p) => p.conn || p.grace);
+  w.u8(ps.length);
+  for (const p of ps) { w.u8(p.id).u8(p.slot); writeState(w, p.state); }
+}
+export function readSnapshot(r) {
+  const tick = r.u32(), me = r.u8(), weather = r.u8(), toys = [], players = new Map();
+  for (let n = r.u8(); n > 0; n--) toys.push(readToy(r));
+  for (let n = r.u8(); n > 0; n--) { const id = r.u8(), slot = r.u8(); players.set(id, { id, slot, ...readState(r) }); }
+  return { tick, me, weather, toys, players };
+}

@@ -1,7 +1,9 @@
 // ===== Brick renderer: WebGL2, instanced, glossy rounded-edge plastic, shadows, SSAO, bloom, tilt-shift =====
 'use strict';
 // app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
-const HOOKS={frame:null,event:null};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
+const HOOKS={frame:null,event:null};
+// playing together: app.js replaces these with the network's when a server answers (net.js); alone they do nothing
+const NET={online:false,toy:()=>false,fireworks:()=>false,weather:()=>{},friendOf:()=>null};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
 // ---------- math ----------
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -439,11 +441,18 @@ function figure(p,yaw,o={}){const s=o.scale||1,k=v=>v.map(x=>x*s);const g=new Gr
   if(hw==='helmet'){u.sph(k([0,.86,0]),k([.37,.31,.38]),Hm,MAT(.9));u.box(k([0,.8,.15]),k([.3,.09,.06]),o.goggle||hex('#F59E0B'),MAT(1));}
   else{u.box(k([-.06,.77,.151]),k([.035,.05,.01]),C.black,MAT(.8));u.box(k([.06,.77,.151]),k([.035,.05,.01]),C.black,MAT(.8));u.box(k([0,.685,.151]),k([.09,.018,.01]),C.black,MAT(.8));
    if(hw==='beanie'){const bc=o.beanie||pick(JACK);u.cyl(k([0,.9,0]),k([.31,.15,.31]),bc,MAT(.3));u.sph(k([0,1.0,0]),k([.12,.12,.12]),C.white,MAT(.2));}
-   else u.sph(k([0,.86,-.02]),k([.33,.22,.34]),o.hair||pick(HAIR),MAT(.7));}}
+   else u.sph(k([0,.86,-.02]),k([.33,.22,.34]),o.hair||pick(HAIR),MAT(.7));}
+  if(o.hat)hatOn(u,o.hat,k,o.jacket||J);}
  if(o.skis){const sc=o.skiCol||pick(SKIC);const y=pose==='sit'?.0:.015,zo=pose==='sit'?.3:.05;for(const sx of[-1,1]){g.box(k([sx*.1,y,zo]),k([.09,.03,1.3]),sc,MAT(.95));g.box(k([sx*.1,y+.04,zo+.68]),k([.09,.03,.14]),sc,MAT(.95),rX(-.5));}}
  if(o.board){g.box(k([0,.02,0]),k([1.2,.03,.3]),o.board,MAT(.95));}
  if(o.poles&&pose!=='sit'){hands.forEach((hd,i)=>{const sx=i?1:-1;wbeam(hd,g.at(k([sx*.32,0,-.3+(o.poleFwd||0)])),.035*s,C.dgrey,MAT(.9),'cyl');});}
  return{g,u,hands};}
+// silly hats (TOYS.hat puts them on): on top of whatever the guest already wears
+function hatOn(u,h,k,col){const y=1.0;
+ if(h==='party'){u.cone(k([0,y+.2,0]),k([.3,.42,.3]),col,MAT(.7,.2));u.cyl(k([0,y+.08,0]),k([.27,.05,.27]),C.white,MAT(.5));u.sph(k([0,y+.44,0]),k([.12,.12,.12]),C.yellow,MAT(.4,.4));}
+ else if(h==='crown'){const m=MAT(.95,.7);u.cyl(k([0,y+.02,0]),k([.36,.12,.36]),C.yellow,m);for(let i=0;i<5;i++){const a=i/5*Math.PI*2;u.box(k([Math.sin(a)*.15,y+.14,Math.cos(a)*.15]),k([.08,.14,.08]),C.yellow,m,rY(a));}u.sph(k([0,y+.03,.18]),k([.07,.07,.04]),C.red,MAT(1,1));}
+ else if(h==='top'){u.cyl(k([0,y-.02,0]),k([.52,.04,.52]),C.black,MAT(.7));u.cyl(k([0,y+.18,0]),k([.33,.4,.33]),C.black,MAT(.7));u.cyl(k([0,y+.04,0]),k([.34,.07,.34]),C.red,MAT(.6));}
+ else if(h==='antlers'){for(const sx of[-1,1]){u.beam(k([sx*.12,y-.05,0]),k([sx*.32,y+.3,-.02]),.05*k([1])[0],C.wood,MAT(.6),'cyl');u.beam(k([sx*.24,y+.15,0]),k([sx*.14,y+.34,0]),.045*k([1])[0],C.wood,MAT(.6),'cyl');}u.sph(k([0,.74,.17]),k([.1,.1,.1]),C.red,MAT(.9,.9));}}
 const rider=(p,yaw,o={})=>{if(!o.R){const f=[Math.sin(yaw),0,Math.cos(yaw)];const dh=surfAt(p[0]+f[0]*.5,p[2]+f[2]*.5)-surfAt(p[0]-f[0]*.5,p[2]-f[2]*.5);o=Object.assign({R:rX(Math.atan2(-dh,1)*.85)},o);p=[p[0],p[1]+.04,p[2]];}return figure(p,yaw,Object.assign({pose:'ski',skis:true,poles:true},o));};
 function ring(c,r,col,e=1.6,n=28,cast=false){for(let i=0;i<n;i++){const a=i/n*Math.PI*2;W.box([c[0]+Math.cos(a)*r,c[1],c[2]+Math.sin(a)*r],[.07,.035,2*Math.PI*r/n*1.02],col,MAT(.8,e),rY(-a),cast);}}
 function marker(p,col,e=1.4){const R=m3mul(rY(Math.PI/4),rX(Math.atan(Math.SQRT1_2)));W.box(p,[.32,.32,.32],col,MAT(.9,e),m3mul(rZ(Math.PI/4),rX(Math.PI/4)),false);}
@@ -681,6 +690,9 @@ void main(){vec2 uv=gl_FragCoord.xy/uRes;vec2 px=1./uRes;
  c*=uExp*uTint;c=aces(c);float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,uSat);c=clamp((c-0.5)*uCon+0.5,0.,1.);
  vec2 vd=(uv-.5)*vec2(uRes.x/uRes.y,1.)*0.9;c*=1.-uVig*dot(vd,vd);c=pow(c,vec3(1./2.2));c+=(hash2(gl_FragCoord.xy+uTime)-0.5)*uGrain;c*=uFade;o=vec4(c,1.);}`;
 const TYPES=['box','cyl','cone','sph','stud'];
+// culling: fieldkit/gfx/cull.js's extractPlanes and sphereVisible (app.js hands them over before the game starts)
+const CULL={planes:null,visible:null};
+const planesOf=(m,P)=>CULL.planes(m,P),sphereIn=(P,c,r)=>CULL.visible(P,c[0],c[1],c[2],r);
 class RT{
  constructor(canvas){this.c=canvas;const gl=this.gl=canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
   if(!gl)throw new Error('This browser has no WebGL2 support.');
@@ -689,20 +701,32 @@ class RT{
   const prog=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
    const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name);}return{p,u};};
   this.P={scene:prog(VS_SCENE,FS_SCENE),depth:prog(VS_SCENE,FS_DEPTH),sky:prog(VS_FS,FS_SKY),ao:prog(VS_FS,FS_SSAO),comp:prog(VS_FS,FS_COMP),bright:prog(VS_FS,FS_BRIGHT),blur:prog(VS_FS,FS_BLUR),fin:prog(VS_FS,FS_FINAL_RT)};
-  const M={box:meshBox(),cyl:meshCyl(12),cone:meshCyl(10,true),sph:meshSph(12,8),stud:meshCyl(8)};this.M={};
-  for(const t of TYPES){const m=M[t];const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
+  // three levels of detail for the round shapes (a box is a box): near, middle distance, far
+  const M={box:[meshBox()],cyl:[meshCyl(12),meshCyl(7),meshCyl(5)],cone:[meshCyl(10,true),meshCyl(6,true),meshCyl(4,true)],sph:[meshSph(12,8),meshSph(7,5),meshSph(5,3)],stud:[meshCyl(8),meshCyl(6),meshCyl(4)]};this.M={};
+  for(const t of TYPES)this.M[t]=M[t].map(m=>{const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
    const bn=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.N),gl.STATIC_DRAW);
-   const be=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,be);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.I),gl.STATIC_DRAW);this.M[t]={bp,bn,be,count:m.I.length};}
-  this.statics=[];this.dyn=[];for(const g of['cast','nocast'])for(const t of TYPES){const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW);d.cast=g==='cast';d.type=t;d.group=g;d.inst=0;d.cap=0;this.dyn.push(d);}
+   const be=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,be);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.I),gl.STATIC_DRAW);return{bp,bn,be,count:m.I.length};});
+  this.chunks=[];this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0};for(const g of['cast','nocast'])for(const t of TYPES){const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW);d.cast=g==='cast';d.type=t;d.group=g;d.inst=0;d.cap=0;this.dyn.push(d);}
   const K=[];const kr=mulberry32(3);for(let i=0;i<16;i++){const v=norm([kr()*2-1,kr()*2-1,kr()*0.9+0.1]);let s=i/16;s=0.15+0.85*s*s;K.push(...scl(v,s*(0.5+0.5*kr())));}this.K=new Float32Array(K);
   this.size=[0,0];this.shRes=0;}
- mkVAO(t,data,usage){const gl=this.gl,m=this.M[t];const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+ // lod: which mesh; bi0: an instance buffer to share (a static square draws one buffer with any of its meshes)
+ mkVAO(t,data,usage,lod=0,bi0=null){const gl=this.gl,ms=this.M[t],m=ms[Math.min(lod,ms.length-1)];const vao=gl.createVertexArray();gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,m.bp);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,m.bn);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);
-  const bi=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bi);if(data)gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),usage);
+  const bi=bi0||gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bi);if(data)gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),usage);
   for(let k=0;k<7;k++){gl.enableVertexAttribArray(2+k);gl.vertexAttribPointer(2+k,3,gl.FLOAT,false,84,k*12);gl.vertexAttribDivisor(2+k,1);}
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.be);gl.bindVertexArray(null);return{vao,bi,count:m.count,box:t==='box'?1:0,inst:data?data.length/21:0};}
- setStatic(store,mesh){const gl=this.gl;for(const g of['cast','nocast'])for(const t of TYPES){const d=store[g][t];if(!d.length)continue;const o=this.mkVAO(t,d,gl.STATIC_DRAW);o.cast=g==='cast';o.type=t;this.statics.push(o);}
+ // The static scene in 32 m squares: each gets its own instance buffers and bounds, so a frame draws only the squares
+ // in view (and, for the shadow map, the ones in the light's box), each at the detail its size on screen calls for.
+ setStatic(store,mesh){const gl=this.gl,CH=32,cells=new Map();
+  for(const g of['cast','nocast'])for(const t of TYPES){const d=store[g][t];for(let o=0;o<d.length;o+=21){const key=Math.floor(d[o]/CH)+','+Math.floor(d[o+2]/CH);
+   let c=cells.get(key);if(!c){c={lists:{},min:[1e9,1e9,1e9],max:[-1e9,-1e9,-1e9]};cells.set(key,c);}(c.lists[g+'|'+t]||(c.lists[g+'|'+t]=[])).push(o);
+   const r=0.5*Math.hypot(d[o+3],d[o+4],d[o+5]);for(let i=0;i<3;i++){c.min[i]=Math.min(c.min[i],d[o+i]-r);c.max[i]=Math.max(c.max[i],d[o+i]+r);}}}
+  for(const c of cells.values()){const ch={c:scl(add(c.min,c.max),.5),r:len(sub(c.max,c.min))/2,lod:0,items:[]};
+   for(const key in c.lists){const[g,t]=key.split('|'),src=store[g][t],idx=c.lists[key],f=new Float32Array(idx.length*21);idx.forEach((o,i)=>{for(let j=0;j<21;j++)f[i*21+j]=src[o+j];});
+    const bi=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bi);gl.bufferData(gl.ARRAY_BUFFER,f,gl.STATIC_DRAW);
+    ch.items.push({type:t,cast:g==='cast',box:t==='box'?1:0,inst:idx.length,vaos:[0,1,2].map(l=>this.mkVAO(t,null,0,l,bi))});}
+   this.chunks.push(ch);}
   if(mesh&&mesh.length){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
    for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terr={vao,count:mesh.length/12};}}
  setDynamic(store){const gl=this.gl;for(const d of this.dyn){const a=store[d.group][d.type];d.inst=a.length/21;if(!d.inst)continue;gl.bindBuffer(gl.ARRAY_BUFFER,d.bi);
@@ -728,20 +752,27 @@ class RT{
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   this.shF=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);gl.drawBuffers([gl.NONE]);}
- drawAll(u,castOnly){const gl=this.gl;
-  for(const d of this.statics){if(castOnly&&(!d.cast||d.type==='stud'))continue;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(d.vao);gl.drawElementsInstanced(gl.TRIANGLES,d.count,gl.UNSIGNED_SHORT,0,d.inst);}
+ // P: the frustum planes to cull the static squares by; lod(square): its detail (2: the far one, without the studs)
+ drawAll(u,castOnly,P,lod){const gl=this.gl,S=this.stats;
+  for(const ch of this.chunks){if(P&&!sphereIn(P,ch.c,ch.r))continue;const l=lod?lod(ch):0;if(!castOnly)S.chunks++;
+   for(const d of ch.items){if(castOnly&&(!d.cast||d.type==='stud'))continue;if(l>=2&&d.type==='stud')continue;const v=d.vaos[l];if(!castOnly)S.inst+=d.inst;
+    if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,d.inst);}}
   for(const d of this.dyn){if(!d.inst||(castOnly&&!d.cast))continue;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(d.vao);gl.drawElementsInstanced(gl.TRIANGLES,d.count,gl.UNSIGNED_SHORT,0,d.inst);}
   if(this.terr){if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(this.terr.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);gl.drawArrays(gl.TRIANGLES,0,this.terr.count);}
   gl.bindVertexArray(null);}
  // cam:{pos,target,up,fov,near,far} L: look, F: fx {shadowRes,shCenter,shHalf,ao,aoRad,tilt:{y,w,r,amt},depth:{z,range,r,amt},speed,time,fade}
  frame(cam,L,F,IW,IH){const gl=this.gl,OW=this.c.width,OH=this.c.height;this.targets(IW,IH);const R=this.res;
   const view=lookAt(cam.pos,cam.target,cam.up||[0,1,0]),proj=persp(cam.fov*Math.PI/180,OW/OH,cam.near,cam.far);const VP=m4mul(proj,view),inv=m4inv(VP);this.VP=VP;
+  // each square's detail from how many pixels a metre covers there (a higher bias: lower detail sooner)
+  planesOf(VP,this.Pc);const kpx=IH/(2*Math.tan(cam.fov*Math.PI/360))/Math.pow(2,F.lodBias||0);this.stats.chunks=0;this.stats.inst=0;
+  for(const ch of this.chunks){const ppm=kpx/Math.max(1,len(sub(ch.c,cam.pos))-ch.r);ch.lod=ppm>20?0:ppm>6?1:2;}
   // shadow
   this.shadow(F.shadowRes);const SS=this.shRes;const c=F.shCenter,h=F.shHalf;const lv0=lookAt(add(c,scl(L.sun,150)),c,[0,1,0]);
   const unit=2*h/SS;let q=m4p(lv0,c);const snap=[Math.round(q[0]/unit)*unit-q[0],Math.round(q[1]/unit)*unit-q[1]];
   const lp=ortho(-h+snap[0],h+snap[0],-h+snap[1],h+snap[1],150-90,150+90);const LVP=m4mul(lp,lv0);
   gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.viewport(0,0,SS,SS);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
-  gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);this.drawAll(null,true);gl.disable(gl.POLYGON_OFFSET_FILL);
+  // (no shadows: the map stays cleared, so everything is lit)
+  if(F.shadows!==false){planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1));}gl.disable(gl.POLYGON_OFFSET_FILL);
   // scene
   gl.bindFramebuffer(gl.FRAMEBUFFER,R.fScene);gl.viewport(0,0,IW,IH);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const setSky=u=>{gl.uniform3fv(u.uSkyTop,L.skyTop);gl.uniform3fv(u.uSkyHor,L.skyHor);gl.uniform3fv(u.uGround,L.ground);gl.uniform3fv(u.uSun,L.sun);gl.uniform3fv(u.uSunCol,L.sunCol);};
@@ -749,17 +780,18 @@ class RT{
   gl.enable(gl.DEPTH_TEST);p=this.P.scene;const u=p.u;gl.useProgram(p.p);setSky(u);
   gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uLightVP,false,LVP);gl.uniform3fv(u.uCamPos,cam.pos);gl.uniform3fv(u.uCamDir,norm(sub(cam.target,cam.pos)));gl.uniform1i(u.uOrtho,0);
   gl.uniform1f(u.uTexel,1/SS);gl.uniform1f(u.uAmb,L.amb);gl.uniform1f(u.uFog,L.fog||0);gl.uniform3fv(u.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(u.uGlow,L.glow||0);gl.uniform1f(u.uFogStart,L.fogStart||0);gl.uniform1f(u.uGlowBase,L.glowBase??1);
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false);gl.disable(gl.DEPTH_TEST);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod);gl.disable(gl.DEPTH_TEST);
   const pass=(p,f,w,h,srcs,set)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.useProgram(p.p);srcs.forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(p.u[n],i);});gl.uniform2f(p.u.uRes,w,h);set&&set(p.u);gl.drawArrays(gl.TRIANGLES,0,3);};
   if(F.ao)pass(this.P.ao,R.fAO,R.AW,R.AH,[['uPos',R.pos],['uNor',R.nor]],u=>{gl.uniform3fv(u.uK,this.K);gl.uniformMatrix4fv(u.uProj,false,proj);gl.uniform1f(u.uRad,F.aoRad);});
   pass(this.P.comp,R.fComp,IW,IH,[['uCol',R.col],['uAO',F.ao?R.ao:this.white]],u=>gl.uniform1f(u.uAOStr,F.ao?(L.ao??0.85):0));
-  pass(this.P.bright,R.f1a,R.B1W,R.B1H,[['uSrc',R.comp]],u=>{gl.uniform2f(u.uSrcRes,IW,IH);gl.uniform1f(u.uThr,L.bloomThr??1.1);});
+  const bloom=F.bloom!==false;
+  if(bloom){pass(this.P.bright,R.f1a,R.B1W,R.B1H,[['uSrc',R.comp]],u=>{gl.uniform2f(u.uSrcRes,IW,IH);gl.uniform1f(u.uThr,L.bloomThr??1.1);});
   pass(this.P.blur,R.f1b,R.B1W,R.B1H,[['uSrc',R.b1a]],u=>gl.uniform2f(u.uDir,1.5/R.B1W,0));pass(this.P.blur,R.f1a,R.B1W,R.B1H,[['uSrc',R.b1b]],u=>gl.uniform2f(u.uDir,0,1.5/R.B1H));
   pass(this.P.bright,R.f2a,R.B2W,R.B2H,[['uSrc',R.b1a]],u=>{gl.uniform2f(u.uSrcRes,R.B1W,R.B1H);gl.uniform1f(u.uThr,0);});
-  pass(this.P.blur,R.f2b,R.B2W,R.B2H,[['uSrc',R.b2a]],u=>gl.uniform2f(u.uDir,1.5/R.B2W,0));pass(this.P.blur,R.f2a,R.B2W,R.B2H,[['uSrc',R.b2b]],u=>gl.uniform2f(u.uDir,0,1.5/R.B2H));
+  pass(this.P.blur,R.f2b,R.B2W,R.B2H,[['uSrc',R.b2a]],u=>gl.uniform2f(u.uDir,1.5/R.B2W,0));pass(this.P.blur,R.f2a,R.B2W,R.B2H,[['uSrc',R.b2b]],u=>gl.uniform2f(u.uDir,0,1.5/R.B2H));}
   const T=F.tilt,D=F.depth;
   pass(this.P.fin,null,OW,OH,[['uComp',R.comp],['uB1',R.b1a],['uB2',R.b2a],['uPosT',R.pos]],u=>{gl.uniform1f(u.uFY,T.y);gl.uniform1f(u.uFW,T.w);gl.uniform1f(u.uTiltR,T.r);gl.uniform1f(u.uTiltAmt,T.amt);
-   gl.uniform1f(u.uFZ,D.z);gl.uniform1f(u.uFR,D.range);gl.uniform1f(u.uDepthR,D.r);gl.uniform1f(u.uDepthAmt,D.amt);gl.uniform1f(u.uBloom,L.bloom??0.2);gl.uniform1f(u.uExp,L.exposure??0.85);gl.uniform1f(u.uSat,L.sat??1.12);
+   gl.uniform1f(u.uFZ,D.z);gl.uniform1f(u.uFR,D.range);gl.uniform1f(u.uDepthR,D.r);gl.uniform1f(u.uDepthAmt,D.amt);gl.uniform1f(u.uBloom,bloom?(L.bloom??0.2):0);gl.uniform1f(u.uExp,L.exposure??0.85);gl.uniform1f(u.uSat,L.sat??1.12);
    gl.uniform1f(u.uCon,L.con??1.05);gl.uniform1f(u.uVig,L.vig??0.35);gl.uniform1f(u.uGrain,0.01);gl.uniform1f(u.uSpeed,F.speed||0);gl.uniform1f(u.uTime,F.time%100);gl.uniform1f(u.uFade,F.fade??1);gl.uniform3fv(u.uTint,L.tint||[1,1,1]);});
   return VP;}
 }
@@ -770,7 +802,15 @@ const $=id=>document.getElementById(id);
 const grng=mulberry32(2024),gr=(a,b)=>a+(b-a)*grng(),gpick=a=>a[Math.floor(grng()*a.length)];
 const NAMES=['Lina','Mika','Jo','Sami','Noor','Theo','Ines','Kai','Ava','Luca','Maya','Elias','Zoe','Finn','Lea','Omar','Nora','Ivo','Rosa','Tariq','Yuki','Emil','Ada','Hugo','Saga','Leon','Mira','Aron','Juno','Pia','Malik','Iris','Oskar','Lumi','Dario','Vera','Kofi','Alma','Niko','Ella'];
 const LOOKSG={day:Object.assign({},LOOKS.day,{fogCol:lin(hex('#D3E3F0')),glowBase:0.12,glow:0}),golden:Object.assign({},LOOKS.golden,{fogCol:lin(hex('#E7B8A6'))}),snow:Object.assign({},LOOKS.storm,{fogCol:lin(hex('#D5DCE3')),glowBase:0.4})};
-const QUAL={low:{dpr:1,ss:0.75,sh:1024,ao:false},medium:{dpr:1.5,ss:1,sh:2048,ao:true},high:{dpr:2,ss:1,sh:4096,ao:true}};
+// Quality, set by the governor in app.js (fieldkit/quality) or by the ⚙️ choice: a render scale on the device's pixel
+// budget, an effect level 0-8 (fieldkit's GPU steps: shadows finer to none, ambient occlusion, bloom, and a detail
+// bias that drops the meshes and studs sooner), and a CPU level 0-3 (how many guests ski, how detailed the far ones
+// are, how much snow falls). Everything else reads Q.
+const Q={scale:1,fx:0,cpu:0,shadowRes:2048,shadows:true,ao:true,bloom:true,lodBias:0,figBias:0,crowd:180,snow:1,fxCap:900,desktop:true};
+function setQuality(scale,fx,cpu,desktop=Q.desktop){Object.assign(Q,{scale,fx,cpu,desktop,
+  shadowRes:fx>=5?1024:fx>=1?(desktop?2048:1024):(desktop?4096:2048),shadows:fx<7,ao:fx<2,bloom:fx<4,lodBias:fx>=8?3:fx>=6?2:fx>=3?1:0,
+  figBias:cpu>=3?2:cpu>=1?1:0,crowd:cpu>=3?80:cpu>=2?120:180,snow:cpu>=3?0.3:cpu>=1?0.6:1,fxCap:cpu>=2?400:900});}
+setQuality(1,2,0);
 const ease=t=>t*t*(3-2*t);
 const ISO_PITCH=Math.asin(1/Math.sqrt(3));
 let rt,G;
@@ -797,7 +837,7 @@ function setup(){
  const TH=new Map();for(const t of TREES){const k=Math.floor(t[0])+','+Math.floor(t[1]);if(!TH.has(k))TH.set(k,[]);TH.get(k).push(t);}
  G={t:0,clock:9*60+40,lifts,paths,guests:[],TH,mode:'iso',k:0,sel:null,hover:null,
   iso:{target:[34,hAt(34,36),36],yaw:Math.PI/4,yawGoal:Math.PI/4,halfH:30,halfGoal:22},look:JSON.parse(JSON.stringify(LOOKSG.day)),lookName:'day',
-  pl:{v:0,lookYaw:0,lookPitch:0,crash:0,steer:0,brake:0,push:0,roll:0},assists:0,score:0,quality:'medium',toastT:0,keys:{},fps:60};
+  pl:{v:0,lookYaw:0,lookPitch:0,crash:0,steer:0,brake:0,push:0,roll:0},assists:0,stars:0,crowd:Q.crowd,toastT:0,keys:{},fps:60};
  G.door=[59.4,2.4,57];
  for(let i=0;i<180;i++)G.guests.push(newGuest(i));
  // spread them over activities
@@ -824,14 +864,16 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
  // lift
  for(const lf of G.lifts){const up=lf.up.len,speed=lf.T.speed;for(const c of lf.chairs){const prev=c.s;c.s=(c.s+speed*dt)%lf.loop;
   if(prev<up&&c.s>=up){for(const g of c.riders){g.chair=null;g.pos=add(lf.topOut,scl(lf.L.perp,(grng()-.5)*1.6));g.pos[1]=hAt(g.pos[0],g.pos[2]);g.yaw=lf.yawL;
-    if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[pickPath(g,lf.li)].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast(`Top of the ${lf.name} — off you go!`);emit('top',g.pos);}else{g.state='toPiste';g.path=pickPath(g,lf.li);}}c.riders=[];}
+    if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[pickPath(g,lf.li)].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast(tr('⛷️ Off you go!'));emit('top',g.pos);}else{g.state='toPiste';g.path=pickPath(g,lf.li);}}c.riders=[];}
   if(c.s<prev){// passed the base: board
    // the first guests already standing in the queue board; anyone still walking up keeps their place
    for(let j=0;j<lf.queue.length&&c.riders.length<lf.T.seats;){const g=lf.queue[j];if(!g.ready&&!g.ctrl){j++;continue;}lf.queue.splice(j,1);g.state='lift';g.chair=c;g.ready=false;c.riders.push(g);}}}
   lf.queue.forEach((g,j)=>{g.slot=j;});}
  let fallen=0;for(const g of G.guests)if(g.state==='fallen')fallen++;
- for(const g of G.guests){if(g.ctrl&&G.mode==='fps'&&['ski','toPiste','toQueue','toLodge','idle'].includes(g.state)){unqueue(g);G.pl.v=g.state==='ski'?g.v:0;g.state='player';}
-  if(g.ctrl&&g.state==='player')continue;
+ if(G.crowd!==Q.crowd){const grow=Q.crowd>G.crowd;G.crowd=Q.crowd;if(grow)for(const g of G.guests)if(g.state==='inside'&&g.id<G.crowd)g.timer=gr(1,20);}
+ for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle'].includes(g.state)){unqueue(g);g.toy=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
+  if(g.ctrl&&G.mode==='fps'&&['ski','toPiste','toQueue','toLodge','idle','toy'].includes(g.state)){unqueue(g);g.toy=null;G.pl.v=g.state==='ski'?g.v:0;g.state='player';}
+  if(g.ctrl&&g.state==='player')continue;if(g.remote)continue;// (a friend rides it: net.js moves it)
   switch(g.state){
    case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*(g.ctrl?1:1);if(g.d>=P.len){if(grng()<(P.toLift<2?0.3:0.12))g.state='toLodge';else joinQueue(g,nextLift(g.pos));break;}
     const a=pathAt(P,g.d);const n=[-a.d[1],a.d[0]];const off=P.w*0.55*Math.sin(g.phase+g.d*g.freq);const x=a.p[0]+n[0]*off,z=a.p[1]+n[1]*off;
@@ -839,15 +881,15 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
     const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*dt){g.state='fallen';g.fallT=0;fallen++;}break;}
    case 'toQueue':case 'queue':{const lf=G.lifts[g.lift||0];if(!lf.queue.includes(g))lf.queue.push(g);g.state='queue';const s=slotPos(lf,lf.queue.indexOf(g));g.ready=stepTo(g,s,2.2,dt);if(g.ready)g.yaw=angLerp(g.yaw,lf.yawL,Math.min(1,dt*6));break;}
    case 'toLodge':{if(stepTo(g,G.door,2.0,dt)){g.state='inside';g.timer=gr(18,45);}break;}
-   case 'inside':{g.timer-=dt;if(g.timer<=0){joinQueue(g,grng()<0.6?0:1);g.pos=[G.door[0]+.6,hAt(G.door[0]+.6,G.door[2]),G.door[2]];}break;}
+   case 'inside':{if(g.id>=G.crowd)break;g.timer-=dt;if(g.timer<=0){joinQueue(g,grng()<0.6?0:1);g.pos=[G.door[0]+.6,hAt(G.door[0]+.6,G.door[2]),G.door[2]];}break;}
    case 'lift':{if(!g.chair){g.state='toQueue';break;}const c=g.chair;const i=c.riders.indexOf(g);const cp=chairPos(c);
     const nr=c.riders.length,kind=G.lifts[c.li].T.kind;g.yaw=cp.fy;
     if(kind==='gondola')g.pos=cp.g.at([(i%2-.5)*.6,-2.62,(Math.floor(i/2)-1)*.45]);
     else if(kind==='tbar'){const q=cp.g.at([(i-(nr-1)/2)*.5,0,-.2]);g.pos=[q[0],hAt(q[0],q[2]),q[2]];}
     else g.pos=cp.g.at([(i-(nr-1)/2)*.42,-1.16-.42,.05]);break;}
    case 'toPiste':{const P=G.paths[g.path];const s=P.s[0];if(stepTo(g,[s[0],0,s[1]],2.4,dt))startSki(g,g.path,0);break;}
-   case 'fallen':{g.fallT+=dt;if(g.fallT>55){g.state='ski';toast(`Ski patrol helped ${g.name} up.`);}break;}
-   case 'buried':case 'scripted':break;// (missions.js moves these)
+   case 'fallen':{g.fallT+=dt;if(g.fallT>55){g.state='ski';}break;}
+   case 'buried':case 'scripted':case 'toy':break;// (missions.js and toys.js move these)
    case 'idle':default:{g.state='toQueue';}
   }}
 }
@@ -862,30 +904,39 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;
  const steer=clamp((K.ArrowLeft||K.KeyA?1:0)-(K.ArrowRight||K.KeyD?1:0)+(P.joyX+(P.padX||0))*-1,-1,1);
  const jy=P.joyY+(P.padY||0);const brake=Math.max(K.ArrowDown||K.KeyS?1:0,jy>0.25?Math.min(1,jy):0,P.btnBrake?1:0,P.padBrake||0),push=Math.max(K.ArrowUp||K.KeyW?1:0,jy<-0.25?Math.min(1,-jy):0,P.btnPush?1:0);
  P.steer=mix(P.steer,steer,Math.min(1,dt*8));P.brake=brake;
- if(P.crash>0){P.crash-=dt;P.v=0;if(P.crash<=0)toast('Back on your feet.');return;}
+ if(P.crash>0){P.crash-=dt;P.v=0;return;}
  // the slope over a couple of metres, not brick by brick, so speed changes smoothly
  const f=playerFwd(g);const slope=clamp((groundAvg(g.pos[0]-f[0],g.pos[2]-f[2])-groundAvg(g.pos[0]+f[0]*1.5,g.pos[2]+f[2]*1.5))/2.5,-1.2,1.4);P.slope=slope;
  let a=9.8*0.5*slope-0.5-brake*8-0.011*P.v*P.v;if(push)a+=4.5*push*clamp((6-P.v)/2.5,0,1);// pushing fades out toward 6 m/s instead of switching off (no speed flutter)
  P.v=clamp(P.v+a*dt,0,KID.vmax);
  g.yaw+=P.steer*(2.1-Math.min(P.v,16)*0.06)*dt;
+ // hands off the steering: the skis gently follow the run
+ if(Math.abs(steer)<0.05&&P.v>1.5&&!(P.jy>0.3)){const ty=runAhead(g.pos,f);if(ty!=null)g.yaw=angLerp(g.yaw,ty,Math.min(1,dt*KID.assist));}
  const nx=clamp(g.pos[0]+f[0]*P.v*dt,G0+2,G0+GS-2),nz=clamp(g.pos[2]+f[2]*P.v*dt,G0+2,G0+GS-2);
  const hn=hAt(nx,nz);
- if(hn-g.pos[1]>0.75&&P.v>0.5){crash(g,'Ouch — hit a rock step!');return;}
- if(P.v>1.5&&treeHit(nx,nz)){crash(g,'Wipeout! Tree.');return;}
- if(P.v<=1.5&&treeHit(nx,nz)){P.v=0;return;}
+ const air=(P.jy||0)>0.6;// in the air over a jump: nothing to bump into
+ if(!air&&hn-g.pos[1]>0.75&&P.v>0.5){crash(g,tr('Oops! 💫'));return;}
+ if(!air&&treeHit(nx,nz)){bumpTree(g,f);return;}
  g.pos=[nx,g.pos[1]+(hn-g.pos[1])*Math.min(1,dt*14),nz];
  P.roll=mix(P.roll,-P.steer*Math.min(P.v/10,1)*KID.roll,Math.min(1,dt*3));
  // spring look back to centre when not dragging
  if(!P.dragging){P.lookYaw*=Math.pow(0.4,dt);P.lookPitch*=Math.pow(0.4,dt);}
 }
-function crash(g,msg){emit('crash',g.pos);G.pl.crash=1.8;G.pl.v=0;toast(msg);const f=playerFwd(g);for(let i=0;i<8;i++){const x=g.pos[0]-f[0]*.25,z=g.pos[2]-f[2]*.25;g.pos=[x,hAt(x,z),z];if(!treeHit(x+f[0]*.6,z+f[2]*.6)&&!treeHit(x,z))break;}g.yaw+=0.9*(Math.random()<.5?-1:1);}
+// a tree: bounce off it, turned toward open snow, and it drops its snow on you
+function bumpTree(g,f){const P=G.pl;if(P.v<=1.5){P.v=0;return;}TOYS.bump(g,true);if(G.t-(G.bumpToast||0)>6){toast(tr('Boing! 🌲'));G.bumpToast=G.t;}P.v*=0.25;
+ for(const a of[0.9,-0.9,1.6,-1.6]){const y=g.yaw+a;if(!treeHit(g.pos[0]+Math.sin(y)*.8,g.pos[2]+Math.cos(y)*.8)){g.yaw=y;break;}}}
+// the marked run under the rider: the heading toward a point a few metres down it, or null when off the runs
+function runAhead(p,f){let best=null;for(const P of G.paths){if(P.off)continue;for(let i=0;i<P.s.length-1;i++){const a=P.s[i],b=P.s[i+1],vx=b[0]-a[0],vz=b[1]-a[1],L2=vx*vx+vz*vz;
+  const t=clamp(((p[0]-a[0])*vx+(p[2]-a[1])*vz)/L2,0,1),px=a[0]+vx*t,pz=a[1]+vz*t,d=Math.hypot(p[0]-px,p[2]-pz);if(d<P.w+4&&(!best||d<best.d)){const L=Math.sqrt(L2);best={d,x:px,z:pz,dx:vx/L,dz:vz/L};}}}
+ if(!best||best.dx*f[0]+best.dz*f[2]<0.2)return null;const tx=best.x+best.dx*5-p[0],tz=best.z+best.dz*5-p[2];return Math.atan2(tx,tz);}
+function crash(g,msg){TOYS.bump(g,false);G.pl.crash=0.8;G.pl.v=0;toast(msg);const f=playerFwd(g);for(let i=0;i<8;i++){const x=g.pos[0]-f[0]*.25,z=g.pos[2]-f[2]*.25;g.pos=[x,hAt(x,z),z];if(!treeHit(x+f[0]*.6,z+f[2]*.6)&&!treeHit(x,z))break;}g.yaw+=0.9*(Math.random()<.5?-1:1);}
 function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='queue'||g.state==='lift')return null;{const m=MISSIONS.nearby(g);if(m)return m;}
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
- if(best)return{type:'help',who:best,label:`Help ${best.name} up`};
- for(const lf of G.lifts)if(Math.hypot(g.pos[0]-lf.L.A[0],g.pos[2]-lf.L.A[2])<6)return{type:'lift',li:lf.li,label:`Board the ${lf.name}`};return null;}
+ if(best)return{type:'help',who:best,label:tr('🤝 Help {name}',{name:best.name})};
+ for(const lf of G.lifts)if(Math.hypot(g.pos[0]-lf.L.A[0],g.pos[2]-lf.L.A[2])<6)return{type:'lift',li:lf.li,label:tr('🚡 Ride the lift')};return null;}
 function doAction(){const g=G.sel;const a=nearbyAction(g);if(!a)return;if(a.type==='mission'){a.run();return;}
- if(a.type==='help'){a.who.state='ski';G.assists++;G.score+=10;emit('help',a.who.pos);emit('score',null);toast(`You helped ${a.who.name} up!  +10`);}
- if(a.type==='lift'){const lf=G.lifts[a.li];unqueue(g);g.lift=a.li;g.state='queue';g.ready=true;lf.queue.unshift(g);g.pos=slotPos(lf,0);g.yaw=lf.yawL;G.pl.v=0;toast('Waiting for the next chair…');emit('queue',g.pos);}}
+ if(a.type==='help'){a.who.state='ski';G.assists++;emit('help',a.who.pos);TOYS.give(3,tr('{name} is up again!',{name:a.who.name}),a.who.pos);a.who.waveT=2.5;}
+ if(a.type==='lift'){const lf=G.lifts[a.li];unqueue(g);g.lift=a.li;g.state='queue';g.ready=true;lf.queue.unshift(g);g.pos=slotPos(lf,0);g.yaw=lf.yawL;G.pl.v=0;toast(tr('🚡 Wait for the chair…'));emit('queue',g.pos);}}
 function releaseToAI(g){g.ctrl=false;if(g.state==='queue'||g.state==='lift')return;
  let best=null;G.paths.forEach((P,pi)=>{P.s.forEach((s,i)=>{const d=Math.hypot(s[0]-g.pos[0],s[1]-g.pos[2]);if(!best||d<best.d)best={d,pi,dd:P.c[i]};});});
  if(best&&best.d<6){g.state='ski';g.path=best.pi;g.d=best.dd;g.v=Math.max(2.5,Math.min(G.pl.v,4+g.skill*4));}else joinQueue(g,nearestLift(g.pos));}
@@ -893,7 +944,7 @@ function releaseToAI(g){g.ctrl=false;if(g.state==='queue'||g.state==='lift')retu
 // ---------- camera ----------
 function isoCam(){const I=G.iso;const d=[Math.sin(I.yaw)*Math.cos(ISO_PITCH),Math.sin(ISO_PITCH),Math.cos(I.yaw)*Math.cos(ISO_PITCH)];return{target:I.target,dir:d,halfH:I.halfH};}
 // Calm camera for young players: limits on speed, lean and blur, and how quickly the eye follows the ground
-const KID={vmax:14,roll:0.03,blur:0.12,eyeRate:1.6,follow:true,tiltRate:1.8,tilt:0.22};
+const KID={vmax:14,roll:0.03,blur:0.12,eyeRate:1.6,follow:true,tiltRate:1.8,tilt:0.22,assist:1.2};
 // the ground under the rider, averaged over about a metre and without the studs, so bricks don't jolt the view
 function groundAvg(x,z){let s=0;for(const[a,b]of[[0,0],[.6,0],[-.6,0],[0,.6],[0,-.6]])s+=surfAt(x+a,z+b);return s/5;}
 function eyeTarget(g){if(g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar')return g.pos[1];return groundAvg(g.pos[0],g.pos[2]);}
@@ -911,7 +962,7 @@ function updateEye(dt){const g=G.sel,P=G.pl;if(!g)return;const f=playerFwd(g);
 function eyeOf(g){const f=playerFwd(g);const P=G.pl;const mine=g===G.sel&&P.eyeY!=null;
  if(g.state==='lift')return{eye:[g.pos[0],(mine?P.eyeY:g.pos[1])+1.25,g.pos[2]],yaw:g.yaw+(g.ctrl?P.lookYaw:0),pitch:-0.12+(g.ctrl?P.lookPitch:0),roll:0};
  const sit=g.ctrl&&P.crash>0?Math.sin(Math.min(P.crash,1.8)/1.8*Math.PI)*0.25:0;
- const base=mine?[g.pos[0],P.eyeY,g.pos[2]]:g.pos;
+ const base=mine?[g.pos[0],P.eyeY+(P.jy||0),g.pos[2]]:add(g.pos,[0,g.jy||0,0]);
  return{eye:add(add(base,[0,1.12-sit,0]),scl(f,.3)),yaw:g.yaw+(g.ctrl?P.lookYaw:0),pitch:-0.22+(mine?P.tilt:-Math.atan(0.35)*KID.tilt)+(g.ctrl?P.lookPitch:0),roll:g.ctrl?P.roll:0};}
 function camera(){const k=G.k,I=isoCam();
  let target=I.target,dir=I.dir,halfH=I.halfH,fov=2.6,up=[0,1,0];
@@ -932,21 +983,28 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   else if(T.kind==='tbar'){const L=upSide?Math.max(.8,cp.p[1]-hAt(cp.p[0],cp.p[2])-.95):1;g.box([0,-L/2,0],[.05,L,.05],C.dgrey,MAT(.8));g.box([0,-L,0],[1.0,.07,.07],lf.col,MAT(.8));}
   else{g.box([0,-.55,0],[.05,1.1,.05],C.dgrey,MAT(.8));g.box([0,-1.1,-.05],[w,.06,.06],C.dgrey,MAT(.8));g.box([0,-1.2,.05],[w,.08,.4],lf.col,MAT(.8));g.box([0,-.95,-.15],[w,.45,.07],lf.col,MAT(.8));}}}
  const hideSel=G.sel&&G.k>0.9;
+ // guests: only those in view, each at the detail its size on screen needs (fieldkit's governor raises Q.figBias
+ // when the page's own work is what slows the frame)
+ const VW=viewOf(cam),fb=Math.pow(2,Q.figBias);
  for(const g of G.guests){if(g.state==='inside'||g.state==='buried')continue;if(hideSel&&g===G.sel)continue;const A=g.app;
-  if(g.state==='lift'){const kind=G.lifts[g.lift||0].T.kind;if(kind==='gondola')continue;if(kind==='tbar'){rider(g.pos,g.yaw,Object.assign({},A,{board:null,lean:.12,arms:[[-.9,.2],[-.9,.2]]}));continue;}figure(g.pos,g.yaw,Object.assign({},A,{pose:'sit',skis:!g.board,board:null}));continue;}
+  if(!sphereIn(VW.P,[g.pos[0],g.pos[1]+.9,g.pos[2]],1.8))continue;
+  const ppm=VW.k/Math.max(1,len(sub(g.pos,cam.pos)))/fb,lod=g.remote||g===G.hover||g===G.sel?0:ppm<5?2:ppm<13?1:0;
+  if(lod){if(g.state==='lift'&&G.lifts[g.lift||0].T.kind==='gondola')continue;simpleGuest(g,lod);if(g.state==='fallen'){const b=.5+.5*Math.sin(G.t*4);bang(add(g.pos,[0,2.4+b*.15,0]),C.orange);}continue;}
+  if(g.state==='lift'){const kind=G.lifts[g.lift||0].T.kind;if(kind==='gondola')continue;if(kind==='tbar'){rider(g.pos,g.yaw,Object.assign({},A,{board:null,lean:.12,arms:[[-.9,.2],[-.9,.2]]}));continue;}figure(g.pos,g.yaw,Object.assign({},A,{pose:'sit',skis:!g.board,board:null,arms:g.arms||undefined}));continue;}
   if(g.state==='fallen'){figure(add(g.pos,[0,.2,0]),g.yaw,Object.assign({},A,{R:rX(-Math.PI/2),skis:false,board:null,arms:[[-2.6,.3],[-.2,.6]]}));
    W.box(add(g.pos,[1.1,.03,.5]),[.09,.03,1.3],A.skiCol,MAT(.95),rY(.4+g.id));W.box(add(g.pos,[-.7,.03,1.1]),[.09,.03,1.3],A.skiCol,MAT(.95),rY(-.9+g.id));
    const b=.5+.5*Math.sin(G.t*4);ring([g.pos[0],g.pos[1]+.15,g.pos[2]],1.4+b*.15,C.orange,1.5+b*1.5,28);bang(add(g.pos,[0,2.4+b*.15,0]),C.orange);continue;}
-  const moving=g.state==='ski'||(g.ctrl&&G.pl.v>0.5);const walk=g.state==='toQueue'||g.state==='toLodge'||g.state==='toPiste'||g.state==='scripted'||(g.state==='queue'&&!g.ready);
-  const bob=walk?Math.abs(Math.sin(G.t*7+g.id))*0.05:0;const p=add(g.pos,[0,bob,0]);
-  if(A.board)figure(p,g.yaw-Math.PI/2,Object.assign({},A,{pose:'stand',spread:.08,arms:[[-.2,.9],[-.2,.9]],lean:moving?.1:0,skis:false}));
-  else rider(p,g.yaw,Object.assign({},A,{board:null,lean:moving?.32:0.02,arms:moving?undefined:[[-.3,.15],[-.3,.15]]}));
+  const moving=g.state==='ski'||(g.ctrl&&G.pl.v>0.5)||(g.remote&&g.state==='player'&&g.rv>0.5);const walk=g.state==='toQueue'||g.state==='toLodge'||g.state==='toPiste'||g.state==='scripted'||(g.state==='queue'&&!g.ready)||(g.state==='toy'&&g.toy&&g.toy.phase==='walk');
+  const bob=walk?Math.abs(Math.sin(G.t*7+g.id))*0.05:0;const p=add(g.pos,[0,bob+(g.jy||0),0]),yw=g.yaw+(g.spinA||0);
+  if(g.state==='toy'){figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:g.arms||undefined}));}
+  else if(A.board)figure(p,yw-Math.PI/2,Object.assign({},A,{pose:'stand',spread:.08,arms:g.arms||[[-.2,.9],[-.2,.9]],lean:moving?.1:0,skis:false}));
+  else rider(p,yw,Object.assign({},A,{board:null,lean:moving?.32:0.02,arms:g.arms||(moving?undefined:[[-.3,.15],[-.3,.15]])}));
   if(g===G.hover&&G.mode==='iso')ring([g.pos[0],g.pos[1]+.12,g.pos[2]],.9,C.azure,2.6,24);
   if(g===G.sel&&G.k>0&&G.k<0.9)ring([g.pos[0],g.pos[1]+.12,g.pos[2]],.9,C.azure,2.6,24);
   if(moving&&g.state==='ski'&&g.v>5){const sr=mulberry32((G.t*20|0)+g.id);const f=playerFwd(g);for(let i=0;i<4;i++){const s=.06+sr()*.1;W.sph(add(g.pos,[-f[0]*(.5+sr())+(sr()-.5)*.6,.1+sr()*.4,-f[2]*(.5+sr())+(sr()-.5)*.6]),[s,s,s],C.white,MAT(.1,.3),I3,false);}}}
  // first-person rig
  if(G.sel&&G.k>0.92&&G.sel.state==='player'){const g=G.sel,E=eyeOf(g);const look=[Math.sin(E.yaw)*Math.cos(E.pitch),Math.sin(E.pitch),Math.cos(E.yaw)*Math.cos(E.pitch)];
-  const right=norm(cross(look,[0,1,0])),down=norm(cross(look,right));const f=playerFwd(g),rr=norm(cross(f,[0,1,0]));const P=G.pl;const foot=[g.pos[0],P.eyeY!=null?P.eyeY:g.pos[1],g.pos[2]];const sw=Math.sin(G.t*3)*Math.min(P.v/8,1)*0.008;
+  const right=norm(cross(look,[0,1,0])),down=norm(cross(look,right));const f=playerFwd(g),rr=norm(cross(f,[0,1,0]));const P=G.pl;const foot=[g.pos[0],(P.eyeY!=null?P.eyeY:g.pos[1])+(P.jy||0),g.pos[2]];const sw=Math.sin(G.t*3)*Math.min(P.v/8,1)*0.008;
   for(const sx of[-1,1]){const hand=add(E.eye,add(scl(look,.72),add(scl(right,sx*.36),scl(down,.36+sx*sw))));
    wbeam(add(hand,scl(look,-.16)),add(hand,scl(look,-.34)),.13,g.app.jacket,MAT(.6));W.box(add(hand,scl(look,-.06)),[.12,.13,.17],g.app.glove,MAT(.6),rY(E.yaw));
    const tip=add(foot,add(scl(rr,sx*.62),scl(f,-.2)));wbeam(add(hand,[0,.05,0]),[tip[0],foot[1],tip[2]],.04,C.dgrey,MAT(.95),'cyl');}
@@ -954,20 +1012,34 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   const pitch=P.tilt!=null?P.tilt/KID.tilt:0;
   for(const sx of[-1,1]){const gg=new Grp(add(foot,add(scl(rr,sx*.13),[0,.02,0])),m3mul(rY(g.yaw+P.steer*.06),rX(pitch)));gg.box([0,.015,.9],[.1,.03,2.5],g.app.skiCol,MAT(.95));gg.box([0,.06,2.2],[.1,.03,.16],g.app.skiCol,MAT(.95),rX(-.5));}
   if(P.v>3){const sr=mulberry32(G.t*30|0);for(let i=0;i<Math.min(12,P.v);i++){const s=.03+sr()*.05;W.sph(add(foot,add(scl(f,1.0+sr()*2.0),add(scl(rr,(sr()-.5)*2.4),[0,.05+sr()*.35,0]))),[s,s,s],C.white,MAT(.1,.3),I3,false);}}}
- MISSIONS.draw();
+ MISSIONS.draw();TOYS.draw();
  // snowfall around the camera focus
- const sn=G.lookName==='snow'?1400:350,c=cam.target,R=cam.k>0.5?18:Math.max(20,G.iso.halfH*1.6);const sr=mulberry32(77);const wind=G.lookName==='snow'?2.2:0.5;
+ const sn=Math.round((G.lookName==='snow'?1400:350)*Q.snow),c=cam.target,R=cam.k>0.5?18:Math.max(20,G.iso.halfH*1.6);const sr=mulberry32(77);const wind=G.lookName==='snow'?2.2:0.5;
  for(let i=0;i<sn;i++){const H=16,fx=sr(),fz=sr(),fy=sr(),sp=0.8+sr()*0.8;const x=c[0]+((fx*2*R+G.t*wind)%(2*R))-R,z=c[2]+((fz*2*R+G.t*wind*.4)%(2*R))-R;const y=c[1]-3+H-((fy*H+G.t*sp)%H);
   const s=(.05+sr()*.06)*(cam.k>0.5?0.6:1);W.box([x+Math.sin(G.t+i)*.3,y,z],[s,s,s],C.white,MAT(.2,.6),I3,false);}
  TGT=SC;rt.setDynamic(DYN);}
 
+// a guest far away: a few boxes (lod 1) or a body and a head (lod 2), in the same colours as the full figure
+function simpleGuest(g,lod){const A=g.app,fall=g.state==='fallen',sit=g.state==='lift',y=g.jy||0;
+ const gg=new Grp(add(g.pos,[0,fall?.2:y,0]),fall?m3mul(rY(g.yaw),rX(-Math.PI/2)):rY(g.yaw+(g.spinA||0))),M=MAT(.6);
+ if(lod===2){gg.box([0,sit?.55:.6,0],[.42,sit?.6:.95,.3],A.jacket,M);gg.sph([0,sit?1.0:1.27,0],[.36,.36,.36],A.helmet,MAT(.9));return;}
+ if(sit)gg.box([0,.48,.18],[.36,.18,.5],A.pants,M);else gg.box([0,.27,0],[.36,.52,.22],A.pants,M);
+ gg.box([0,sit?.8:.78,0],[.44,.5,.26],A.jacket,M);gg.sph([0,sit?1.15:1.24,0],[.36,.34,.36],A.helmet,MAT(.9));
+ if(A.hat==='crown')gg.cyl([0,sit?1.38:1.46,0],[.3,.14,.3],C.yellow,MAT(.95,.7));
+ if(!sit&&!fall){if(A.board)gg.box([0,.03,0],[.3,.03,1.2],A.board,MAT(.95),rY(Math.PI/2));else gg.box([0,.03,.05],[.3,.03,1.3],A.skiCol,MAT(.95));}}
+// the camera's frustum planes and pixels per metre at one metre, before the renderer has the frame's matrices
+const VWP=new Float32Array(24);
+function viewOf(cam){const VP=m4mul(persp(cam.fov*Math.PI/180,innerWidth/innerHeight,cam.near,cam.far),lookAt(cam.pos,cam.target,cam.up||[0,1,0]));
+ return{P:planesOf(VP,VWP),k:(G.renderH||innerHeight)/(2*Math.tan(cam.fov*Math.PI/360))};}
 // ---------- frame ----------
 function lerpLook(a,b,t){for(const k in b){if(Array.isArray(b[k]))a[k]=a[k]?a[k].map((v,i)=>mix(v,b[k][i],t)):b[k].slice();else if(typeof b[k]==='number')a[k]=a[k]==null?b[k]:mix(a[k],b[k],t);}a.sun=norm(a.sun);}
 let last=performance.now(),fpsAcc=0,fpsN=0;
 function frame(now){requestAnimationFrame(frame);// first, so one bad frame doesn't stop the game
+ if(HOOKS.gate&&!HOOKS.gate(now))return;// the governor paces frames to an even share of the refresh
+ const t0=performance.now(),raw=now-last;
  const dt=Math.min(0.1,(now-last)/1000);last=now;fpsAcc+=dt;fpsN++;if(fpsAcc>1){G.fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;}
  // transitions
- if(G.mode==='enter'){G.k=Math.min(1,G.k+dt/1.9);if(G.k>=1){G.mode='fps';const g=G.sel;g.ctrl=true;if(g.state==='ski'||g.state==='toPiste'||g.state==='toQueue'||g.state==='toLodge'){unqueue(g);G.pl.v=g.state==='ski'?g.v:0;g.state='player';}G.pl.crash=0;showFPS(true);}}
+ if(G.mode==='enter'){G.k=Math.min(1,G.k+dt/1.9);if(G.k>=1){G.mode='fps';const g=G.sel;g.ctrl=true;if(['ski','toPiste','toQueue','toLodge','toy'].includes(g.state)){unqueue(g);G.pl.v=g.state==='ski'?g.v:0;g.state='player';g.toy=null;}G.pl.crash=0;G.pl.jy=0;G.pl.jv=0;G.pl.ramp=null;showFPS(true);}}
  if(G.mode==='leave'){G.k=Math.max(0,G.k-dt/1.6);if(G.sel)G.iso.target=vmix(G.iso.target,add(G.sel.pos,[0,0,0]),Math.min(1,dt*3));if(G.k<=0){G.mode='iso';G.sel=null;}}
  // iso controls
  const I=G.iso,K=G.keys;if(G.mode==='iso'){const r=[Math.cos(I.yaw),0,-Math.sin(I.yaw)],f=[-Math.sin(I.yaw),0,-Math.cos(I.yaw)];const sp=I.halfH*1.2*dt;
@@ -975,25 +1047,27 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player')updatePlayer(G.sel,dt);MISSIONS.update(dt);updateEye(dt);
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);updateEye(dt);
  lerpLook(G.look,LOOKSG[G.lookName],Math.min(1,dt*1.5));
+ // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
+ const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
+ const[W2,H2]=HOOKS.renderSize?HOOKS.renderSize(cw,chh,Q.scale):[Math.round(cw*Q.scale),Math.round(chh*Q.scale)];if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
+ const IW=W2,IH=H2;G.renderH=IH;const k=G.k,e3=ease(smooth(0.3,1,k));
  const cam=camera();drawDynamic(cam);
- // render settings
- const Q=QUAL[G.quality],cv=$('c');const dpr=Math.min(window.devicePixelRatio||1,Q.dpr);const W2=Math.max(2,Math.round(innerWidth*dpr)),H2=Math.max(2,Math.round(innerHeight*dpr));if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
- const IW=Math.round(W2*Q.ss),IH=Math.round(H2*Q.ss);const k=G.k,e3=ease(smooth(0.3,1,k));
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
- const F={shadowRes:Q.sh,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
+ const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
   tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:12,range:40,r:3*H2/1080,amt:smooth(0.55,1,k)},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5)};
- const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);}
+ const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
+ if(HOOKS.after)HOOKS.after(raw,performance.now()-t0);}
 
 // ---------- input ----------
 function project(p){const q=m4p(G.VP,p);return[(q[0]*.5+.5)*innerWidth,(1-(q[1]*.5+.5))*innerHeight,q[2]];}
 function pickGuest(x,y){let best=null,bd=34;for(const g of G.guests){if(g.state==='inside'||g.state==='buried')continue;const s=project(add(g.pos,[0,.8,0]));if(s[2]>1)continue;const d=Math.hypot(s[0]-x,s[1]-y);if(d<bd){bd=d;best=g;}}return best;}
-function enter(g){if(G.mode!=='iso')return;G.pl.eyeY=null;G.pl.tilt=null;G.pl.slS=null;G.pl.vS=null;if(g.thief){toast('That is the pickpocket! Ride as someone else and catch them.');return;}G.sel=g;G.mode='enter';G.k=0;G.pl.lookYaw=0;G.pl.lookPitch=0;G.pl.v=0;$('card').hidden=true;}
+function enter(g){if(G.mode!=='iso')return;G.pl.eyeY=null;G.pl.tilt=null;G.pl.slS=null;G.pl.vS=null;if(g.hiding){toast(tr("🙈 That's {name}! Find them as someone else.",{name:g.name}));return;}if(g.remote){toast(tr("That's {friend}'s skier!",{friend:g.remote.animal}));return;}G.sel=g;G.mode='enter';G.k=0;G.pl.lookYaw=0;G.pl.lookPitch=0;G.pl.v=0;$('card').hidden=true;}
 function leave(){if(G.mode!=='fps'&&G.mode!=='enter')return;const g=G.sel;releaseToAI(g);G.mode='leave';showFPS(false);G.iso.halfGoal=Math.min(G.iso.halfGoal,14);}
-function showFPS(on){document.body.classList.toggle('fps',on);}
+function showFPS(on){document.body.classList.toggle('fps',on);if(on){const k=$('keys');k.classList.remove('gone');clearTimeout(G.keysT);G.keysT=setTimeout(()=>k.classList.add('gone'),8000);}}
 function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=null;
- cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,moved:0,btn:e.button};if(G.mode==='fps')G.pl.dragging=true;
+ cv.addEventListener('pointerdown',e=>{fadeHint();if(!$('settings').hidden)showSettings(false);cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,moved:0,btn:e.button};if(G.mode==='fps')G.pl.dragging=true;
   if(ptrs.size===2){const a=[...ptrs.values()];pinch={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),h:G.iso.halfGoal,ang:Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]),yaw:G.iso.yawGoal};}});
  cv.addEventListener('pointermove',e=>{const prev=ptrs.get(e.pointerId);
   if(!prev){if(G.mode==='iso'&&e.pointerType==='mouse'){G.hover=pickGuest(e.clientX,e.clientY);cv.style.cursor=G.hover?'pointer':'grab';}return;}
@@ -1003,10 +1077,11 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
    I.target=add(I.target,add(scl(r,-dx*s),scl(f,dy*s/Math.sin(ISO_PITCH))));I.yaw=I.yawGoal=I.yawGoal;}
   else if(G.mode==='fps'){G.pl.lookYaw=clamp(G.pl.lookYaw-dx*0.005,-2.2,2.2);G.pl.lookPitch=clamp(G.pl.lookPitch-dy*0.004,-0.8,0.8);}});
  const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;G.pl.dragging=ptrs.size>0&&G.mode==='fps';
-  if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
+  if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0&&TOYS.tool){TOYS.tap(e.clientX,e.clientY);$('card').hidden=true;}
+  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g&&TOYS.tap(e.clientX,e.clientY)){$('card').hidden=true;down=null;return;}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();if(G.mode==='iso')G.iso.halfGoal=clamp(G.iso.halfGoal*Math.exp(e.deltaY*0.0012),4,62);},{passive:false});
- addEventListener('keydown',e=>{G.keys[e.code]=true;if(e.code==='KeyM')MAP.toggle();if(e.code==='Escape'){if(MAP.isOpen())MAP.toggle(false);else if(G.mode==='fps'||G.mode==='enter')leave();else $('card').hidden=true;}
+ addEventListener('keydown',e=>{G.keys[e.code]=true;if(e.code==='KeyM')MAP.toggle();if(e.code==='Escape'){if(MAP.isOpen())MAP.toggle(false);else if(G.mode==='fps'||G.mode==='enter')leave();else if(TOYS.tool)TOYS.setTool(null);else $('card').hidden=true;}
   if(e.code==='KeyE'&&G.mode==='fps')doAction();if(e.code==='Space'&&G.mode==='iso'&&G.hover)enter(G.hover);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();});
  addEventListener('keyup',e=>{G.keys[e.code]=false;});addEventListener('blur',()=>{G.keys={};});
  // touch joystick + buttons
@@ -1017,30 +1092,38 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  joy.addEventListener('pointermove',moveJ);const endJ=e=>{if(e.pointerId!==jid)return;jid=null;G.pl.joyX=0;G.pl.joyY=0;knob.style.transform='';};joy.addEventListener('pointerup',endJ);joy.addEventListener('pointercancel',endJ);
  const hold=(id,key)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();G.pl[key]=true;});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{G.pl[key]=false;});};
  hold('bPush','btnPush');hold('bBrake','btnBrake');$('bAct').onclick=doAction;$('bLeave').onclick=leave;
- $('cardGo').onclick=()=>{if(G.cardG)enter(G.cardG);};$('cardX').onclick=()=>$('card').hidden=true;
- document.querySelectorAll('[data-look]').forEach(b=>b.onclick=()=>{G.lookName=b.dataset.look;document.querySelectorAll('[data-look]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
- $('qual').onchange=e=>{G.quality=e.target.value;};$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
+ $('cardGo').onclick=()=>{if(G.cardG)enter(G.cardG);};$('cardWave').onclick=()=>TOYS.wave(G.cardG);$('cardHat').onclick=()=>TOYS.hat(G.cardG);$('cardX').onclick=()=>$('card').hidden=true;
+ $('weather').onclick=()=>setWeather(WEATHER[(WEATHER.indexOf(G.lookName)+1)%WEATHER.length],true);
+ $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
  $('zin').onclick=()=>G.iso.halfGoal=clamp(G.iso.halfGoal/1.4,4,62);$('zout').onclick=()=>G.iso.halfGoal=clamp(G.iso.halfGoal*1.4,4,62);
  $('help').onclick=()=>{const f=G.guests.find(g=>g.state==='fallen');if(f&&G.mode==='iso'){G.iso.target=[...f.pos];G.iso.halfGoal=8;showCard(f,innerWidth/2,innerHeight/2);}};}
-function activity(g){switch(g.state){case 'ski':return`Skiing · ${G.paths[g.path].name}`;case 'queue':case 'toQueue':return`Queueing for the ${G.lifts[g.lift||0].name}`;case 'lift':return`On the ${G.lifts[g.lift||0].name}`;case 'toLodge':return'Heading to the lodge';case 'inside':return'Eating at the lodge';case 'toPiste':return'Heading to a run';case 'fallen':return'Fallen — needs help!';case 'player':return'You';case 'buried':return'Buried in an avalanche!';case 'scripted':return'Walking to the patrol hut';default:return'';}}
-function showCard(g,x,y){G.cardG=g;const c=$('card');$('cardName').textContent=g.name;$('cardAct').textContent=activity(g);$('cardSkill').textContent=(g.board?'Snowboarder':'Skier')+' · '+(g.skill>0.7?'expert':g.skill>0.35?'intermediate':'beginner');
- c.hidden=false;c.style.left=clamp(x+16,8,innerWidth-280)+'px';c.style.top=clamp(y-20,70,innerHeight-190)+'px';}
+function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr('🏠 Going inside');case 'inside':return tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return tr('🆘 Fell over!');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr('☕ Cocoa time');default:return'';}}
+// the weather: everyone playing together shares it (NET sends a change made here)
+const WEATHER=['day','golden','snow'],WEATHER_ICON={day:'☀️',golden:'🌅',snow:'❄️'};
+function setWeather(w,mine){if(!WEATHER.includes(w))return;G.lookName=w;$('weatherI').textContent=WEATHER_ICON[w];if(mine){NET.weather(w);emit('place',null);}}
+function showSettings(on){$('settings').hidden=!on;$('gear').setAttribute('aria-pressed',String(on));}
+// hints: gone after the first tap, or after a while; the riding keys after a few seconds
+function fadeHint(){$('hint').classList.add('gone');}
+setTimeout(fadeHint,14000);
+function showCard(g,x,y){G.cardG=g;const c=$('card');$('cardName').textContent=g.name;$('cardAct').textContent=activity(g);$('cardSkill').textContent=(g.board?'🏂 ':'⛷️ ')+(g.skill>0.7?'★★★':g.skill>0.35?'★★☆':'★☆☆');
+ c.hidden=false;// beside the guest, on whichever side has room, never under the top row or off the screen
+ const w=c.offsetWidth,h=c.offsetHeight,lx=x+16+w<innerWidth-8?x+16:x-16-w;c.style.left=clamp(lx,8,innerWidth-w-8)+'px';c.style.top=clamp(y-h/2,58,Math.max(58,innerHeight-h-8))+'px';}
 // ---------- HUD ----------
 let hudT=0;
 function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(G.clock%60);
  if(hudT%10===0){const cnt={ski:0,lift:0,lodge:0,queue:0,fallen:0};for(const g of G.guests){if(g.state==='ski'||g.state==='player')cnt.ski++;else if(g.state==='lift')cnt.lift++;else if(g.state==='inside'||g.state==='toLodge')cnt.lodge++;else if(g.state==='queue')cnt.queue++;else if(g.state==='fallen')cnt.fallen++;}
-  $('stat').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${cnt.ski} on slopes · ${cnt.lift} on lift · ${cnt.queue} in queue · ${cnt.lodge} at lodge`;
-  $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;$('fpsN').textContent=Math.round(G.fps)+' fps';$('score').textContent=G.score;
+  $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k`;
   if(G.cardG&&!$('card').hidden)$('cardAct').textContent=activity(G.cardG);}
  // fallen labels
- const box=$('labels');let html='';if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;html+=`<div class="lab" style="left:${s[0]}px;top:${s[1]}px">${g.name} needs help</div>`;}}
+ const box=$('labels');let html='';if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;html+=`<div class="lab" style="left:${s[0]}px;top:${s[1]}px">🆘 ${g.name}</div>`;}}
+ for(const g of G.guests){if(!g.remote)continue;const s=project(add(g.pos,[0,2.4+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;html+=`<div class="lab friend" style="left:${s[0]}px;top:${s[1]}px;--c:${g.remote.color}">${g.remote.animal}</div>`;}
  if(G.hover&&G.mode==='iso'){const s=project(add(G.hover.pos,[0,2.2,0]));html+=`<div class="lab tip" style="left:${s[0]}px;top:${s[1]}px">${G.hover.name} · ${activity(G.hover)}</div>`;}
  box.innerHTML=html;
- if(G.mode==='fps'||G.mode==='leave'||G.mode==='enter'){const g=G.sel;$('whoN').textContent=g?g.name:'';$('spd').textContent=Math.round((g&&g.state==='player'?G.pl.v:g&&g.state==='lift'?3.2:g&&g.state==='ski'?g.v:0)*3.6);
+ if(G.mode==='fps'||G.mode==='leave'||G.mode==='enter'){const g=G.sel;
   const a=nearbyAction(g);$('bAct').hidden=!a;$('actLbl').textContent=a?a.label:'';}
  MISSIONS.hud();MAP.update(performance.now());
- const tt=G.toastT-G.t;$('toast').style.opacity=tt>0?Math.min(1,tt):0;}
-function toast(m){$('toast').textContent=m;G.toastT=G.t+3;}
+ const tt=G.toastT-G.t;$('toast').style.opacity=tt>0?Math.min(1,tt):0;$('toybar').hidden=G.mode!=='iso';}
+function toast(m){$('toast').textContent=m;G.toastT=G.t+3;fadeHint();}
 // ---------- boot ----------
-window.addEventListener('load',()=>{try{setup();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent='Could not start: '+e.message;console.error(e);}});
+window.addEventListener('load',()=>{try{setup();TOYS.init();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});
 

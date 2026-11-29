@@ -3,87 +3,144 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0F172A"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Brickslope"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="A tiny brick ski resort: ride as any guest and help fallen skiers back up.">
+<meta name="description" content="A tiny brick ski resort for young players: build snowmen and jumps, collect stars and help the skiers.">
 <title>Brickslope</title>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0F172A;color:#fff;font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+/* The game is the content: one row of controls at the top, the toys at the bottom, and nothing else that stays on
+   screen. Hints fade out; missions are one-line chips; settings live behind ⚙️. Sizes follow the viewport, and a
+   short screen (a phone on its side) gets smaller controls without words. */
+:root{--sl:max(10px,env(safe-area-inset-left));--sr:max(10px,env(safe-area-inset-right));--st:max(10px,env(safe-area-inset-top));--sb:max(10px,env(safe-area-inset-bottom));--bh:46px;--row:calc(var(--st) + var(--bh) + 8px);--toy:clamp(54px,calc((100vw - 52px)/5),80px);--toyh:76px}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0F172A;color:#fff;font:14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
-.glass{background:rgba(15,23,42,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px}
+.glass{background:rgba(15,23,42,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px}
 button,select{font:inherit;color:#fff;background:rgba(255,255,255,.08);border:0;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
-button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{background:#F97316;color:#0F172A;font-weight:650}
-#top{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));right:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
-#top>*{pointer-events:auto}#statBox{padding:10px 14px;font-weight:600}#stat{white-space:nowrap}
-#tools{display:flex;gap:4px;padding:4px;align-items:center}#tools select{min-height:40px}
-#help{background:#F97316;color:#0F172A;font-weight:700;padding:0 14px}#fpsN{color:#94A3B8;font-size:12px;padding:0 6px}
-#isoCtl{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:4px;padding:4px}
-#isoCtl button{width:44px;padding:0;font-size:18px}
-#hint{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;font-size:13px;color:#CBD5E1;white-space:nowrap;max-width:calc(100vw - 230px);overflow:hidden;text-overflow:ellipsis}
-#card{position:fixed;width:264px;padding:14px;display:flex;flex-direction:column;gap:6px}#card[hidden]{display:none}
-#cardName{font-size:20px;font-weight:700}#cardAct{color:#FDBA74;font-weight:600}#cardSkill{color:#CBD5E1;font-size:13px}
-#cardGo{background:#F97316;color:#0F172A;font-weight:700;margin-top:6px}#cardX{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0}
-#labels{position:fixed;inset:0;pointer-events:none}.lab{position:absolute;transform:translate(-50%,-100%);padding:5px 10px;border-radius:999px;background:#F97316;color:#0F172A;font-weight:700;font-size:13px;white-space:nowrap}
-.lab.tip{background:rgba(15,23,42,.85);color:#fff;font-weight:600;box-shadow:0 0 0 2px #22D3EE}
-#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);padding:10px 16px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
-#fpsHud{display:none}body.fps #fpsHud{display:block}body.fps #isoCtl,body.fps #hint,body.fps #card{display:none}
-#who{position:fixed;left:max(10px,env(safe-area-inset-left));top:64px;padding:10px 14px;font-weight:650}
-#bLeave{position:fixed;right:max(10px,env(safe-area-inset-right));top:64px;background:rgba(15,23,42,.78);font-weight:650}
-#speedo{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 16px;display:flex;align-items:baseline;gap:6px}
-#spd{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums}
-#bAct{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#F97316;color:#0F172A;font-weight:750;min-height:52px;padding:0 20px;border-radius:14px}
-#bAct[hidden]{display:none}#keys{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 14px;color:#CBD5E1;font-size:13px;line-height:1.6}
-#touch{display:none}.short{display:none}
-@media (max-width:700px){.long{display:none}.short{display:inline}#hint{left:max(10px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 220px)}#stat{white-space:normal;font-size:12px}body.fps #tools,body.fps #help{display:none}#tools{flex-wrap:wrap}}
-@media (pointer:coarse){body.fps #touch{display:block}body.fps #keys{display:none}#speedo{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 84px)}}
-#joy{position:fixed;left:max(20px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:180px;height:72px;border-radius:36px;background:rgba(15,23,42,.45);border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:rgba(255,255,255,.6);font-size:18px}
-#knob{position:absolute;left:65px;top:11px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.85)}
-#tbtns{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
-#tbtns button{width:84px;height:64px;border-radius:18px;background:rgba(15,23,42,.6);font-weight:700}
-#install{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 60px);background:#F97316;color:#0F172A;font-weight:700}#install[hidden]{display:none}body.fps #install{display:none}
-.pad .long,.pad .short{display:none}.pad #hint::after{content:"Left stick pan · right stick turn and zoom · A ride the guest in the middle · Y find a fallen guest · View map"}.pad #keys{font-size:0}.pad #keys::after{font-size:13px;content:"Left stick steer · RT push · LT brake · A interact · B leave · View map"}
-#missions{position:fixed;left:max(10px,env(safe-area-inset-left));top:64px;width:300px;max-height:calc(100vh - 150px);overflow:auto;padding:6px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{background:#F97316;color:#0F172A;font-weight:700}
+[hidden]{display:none!important}
+.fps-only{display:none!important}body.fps .fps-only{display:flex!important}body.fps .iso-only{display:none!important}
 
-.mi{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);cursor:pointer;color:#CBD5E1}.mi b{color:#fff}.mi.on{box-shadow:0 0 0 2px #F97316}.mi.avy{background:rgba(239,68,68,.25)}.mi.idle{cursor:default}
-.mi .mt{float:right;font-weight:800;color:#FCA5A5;font-variant-numeric:tabular-nums}.mi .mh{margin-top:4px;color:#FDBA74}.mi .mb{display:flex;gap:6px;margin-top:6px}.mi .mb button{min-height:32px;font-size:12px}
-#risk{font-size:12px;font-weight:700;padding:5px 9px;border-radius:8px;white-space:nowrap}
-#bMap{position:fixed;right:max(10px,env(safe-area-inset-right));top:110px;font-weight:650}
-#nav{position:fixed;left:50%;top:64px;transform:translateX(-50%);padding:6px 14px;display:flex;align-items:center;gap:10px;font-weight:650}#nav[hidden]{display:none}#navA{display:inline-block;color:#F97316;font-size:20px}
-#mapWrap{position:fixed;inset:0;z-index:8}#mapWrap[hidden]{display:none}#map{width:100%;height:100%;display:block;cursor:crosshair}#mapX{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:44px}
-@media (max-width:700px){#nav{left:max(10px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 20px)}#missions{width:220px;font-size:12px}#missions .mi:not(.on)>div{display:none}#risk{font-size:11px}}
+/* top row */
+#tl,#tr{position:fixed;top:var(--st);display:flex;gap:6px;align-items:center;z-index:3}#tl{left:var(--sl)}#tr{right:var(--sr)}
+#tl>*,#tr>*{height:var(--bh);min-height:0}
+#statBox{padding:0 14px;font-weight:800;font-size:22px;display:flex;align-items:center}#stat{white-space:nowrap;display:inline-block}#stat.pop{animation:pop .4s}@keyframes pop{40%{transform:scale(1.35)}}
+#help{background:#EF4444;font-weight:800;font-size:20px;padding:0 12px;animation:pulse 1.2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(239,68,68,.35)}}
+#tr button{font-size:20px;min-width:var(--bh);padding:0 10px;font-weight:800}
+#friends{display:flex;gap:4px;padding:0 6px;align-items:center}#friends:empty{display:none}
+.fr{font-size:22px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;cursor:pointer;box-shadow:0 0 0 3px var(--c,#fff)}.fr.me{background:rgba(255,255,255,.18)}
+#bLeave .w{font-size:16px;margin-left:4px}
+
+/* settings sheet */
+#settings{position:fixed;right:var(--sr);top:var(--row);width:min(320px,calc(100vw - 20px));max-height:calc(100vh - var(--row) - 10px);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;z-index:6}
+#settings .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#settings .lbl{color:#CBD5E1;font-size:13px;min-width:64px}
+#settings select{min-height:40px}#netBox{font-size:13px;color:#CBD5E1;border-top:1px solid rgba(255,255,255,.12);padding-top:10px}#netAddr{font-size:16px;color:#fff;font-weight:700;word-break:break-all;margin-top:4px}
+#fpsN{color:#64748B;font-size:11px}#install{background:#F97316;color:#0F172A;font-weight:700}
+
+/* missions: one-line chips under the stars */
+#missions{position:fixed;left:var(--sl);top:var(--row);display:flex;flex-direction:column;gap:6px;max-width:min(280px,calc(100vw - 20px));z-index:2}
+.mi{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border-radius:14px;cursor:pointer}.mi.on{box-shadow:0 0 0 2px #F97316}
+.mi .me{font-size:24px}.mi b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}.mi .sw{flex:none;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}
+.mi .go{flex:none;background:#F97316;color:#0F172A;font-weight:800;font-size:16px;min-height:38px;padding:0 12px}
+body.fps #missions{display:none}
+
+/* toys at the bottom */
+#toybar{position:fixed;left:50%;bottom:var(--sb);transform:translateX(-50%);display:flex;gap:4px;padding:5px;z-index:2}body.fps #toybar{display:none}
+#toybar button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:var(--toy);height:var(--toyh);padding:2px;font-size:12px;font-weight:700;gap:2px;border-radius:12px;white-space:nowrap;overflow:hidden}
+#toybar .ti{font-size:30px;line-height:32px;height:32px}#toybar button[aria-pressed=true]{background:#F97316;color:#0F172A;transform:translateY(-4px)}
+#hint,#toolHint{position:fixed;left:50%;bottom:calc(var(--sb) + var(--toyh) + 18px);transform:translateX(-50%);padding:9px 16px;font-weight:700;white-space:nowrap;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .6s}
+#hint{font-size:14px;color:#E2E8F0}#hint.gone{opacity:0}#toolHint{font-size:18px}body.fps #hint,body.fps #toolHint,body:has(#toolHint:not([hidden])) #hint{display:none}
+#isoCtl{display:none;position:fixed;right:var(--sr);bottom:var(--sb);flex-direction:column;gap:4px;padding:4px}#isoCtl button{width:42px;min-height:40px;padding:0;font-size:18px}
+@media (pointer:fine){#isoCtl{display:flex}body.fps #isoCtl{display:none}}
+
+/* the guest card */
+#card{position:fixed;width:230px;padding:12px;display:flex;flex-direction:column;gap:6px;z-index:4}body.fps #card{display:none}
+#cardFun{display:flex;gap:6px}#cardFun button{flex:1;min-height:44px;font-size:16px;font-weight:700}
+#cardName{font-size:22px;font-weight:800;padding-right:30px}#cardAct{color:#FDBA74;font-weight:700;font-size:15px}#cardSkill{color:#FACC15;font-size:15px}
+#cardGo{background:#F97316;color:#0F172A;font-weight:800;font-size:20px;min-height:52px;margin-top:4px}#cardX{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0}
+
+#labels{position:fixed;inset:0;pointer-events:none}.lab{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:999px;background:#F97316;color:#0F172A;font-weight:700;font-size:13px;white-space:nowrap}
+.lab.tip{background:rgba(15,23,42,.85);color:#fff;font-weight:600;box-shadow:0 0 0 2px #22D3EE}.lab.friend{background:#fff;font-size:18px;padding:2px 8px;box-shadow:0 0 0 3px var(--c)}
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + var(--toyh) + 18px);transform:translateX(-50%);padding:10px 18px;font-weight:800;font-size:19px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:min(520px,calc(100vw - 20px));z-index:5}body.fps #toast{bottom:auto;top:var(--row)}
+
+/* riding */
+#nav{position:fixed;left:50%;top:var(--st);height:var(--bh);transform:translateX(-50%);padding:0 14px;display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;white-space:nowrap;max-width:calc(100vw - 250px);overflow:hidden;z-index:2}#navA{display:inline-block;color:#F97316;font-size:28px}
+#bAct{position:fixed;left:50%;bottom:var(--sb);transform:translateX(-50%);background:#F97316;color:#0F172A;font-weight:800;font-size:21px;min-height:60px;padding:0 22px;border-radius:18px;animation:pulse 1.2s infinite;white-space:nowrap;z-index:3}
+#keys{position:fixed;right:var(--sr);bottom:var(--sb);padding:8px 12px;color:#CBD5E1;font-size:13px;transition:opacity 1s}#keys.gone{opacity:0}
+#touch{display:none}
+#joy{position:fixed;left:calc(var(--sl) + 10px);bottom:calc(var(--sb) + 10px);width:176px;height:72px;border-radius:36px;background:rgba(15,23,42,.4);border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:rgba(255,255,255,.6);font-size:18px}
+#knob{position:absolute;left:63px;top:11px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.85)}
+#tbtns{position:fixed;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 10px);display:flex;flex-direction:column;gap:10px}
+#tbtns button{width:92px;height:68px;border-radius:20px;background:rgba(15,23,42,.55);font-weight:800;font-size:18px}
+@media (pointer:coarse){body.fps #touch{display:block}#keys{display:none}#bAct{bottom:calc(var(--sb) + 100px)}}
+@media (pointer:coarse) and (max-width:560px){#bAct{bottom:calc(var(--sb) + 176px)}}
+
+/* small screens */
+@media (max-width:560px){:root{--bh:42px}#nav{top:var(--row);max-width:calc(100vw - 20px)}#toast{font-size:17px}body.fps #toast{top:calc(var(--row) + var(--bh) + 8px)}
+ #bLeave .w{display:none}.mi b{max-width:150px}#statBox{font-size:19px;padding:0 10px}#tr button{font-size:18px;padding:0 8px}}
+/* a phone held upright: the guest card is a sheet above the toys, never over the missions */
+@media (max-width:560px){#card{left:var(--sl)!important;right:var(--sr);width:auto;top:auto!important;bottom:calc(var(--sb) + var(--toyh) + 16px)}#cardFun button{min-height:44px}
+ body:has(#card:not([hidden])) #toast{bottom:calc(var(--sb) + var(--toyh) + 232px)}}
+@media (max-width:360px){#toybar button{font-size:10px}#toybar .ti{font-size:24px}.mi b{display:none}}
+/* a phone on its side: little height, so no words on the toys and a slimmer top row */
+@media (max-height:520px){:root{--bh:40px;--toyh:56px}#toybar button{font-size:0;gap:0}#toybar .ti{font-size:28px}#hint{display:none}
+ #tbtns{flex-direction:row}#tbtns button{width:84px;height:60px}#bAct{min-height:50px;font-size:18px}#card{width:210px;gap:4px}#cardGo{min-height:44px}#cardFun button{min-height:38px}}
+@media (pointer:fine) and (max-width:620px){#isoCtl{bottom:calc(var(--sb) + var(--toyh) + 16px)}}
+
+#mapWrap{position:fixed;inset:0;z-index:8}#map{width:100%;height:100%;display:block;cursor:crosshair}#mapX{position:fixed;right:var(--sr);top:var(--st);width:46px;min-height:46px;font-size:18px}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#CBD5E1;background:#0F172A;z-index:9;padding:24px;text-align:center}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="labels"></div>
-<div id="top">
- <div id="statBox" class="glass"><span id="stat">Loading…</span></div>
- <button id="help" class="glass" hidden><span id="helpN">0</span>&nbsp;need help</button>
- <div id="tools" class="glass">
-  <button data-look="day" aria-pressed="true">Day</button><button data-look="golden" aria-pressed="false">Golden</button><button data-look="snow" aria-pressed="false">Snow</button>
-  <select id="qual" aria-label="Quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
-  <span id="fpsN"></span><span style="font-size:12px;color:#94A3B8;padding-right:6px">Score <b id="score" style="color:#fff">0</b> · best <b id="best" style="color:#fff">0</b></span><span id="risk" title="Avalanche danger (1-5)">Avalanche 1</span><button id="mapBtn" aria-pressed="false" title="Resort map (M)">Map</button><button id="mute" aria-label="Sound on or off" aria-pressed="false">🔊</button>
- </div>
+
+<div id="tl">
+ <div id="statBox" class="glass" data-t-aria="Stars"><span id="stat">⭐ <b id="starN">0</b></span></div>
+ <button id="help" class="glass iso-only" hidden data-t-aria="Someone needs help">🆘 <span id="helpN">0</span></button>
+ <div id="friends" class="glass" data-t-aria="Play together"></div>
 </div>
-<div id="missions" class="glass" aria-live="polite"></div>
+<div id="tr">
+ <button id="mapBtn" class="glass iso-only" aria-pressed="false" data-t-aria="Map" title="M">🗺️</button>
+ <button id="gear" class="glass iso-only" aria-pressed="false" data-t-aria="Settings">⚙️</button>
+ <button id="bMap" class="glass fps-only" data-t-aria="Map">🗺️</button>
+ <button id="bLeave" class="glass fps-only" data-t-aria="Back">🏔️<span class="w" data-t="Back">Back</span></button>
+</div>
+
+<div id="settings" class="glass" hidden>
+ <div class="row"><span class="lbl" data-t="Language">Language</span><button data-lang="sv" aria-pressed="false">🇸🇪 Svenska</button><button data-lang="en" aria-pressed="false">🇬🇧 English</button></div>
+ <div class="row"><span class="lbl" data-t="Sound">Sound</span><button id="mute" aria-pressed="false" data-t-aria="Sound">🔊</button></div>
+ <div class="row"><span class="lbl" data-t="Picture">Picture</span><select id="qual" data-t-aria="Picture"><option value="auto" data-t="Auto">Auto</option><option value="low" data-t="Low">Low</option><option value="medium" data-t="Medium">Medium</option><option value="high" data-t="High">High</option></select><span id="fpsN"></span></div>
+ <div id="netBox"><span id="netState" data-t="Playing alone">Playing alone</span><div id="netHelp" hidden><span data-t="Open this on another device on the same network:">Open this on another device on the same network:</span><div id="netAddr"></div></div></div>
+ <button id="install" hidden data-t="Install app">Install app</button>
+</div>
+
+<div id="missions" aria-live="polite"></div>
 <div id="nav" class="glass" hidden><span id="navA">▲</span><span id="navT"></span></div>
-<div id="mapWrap" hidden><canvas id="map" aria-label="Resort map"></canvas><button id="mapX" class="glass" aria-label="Close map">✕</button></div>
-<button id="install" class="glass" hidden>Install app</button>
-<div id="isoCtl" class="glass"><button id="rotL" aria-label="Rotate left">⟲</button><button id="rotR" aria-label="Rotate right">⟳</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
-<div id="hint" class="glass"><span class="long">Drag to pan · scroll/pinch to zoom · Q/E or right-drag to rotate · tap a guest, then “Ride as” · M map</span><span class="short">Tap a guest to ride as them</span></div>
-<div id="card" class="glass" hidden><button id="cardX" aria-label="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardSkill"></span><button id="cardGo">Ride as this guest</button></div>
-<div id="toast" class="glass"></div>
-<div id="fpsHud">
- <div id="who" class="glass">Riding as <span id="whoN"></span></div>
- <button id="bLeave">Leave · Esc</button>
- <button id="bMap" class="glass">Map</button>
- <div id="speedo" class="glass"><span id="spd">0</span><span style="color:#CBD5E1">km/h</span></div>
- <button id="bAct" hidden>E · <span id="actLbl"></span></button>
- <div id="keys" class="glass">A/D steer · W push · S brake<br>Drag to look · E interact · M map · Esc leave</div>
- <div id="touch"><div id="joy" aria-label="Steer left and right"><span aria-hidden="true">◀</span><span aria-hidden="true">▶</span><div id="knob"></div></div><div id="tbtns"><button id="bPush">Push</button><button id="bBrake">Brake</button></div></div>
+<div id="mapWrap" hidden><canvas id="map" data-t-aria="Map"></canvas><button id="mapX" class="glass" data-t-aria="Close">✕</button></div>
+
+<div id="isoCtl" class="glass"><button id="rotL" data-t-aria="Rotate left">⟲</button><button id="rotR" data-t-aria="Rotate right">⟳</button><button id="zin" data-t-aria="Zoom in">+</button><button id="zout" data-t-aria="Zoom out">−</button></div>
+<div id="hint" class="glass" data-t="👆 Tap a skier to ride">👆 Tap a skier to ride</div>
+<div id="toolHint" class="glass" hidden data-t="👆 Tap the snow!">👆 Tap the snow!</div>
+<div id="toybar" class="glass" role="toolbar" data-t-aria="Toys">
+ <button data-tool="snowman" aria-pressed="false" data-t-aria="Snowman"><span class="ti">⛄</span><span data-t="Snowman">Snowman</span></button>
+ <button data-tool="ramp" aria-pressed="false" data-t-aria="Jump"><span class="ti"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M3 27 L29 27 L29 11 Z" fill="#F97316" stroke="#FACC15" stroke-width="2" stroke-linejoin="round"/><path d="M27 11 V3 l-7 2.5 7 2.5" fill="#EF4444" stroke="#fff" stroke-width="1.2"/></svg></span><span data-t="Jump">Jump</span></button>
+ <button data-tool="cocoa" aria-pressed="false" data-t-aria="Cocoa"><span class="ti">☕</span><span data-t="Cocoa">Cocoa</span></button>
+ <button data-tool="fireworks" aria-pressed="false" data-t-aria="Fireworks"><span class="ti">🎆</span><span data-t="Fireworks">Fireworks</span></button>
+ <button id="weather" data-t-aria="Weather"><span class="ti" id="weatherI">☀️</span><span data-t="Weather">Weather</span></button>
 </div>
-<div id="loading">Building the mountain…</div>
+
+<div id="card" class="glass" hidden><button id="cardX" data-t-aria="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardSkill"></span>
+ <button id="cardGo" data-t="🎿 Ride!">🎿 Ride!</button><div id="cardFun"><button id="cardWave" data-t="👋 Wave">👋 Wave</button><button id="cardHat" data-t="🎩 Hat">🎩 Hat</button></div></div>
+<div id="toast" class="glass"></div>
+
+<div id="fpsHud" class="fps-only">
+ <button id="bAct" hidden><span id="actLbl"></span></button>
+ <div id="keys" class="glass" data-t="◀ ▶ steer · ▲ go · ▼ stop · E help · Esc back">◀ ▶ steer · ▲ go · ▼ stop · E help · Esc back</div>
+ <div id="touch"><div id="joy" data-t-aria="Steer left and right"><span aria-hidden="true">◀</span><span aria-hidden="true">▶</span><div id="knob"></div></div>
+  <div id="tbtns"><button id="bPush">▲ <span data-t="Go">Go</span></button><button id="bBrake">✋ <span data-t="Stop">Stop</span></button></div></div>
+</div>
+<div id="loading" data-t="Building the mountain…">Building the mountain…</div>
+<script src="/i18n.js"></script>
 <script src="/game.js"></script>
 <script src="/missions.js"></script>
 <script src="/map.js"></script>
+<script src="/toys.js"></script>
 <script type="module" src="/app.js"></script>
-
 </body></html>

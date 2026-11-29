@@ -4,12 +4,19 @@ import { registerWorker, installPrompt } from '/fieldkit/client/pwa.js';
 import { AudioCore } from '/fieldkit/audio/core.js';
 import { InputDevices } from '/fieldkit/input/devices.js';
 import { clamp } from '/fieldkit/core/math.js';
+import { QualityGovernor, deviceProfile, policyFor } from '/fieldkit/quality/index.js';
+import { deviceClass, renderSize } from '/fieldkit/gfx/device.js';
+import { extractPlanes, sphereVisible } from '/fieldkit/gfx/cull.js';
+import { startNet } from '/net.js';
 
 const $ = (id) => document.getElementById(id);
-const BEST_KEY = 'brickslope.bestScore';
+const STARS_KEY = 'brickslope.stars';
+
+// the renderer culls with fieldkit's frustum tests
+CULL.planes = extractPlanes; CULL.visible = sphereVisible;
 
 // ---------- PWA ----------
-registerWorker({ onUpdate: () => showToast('A new version is ready — reload to play it.') });
+registerWorker({ onUpdate: () => showToast(tr('A new version is ready. Reload to play it.')) });
 installPrompt((prompt) => {
   const b = $('install');
   b.hidden = false;
@@ -17,11 +24,14 @@ installPrompt((prompt) => {
 });
 function showToast(msg) { if (typeof toast === 'function' && typeof G !== 'undefined' && G) toast(msg); }
 
-// ---------- best score ----------
-let best = 0;
-try { best = Number(localStorage.getItem(BEST_KEY) || 0); } catch { /* no storage */ }
-const showBest = () => { $('best').textContent = best; };
-showBest();
+// ---------- stars: every star ever collected on this device ----------
+let starBase = 0;
+try { starBase = Number(localStorage.getItem(STARS_KEY) || 0); } catch { /* no storage */ }
+const showStars = (n) => {
+  $('starN').textContent = n;
+  const el = $('stat'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+};
+$('starN').textContent = starBase;
 
 // ---------- sound ----------
 class SkiAudio extends AudioCore {
@@ -57,6 +67,47 @@ class SkiAudio extends AudioCore {
     const c = this._chain(null, 0.35); if (!c) return;
     this._tone(c.out, c.when, 0.25, 880, 880, 0.3, 'sine'); this._tone(c.out, c.when + 0.12, 0.35, 1320, 1320, 0.25, 'sine');
   }
+  star(n) {      // a star: each one in a quick row a step higher up the scale
+    const c = this._chain(null, 0.32); if (!c) return;
+    const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], f = 784 * Math.pow(2, steps[Math.min(n - 1, steps.length - 1)] / 12);
+    this._tone(c.out, c.when, 0.22, f, f, 0.3, 'triangle'); this._tone(c.out, c.when + 0.04, 0.3, f * 2, f * 2, 0.12, 'sine');
+  }
+  boing(pos) {   // bumped into something soft
+    const c = this._chain(pos, 0.5); if (!c) return;
+    this._tone(c.out, c.when, 0.32, 520, 150, 0.4, 'sine'); this._tone(c.out, c.when + 0.08, 0.3, 380, 200, 0.2, 'triangle');
+    this._noise(c.out, c.when, 0.25, { type: 'lowpass', freq: 1400, sweepTo: 300, gain: 0.3 });
+  }
+  whee(pos) {    // off a jump
+    const c = this._chain(pos, 0.45); if (!c) return;
+    this._tone(c.out, c.when, 0.55, 420, 1250, 0.16, 'triangle');
+    this._noise(c.out, c.when, 0.6, { type: 'bandpass', freq: 1200, q: 0.5, gain: 0.3, sweepTo: 3200 });
+  }
+  land(pos) {    // back on the snow
+    const c = this._chain(pos, 0.6); if (!c) return;
+    this._noise(c.out, c.when, 0.3, { type: 'lowpass', freq: 1100, sweepTo: 160, gain: 0.7, buffer: this.brown });
+  }
+  plop(pos) {    // a toy put down, a hat put on
+    const c = this._chain(pos, 0.5); if (!c) return;
+    this._tone(c.out, c.when, 0.14, 660, 220, 0.35, 'sine'); this._tone(c.out, c.when + 0.09, 0.2, 990, 990, 0.2, 'triangle');
+  }
+  hello(pos) {   // a wave
+    const c = this._chain(pos, 0.4); if (!c) return;
+    [880, 1175, 988].forEach((f, i) => this._tone(c.out, c.when + i * 0.08, 0.14, f, f * 1.05, 0.22, 'sine'));
+  }
+  whistle(pos) { // a rocket going up
+    const c = this._chain(pos, 0.35, 500); if (!c) return;
+    this._tone(c.out, c.when, 1.0, 600, 2400, 0.08, 'sine');
+    this._noise(c.out, c.when, 1.0, { type: 'highpass', freq: 3000, gain: 0.12, attack: 0.1 });
+  }
+  bang(pos) {    // a firework bursting: a pop, then crackle
+    const c = this._chain(pos, 0.7, 500, 0.6); if (!c) return;
+    this._noise(c.out, c.when, 0.9, { type: 'lowpass', freq: 1500, sweepTo: 90, gain: 0.8, buffer: this.brown });
+    for (let i = 0; i < 9; i++) this._noise(c.out, c.when + 0.25 + Math.random() * 0.9, 0.04, { type: 'bandpass', freq: 3000 + Math.random() * 3000, q: 1, gain: 0.25 });
+  }
+  yay() {        // a fanfare every 20 stars
+    const c = this._chain(null, 0.4); if (!c) return;
+    [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this._tone(c.out, c.when + i * 0.11, i === 5 ? 0.6 : 0.16, f, f, 0.28, 'triangle'));
+  }
   // snow under the skis: a looping band of noise whose level and brightness follow speed
   speed(v) {
     if (!this._live()) return;
@@ -79,14 +130,25 @@ addEventListener('keydown', wake);
 const mute = $('mute');
 let muted = false;
 try { muted = localStorage.getItem('brickslope.muted') === '1'; } catch { /* no storage */ }
-const setMute = (m) => { muted = m; audio.setVolume(m ? 0 : 0.8); mute.textContent = m ? '🔇' : '🔊'; mute.setAttribute('aria-pressed', String(m)); try { localStorage.setItem('brickslope.muted', m ? '1' : '0'); } catch { /* no storage */ } };
+const setMute = (m) => { muted = m; audio.setVolume(m ? 0 : 0.8); mute.textContent = m ? '🔇' : '🔊'; mute.setAttribute('aria-pressed', String(!m)); try { localStorage.setItem('brickslope.muted', m ? '1' : '0'); } catch { /* no storage */ } };
 setMute(muted);
 mute.onclick = () => setMute(!muted);
 
 HOOKS.event = (name, pos) => {
-  if (name === 'score') {
-    if (G.score > best) { best = G.score; try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* no storage */ } showBest(); }
-  } else if (name === 'help' || name === 'mission' || name === 'catch') audio.chime(pos);
+  if (name === 'stars') {
+    const n = starBase + G.stars;
+    try { localStorage.setItem(STARS_KEY, String(n)); } catch { /* no storage */ }
+    showStars(n);
+  } else if (name === 'star') audio.star(TOYS.streak);
+  else if (name === 'boing') audio.boing(pos);
+  else if (name === 'jump') audio.whee(pos);
+  else if (name === 'land') audio.land(pos);
+  else if (name === 'place') audio.plop(pos);
+  else if (name === 'wave') audio.hello(pos);
+  else if (name === 'launch') audio.whistle(pos);
+  else if (name === 'burst') audio.bang(pos);
+  else if (name === 'yay') audio.yay();
+  else if (name === 'help' || name === 'mission' || name === 'catch') audio.chime(pos);
   else if (name === 'crash') audio.thud(pos);
   else if (name === 'queue' || name === 'top') audio.clack(pos);
   else if (name === 'avalanche') audio.rumble(pos);
@@ -123,14 +185,60 @@ class Pad extends InputDevices {
       G.hover = pickGuest(innerWidth / 2, innerHeight / 2);      // the guest nearest the middle of the screen
       if (edge(0) && G.hover) enter(G.hover);                    // A: ride as them
       if (edge(3)) $('help').click();                            // Y: go to a fallen guest
+      if (edge(2)) TOYS.placeAt(TOYS.tool || 'snowman', innerWidth / 2, innerHeight / 2);   // X: a toy in the middle
     }
   }
   padGone() { if (typeof G !== 'undefined' && G) G.pl.padX = G.pl.padY = G.pl.padBrake = 0; }
 }
 const pad = new Pad($('c'), { pointerLock: false, preventKeys: [] });
-pad.onDevice = (d) => document.body.classList.toggle('pad', d === 'pad');
+// a gamepad gets its own hints (the buttons to press); mouse and touch the usual ones
+const HINT = { pad: ['🎮 A ride · X toy · Y help', '🎮 Stick steer · RT go · LT stop · A help · B back'], other: ['👆 Tap a skier to ride', '◀ ▶ steer · ▲ go · ▼ stop · E help · Esc back'] };
+pad.onDevice = (d) => {
+  document.body.classList.toggle('pad', d === 'pad');
+  const [hint, keys] = HINT[d === 'pad' ? 'pad' : 'other'];
+  $('hint').dataset.t = hint; $('keys').dataset.t = keys; I18N.apply();
+};
+
+// ---------- quality: fieldkit's governor picks the frame rate, the render scale and effect level (its GPU steps for
+// this kind of device) and the CPU level (crowd, far guests, snow), and remembers where it settled on this device.
+// ⚙️ Picture: Auto, or Low / Medium / High pinned. ----------
+const CLS = deviceClass(), POL = policyFor(CLS), QKEY = 'brickslope.picture';
+const PRESET = {
+  high: { gpu: 0, cpu: 0 },
+  medium: { gpu: Math.max(0, POL.steps.findIndex(([, fx]) => fx >= 3)), cpu: 1 },
+  low: { gpu: POL.steps.length - 1, cpu: 3 },
+};
+let picture = 'auto';
+try { picture = localStorage.getItem(QKEY) || 'auto'; } catch { /* no storage */ }
+if (!PRESET[picture]) picture = 'auto';
+const governor = new QualityGovernor({
+  device: CLS, policy: POL, cpuLevels: 3,
+  profile: deviceProfile({ storage: localStorage, key: 'brickslope.quality', id: CLS }),
+  pins: () => PRESET[picture] || {},
+  apply: ({ gpu, cpu }) => setQuality(gpu[0], gpu[1], cpu, CLS === 'desktop'),
+});
+HOOKS.gate = (now) => { governor.tick(now); return governor.shouldDraw(now); };
+// (a held frame says nothing about the next: the map, a camera flight, a hidden page)
+HOOKS.after = (interval, work) => governor.frame(interval, work, { hold: document.hidden || MAP.isOpen() || G.mode === 'enter' || G.mode === 'leave' });
+HOOKS.renderSize = (cw, ch, scale) => renderSize(cw, ch, scale, CLS);
+$('qual').value = picture;
+$('qual').onchange = (e) => {
+  picture = PRESET[e.target.value] ? e.target.value : 'auto';
+  try { localStorage.setItem(QKEY, picture); } catch { /* no storage */ }
+  governor.applyPins(); governor.restart(); governor.push('picture');
+};
+window.QUALITY = governor;   // (for a look from the console: QUALITY.log, QUALITY.state)
+
+// ---------- language: Svenska / English in ⚙️ ----------
+const showLang = () => document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === I18N.lang)));
+document.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => { I18N.setLang(b.dataset.lang); showLang(); }; });
+showLang();
+
+// ---------- playing together (net.js; nothing happens without Brickslope's server) ----------
+const together = startNet();
 
 HOOKS.frame = (dt) => {
+  together.frame(dt);
   pad.pollGamepad(dt);
   pad.endFrame();
   const g = G.sel;
