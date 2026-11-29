@@ -1053,26 +1053,36 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;
  g.yaw+=P.steer*(2.1-Math.min(P.v,16)*0.06)*dt;
  // hands off the steering: the skis gently follow the run
  if(Math.abs(steer)<0.05&&P.v>1.5&&!(P.jy>0.3)){const ty=runAhead(g.pos,f);if(ty!=null)g.yaw=angLerp(g.yaw,ty,Math.min(1,dt*KID.assist));}
- let nx=clamp(g.pos[0]+f[0]*P.v*dt,G0+2,G0+GS-2),nz=clamp(g.pos[2]+f[2]*P.v*dt,G0+2,G0+GS-2);
+ const air=(P.jy||0)>0.6;// in the air over a jump: nothing to bump into
+ // trees and rock steps ahead: the skier curves round them, smoothly and without stopping
+ if(!air&&P.v>0.3){const look=1.4+P.v*0.4;if(!clearAhead(g,g.yaw,look)){const a=freeTurn(g,look);
+  if(a!=null){g.yaw=angLerp(g.yaw,g.yaw+a,Math.min(1,dt*(3+P.v*0.4)));P.v*=Math.exp(-dt*0.5);}else P.v*=Math.exp(-dt*2.5);}}
+ let fw=playerFwd(g),nx=clamp(g.pos[0]+fw[0]*P.v*dt,G0+2,G0+GS-2),nz=clamp(g.pos[2]+fw[2]*P.v*dt,G0+2,G0+GS-2);
  // on the island, its edge is a soft wall: the skier slows and slides along it
  if(G.world==='isle'&&!isleIn(nx,nz,2.5)){if(isleIn(nx,g.pos[2],2.5))nz=g.pos[2];else if(isleIn(g.pos[0],nz,2.5))nx=g.pos[0];else{nx=g.pos[0];nz=g.pos[2];}P.v*=Math.exp(-dt*4);}
+ // right up against one: slide along it the way that is open, a little slower
+ if(!air&&blockedAt(g,nx,nz)){const step=Math.hypot(nx-g.pos[0],nz-g.pos[2]);let moved=false;
+  for(const a of[0.35,-0.35,0.7,-0.7,1.05,-1.05,1.4,-1.4]){const y=g.yaw+(P.steer<0?-a:a),x=g.pos[0]+Math.sin(y)*step,z=g.pos[2]+Math.cos(y)*step;
+   if(!blockedAt(g,x,z)){nx=x;nz=z;g.yaw=angLerp(g.yaw,y,Math.min(1,dt*8));moved=true;break;}}
+  if(!moved){nx=g.pos[0];nz=g.pos[2];g.yaw+=dt*2.5;}P.v*=Math.exp(-dt*(moved?1.2:3));
+  if(treeHit(g.pos[0]+fw[0]*.7,g.pos[2]+fw[2]*.7)&&G.t-(G.bumpT||0)>1.5){G.bumpT=G.t;TOYS.bump(g,true);}}
  const hn=hAt(nx,nz);
- const air=(P.jy||0)>0.6;// in the air over a jump: nothing to bump into
- if(!air&&hn-g.pos[1]>0.75&&P.v>0.5){crash(g,tr('Oops! 💫'));return;}
- if(!air&&treeHit(nx,nz)){bumpTree(g,f);return;}
  g.pos=[nx,g.pos[1]+(hn-g.pos[1])*Math.min(1,dt*14),nz];
  P.roll=mix(P.roll,-P.steer*Math.min(P.v/10,1)*KID.roll,Math.min(1,dt*3));
  // spring look back to centre when not dragging
  if(!P.dragging){P.lookYaw*=Math.pow(0.4,dt);P.lookPitch*=Math.pow(0.4,dt);}
 }
-// a tree: bounce off it, turned toward open snow, and it drops its snow on you
-function bumpTree(g,f){const P=G.pl;if(P.v<=1.5){P.v=0;return;}TOYS.bump(g,true);if(G.t-(G.bumpToast||0)>6){toast(tr('Boing! 🌲'));G.bumpToast=G.t;}P.v*=0.25;
- for(const a of[0.9,-0.9,1.6,-1.6]){const y=g.yaw+a;if(!treeHit(g.pos[0]+Math.sin(y)*.8,g.pos[2]+Math.cos(y)*.8)){g.yaw=y;break;}}}
+// what the skier can't ski through: a tree, or a step up of more than a brick or two
+function blockedAt(g,x,z){return treeHit(x,z)||hAt(x,z)-g.pos[1]>0.75;}
+function clearAhead(g,yaw,look){let px=g.pos[0],pz=g.pos[2],py=g.pos[1];for(let d=.5;d<=look;d+=.5){const x=g.pos[0]+Math.sin(yaw)*d,z=g.pos[2]+Math.cos(yaw)*d,h=hAt(x,z);
+  if(treeHit(x,z)||h-py>0.75)return false;px=x;pz=z;py=Math.max(h,py-1);}return true;}
+// the smallest turn that clears the way, toward where the rider is steering (or the slope's way down)
+function freeTurn(g,look){const P=G.pl,sd=P.steer>0.05?1:P.steer<-0.05?-1:(h2(Math.floor(g.pos[0]),Math.floor(g.pos[2]))<.5?1:-1);
+ for(let a=.2;a<=1.6;a+=.2)for(const s of[sd,-sd])if(clearAhead(g,g.yaw+s*a,look))return s*a;return null;}
 // the marked run under the rider: the heading toward a point a few metres down it, or null when off the runs
 function runAhead(p,f){let best=null;for(const P of G.paths){if(P.off)continue;for(let i=0;i<P.s.length-1;i++){const a=P.s[i],b=P.s[i+1],vx=b[0]-a[0],vz=b[1]-a[1],L2=vx*vx+vz*vz;
   const t=clamp(((p[0]-a[0])*vx+(p[2]-a[1])*vz)/L2,0,1),px=a[0]+vx*t,pz=a[1]+vz*t,d=Math.hypot(p[0]-px,p[2]-pz);if(d<P.w+4&&(!best||d<best.d)){const L=Math.sqrt(L2);best={d,x:px,z:pz,dx:vx/L,dz:vz/L};}}}
  if(!best||best.dx*f[0]+best.dz*f[2]<0.2)return null;const tx=best.x+best.dx*5-p[0],tz=best.z+best.dz*5-p[2];return Math.atan2(tx,tz);}
-function crash(g,msg){TOYS.bump(g,false);G.pl.crash=0.8;G.pl.v=0;toast(msg);const f=playerFwd(g);for(let i=0;i<8;i++){const x=g.pos[0]-f[0]*.25,z=g.pos[2]-f[2]*.25;g.pos=[x,hAt(x,z),z];if(!treeHit(x+f[0]*.6,z+f[2]*.6)&&!treeHit(x,z))break;}g.yaw+=0.9*(Math.random()<.5?-1:1);}
 function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
  if(best)return{type:'help',who:best,label:tr('🤝 Help {name}',{name:best.name})};
@@ -1305,7 +1315,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const cam=camera();drawDynamic(cam);
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
  const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
-  tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:smooth(0.55,1,k)},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5)};
+  tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5)};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
  if(HOOKS.after)HOOKS.after(raw,performance.now()-t0);}
 
