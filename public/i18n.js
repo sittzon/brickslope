@@ -19,7 +19,7 @@ const I18N = (() => {
     'Stars': 'Stjärnor',
     'Someone needs help': 'Någon behöver hjälp',
     'Map': 'Karta', 'Settings': 'Inställningar', 'Close': 'Stäng', 'Back': 'Tillbaka',
-    'Sound': 'Ljud', 'Language': 'Språk', 'Picture': 'Bild',
+    'Sound': 'Ljud', 'Language': 'Språk', 'Picture': 'Bild', 'World': 'Värld', 'Island': 'Ö', 'Mountains': 'Berg',
     'Auto': 'Auto', 'Low': 'Låg', 'Medium': 'Mellan', 'High': 'Hög',
     'Toys': 'Leksaker', 'Snowman': 'Snögubbe', 'Jump': 'Hopp', 'Cocoa': 'Choklad', 'Fireworks': 'Fyrverkeri',
     'Weather': 'Väder', 'Sunny': 'Sol', 'Sunset': 'Solnedgång', 'Snowing': 'Snöfall',

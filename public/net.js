@@ -55,6 +55,7 @@ export function startNet() {
       const snap = readSnapshot(r);
       net.pushSnapshot(snap);
       last = snap;
+      if (!G) return;   // (the resort is still being built)
       if (snap.toys.length || performance.now() > toysHeld) TOYS.sync(snap.toys.map((t) => ({ id: t.id, kind: TOY_KINDS[t.kind], x: t.x, z: t.z, yaw: t.yaw, col: JACK[t.col] || JACK[0] })));
       if (performance.now() > weatherHeld && WEATHERS[snap.weather] !== G.lookName) setWeather(WEATHERS[snap.weather], false);
       MISSIONS.sync(snap.missions, firstMissions); firstMissions = false;

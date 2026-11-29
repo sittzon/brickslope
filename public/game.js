@@ -386,13 +386,21 @@ function surfAt(x,z){const xi=Math.floor(x),zi=Math.floor(z);const c=cellAt(xi,z
  const u=x-xi,v=z-zi;const[a,b,d,e]=c.c;return(u+v<=1)?a+(b-a)*u+(d-a)*v:e+(d-e)*(1-u)+(b-e)*(1-v);}
 const hAt=(x,z)=>surfAt(x,z)+(studded(cellAt(Math.floor(x),Math.floor(z)))?0.12:0);
 // mesh helpers
-const TM=[];function tri(a,b,c,col,m){let n=norm(cross(sub(b,a),sub(c,a)));if(n[1]<0)n=scl(n,-1);for(const p of[a,b,c])TM.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2],m[0],m[1],m[2]);}
-function quad(a,b,c,d,col,m,nrm){for(const[p,q,r]of[[a,b,c],[a,c,d]]){for(const pt of[p,q,r])TM.push(pt[0],pt[1],pt[2],nrm[0],nrm[1],nrm[2],col[0],col[1],col[2],m[0],m[1],m[2]);}}
+// (the land round the resort and the floating island's cliffs go in layers of their own: ⚙️ World shows one or the other)
+const TM=[],FARM=[],ISLM=[];let TMT=TM;
+const FAR={cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]}},ISLE={cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]}};
+function tri(a,b,c,col,m){let n=norm(cross(sub(b,a),sub(c,a)));if(n[1]<0)n=scl(n,-1);for(const p of[a,b,c])TMT.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2],m[0],m[1],m[2]);}
+function quad(a,b,c,d,col,m,nrm){for(const[p,q,r]of[[a,b,c],[a,c,d]]){for(const pt of[p,q,r])TMT.push(pt[0],pt[1],pt[2],nrm[0],nrm[1],nrm[2],col[0],col[1],col[2],m[0],m[1],m[2]);}}
 const jit=(c,x,z,k=.035)=>{const f=1-k+k*2*h2(x*.73,z*1.31);return[c[0]*f,c[1]*f,c[2]*f];};
 function capStyle(t,x,z){if(t==='piste')return[C.piste,MAT(0.3,0,2)];if(t==='rock')return[jit(((x*7+z*3)%5===0)?C.rock2:C.rock,x,z,.06),MAT(0.3)];
  if(t==='ice')return[C.ice,MAT(1,0,3)];if(t==='path')return[C.path,MAT(0.3,0,1)];return[jit(C.snow,x,z,.05),MAT(0.35,0,1)];}
+// The floating island: the resort's own ground in a rounded square with a wobbly edge, the land round it cut away
+const isleR=(x,z)=>Math.pow(((x-32)/80)**6+((z-32)/80)**6,1/6);
+const isleLim=(x,z)=>1-(1.5+6*fbm(x*.06+1.7,z*.06+4.2))/80;
+const isleIn=(x,z,m=0)=>isleR(x,z)<isleLim(x,z)-m/80;
 function buildTerrain(o){
  for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){const c=CELL[cid(x,z)];const[cc,m]=capStyle(c.t,x,z);
+  const inI=!o.game||isleIn(x+.5,z+.5);TMT=inI?TM:FARM;TGT=inI?SC:FAR;
   if(c.steep){const h=c.colH,base=Math.min(c.mn,h)-2.5;const cap=c.snowCap?jit(C.snow,x,z):cc,cm=c.snowCap?MAT(.35,0,1):m;
    const rc=((x*7+z*3)%5===0)?C.rock2:C.rock;W.box([x+.5,(h-PL+base)/2,z+.5],[1,h-PL-base,1],rc,MAT(0.3));W.box([x+.5,h-PL/2,z+.5],[1,PL,1],cap,cm);
    if(!o.noStuds)for(const[a,b]of[[.25,.25],[.75,.25],[.25,.75],[.75,.75]])W.stud([x+a,h+.06,z+b],[.3,.12,.3],cap,cm);continue;}
@@ -405,11 +413,42 @@ function buildTerrain(o){
    const band=.35;const pm=[p[0],Math.max(pb[1],p[1]-band),p[2]],qm=[q[0],Math.max(qb[1],q[1]-band),q[2]];
    quad(p,q,qm,pm,cc,m,nrm);quad(pm,qm,qb,pb,C.rock,MAT(.3),nrm);}}
  // far ring (coarse slope pieces) so the world never ends
+ if(o.game){TMT=FARM;TGT=FAR;}
  const S=4,F0=-200,F1=264;for(let x=F0;x<F1;x+=S)for(let z=F0;z<F1;z+=S){if(x>=G0&&z>=G0&&x<G0+GS&&z<G0+GS)continue;
   const P=(i,j)=>[i,qc(rawH(i,j)),j];const A=P(x,z),B=P(x+S,z),D=P(x,z+S),E=P(x+S,z+S);const g=(Math.max(A[1],B[1],D[1],E[1])-Math.min(A[1],B[1],D[1],E[1]))/S;
   const col=g>0.85?jit(C.rock,x,z,.06):jit(C.snow,x,z);const m=g>0.85?MAT(.3):MAT(.35,0,1);tri(A,B,E,col,m);tri(A,E,D,col,m);
   const hc=(A[1]+E[1])/2;if(!o.noFarTrees&&hc<12&&g<0.45&&fbm(x*.05+3,z*.05)>0.48&&h2(x,z)<0.55)for(let k=0;k<3;k++){const tx=x+S*h2(x+k,z),tz=z+S*h2(z,x+k);tree(tx,qc(rawH(tx,tz))-.1,tz,1.3+h2(tx,tz)*0.8);}}
+ TMT=TM;TGT=SC;if(o.game)buildIsle();
 }
+// the island's sides: brick rows under the snow's edge, then smaller and smaller steps of rock below, icicles of
+// stone under them, and clouds drifting round
+function buildIsle(){TGT=ISLE;TMT=ISLM;const RH=1.2,B0=-6,rk=(x,z)=>!inFine(x,z)||!isleIn(x+.5,z+.5);
+ const GREY=[hex('#8C939C'),hex('#7B828B'),hex('#9AA1A9')],DIRT=[hex('#8A5A3B'),hex('#7A4E33'),hex('#946545')],DEEP=[hex('#6B4A35'),hex('#5E4130'),hex('#76523A')];
+ for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){if(rk(x,z))continue;const c=CELL[cid(x,z)];
+  for(const[dx,dz,a,b,n]of[[1,0,[x+1,z],[x+1,z+1],[1,0,0]],[-1,0,[x,z],[x,z+1],[-1,0,0]],[0,1,[x,z+1],[x+1,z+1],[0,0,1]],[0,-1,[x,z],[x+1,z],[0,0,-1]]]){
+   if(!rk(x+dx,z+dz))continue;
+   const ha=c.steep?c.colH:CH[ci(a[0],a[1])],hb=c.steep?c.colH:CH[ci(b[0],b[1])];
+   let r0;if(c.steep)r0=Math.ceil((Math.min(c.mn,c.colH)-2.5)/RH)*RH;
+   else{r0=Math.floor(Math.min(ha,hb)/RH)*RH;const[cc,m]=capStyle(c.t,x,z);
+    const P=[a[0],ha,a[1]],Q=[b[0],hb,b[1]],Pm=[a[0],Math.max(r0,ha-.3),a[1]],Qm=[b[0],Math.max(r0,hb-.3),b[1]],Pb=[a[0],r0,a[1]],Qb=[b[0],r0,b[1]];
+    quad(P,Q,Qm,Pm,cc,m,n);quad(Pm,Qm,Qb,Pb,C.rock,MAT(.3),n);}
+   const mx=(a[0]+b[0])/2-n[0]*.28,mz=(a[1]+b[1])/2-n[2]*.28,sz=n[0]?[.6,RH,1]:[1,RH,.6];
+   for(let y=r0;y>B0+.01;y-=RH){const k=Math.round(y/RH),pal=y>1.5?GREY:DIRT;W.box([mx,y-RH/2,mz],sz,jit(pal[((x*3+z*5+k)%3+3)%3],x+k,z,.05),MAT(.35));}}}
+ // the steps below, in 4 m blocks: only each step's rim (nothing inside is ever seen)
+ const S=4,R=mulberry32(77);let low=null;
+ for(let k=1;k<=5;k++){const yT=B0-(k-1)*3,inK=(x,z)=>isleR(x,z)<isleLim(x,z)-k*.11-.04*fbm(x*.1+k,z*.1);const cells=[];
+  for(let x=G0;x<G0+GS;x+=S)for(let z=G0;z<G0+GS;z+=S){const cx=x+S/2,cz=z+S/2;if(!inK(cx,cz))continue;cells.push([cx,cz]);
+   if(inK(cx+S,cz)&&inK(cx-S,cz)&&inK(cx,cz+S)&&inK(cx,cz-S)&&k<5)continue;
+   const pal=k<3?DIRT:DEEP;W.box([cx,yT-1.5,cz],[S,3,S],jit(pal[((cx*7+cz*3+k)%3+3)%3|0],cx,cz,.06),MAT(.35));}
+  low={cells,y:yT-3};}
+ // stone icicles under the bottom step
+ for(let i=0;i<14&&low.cells.length;i++){const[cx,cz]=low.cells[Math.floor(R()*low.cells.length)],h=3+R()*7,w=1.6+R()*2.2;
+  W.cone([cx+(R()-.5)*2,low.y-h/2,cz+(R()-.5)*2],[w,h,w],DEEP[i%3],MAT(.35),rX(Math.PI));}
+ // clouds round the edge, a little below it
+ for(let i=0;i<18;i++){const a=i/18*Math.PI*2+R()*.25,rr=1.02+R()*.16,ux=Math.cos(a),uz=Math.sin(a),f=Math.pow(Math.abs(ux)**6+Math.abs(uz)**6,1/6);
+  const cx=32+ux/f*80*rr,cz=32+uz/f*80*rr,cy=-3-R()*12,s=.8+R()*.9;
+  for(let j=0;j<7;j++){const sz=(1.6+R()*2.4)*s;W.sph([cx+(R()-.5)*8*s,cy+(R()-.3)*1.6*s,cz+(R()-.5)*8*s],[sz*1.5,sz,sz*1.4],C.white,MAT(.05,.15),I3,false);}}
+ TGT=SC;TMT=TM;}
 const TREES=[];function tree(x,y,z,s=1){TREES.push([x,z,s]);const g=new Grp([x,y,z]);const c=rnd()<.5?C.pine:C.pine2;
  g.cyl([0,.25*s,0],[.24*s,.5*s,.24*s],C.trunk,MAT(.4));
  g.cone([0,.85*s,0],[1.3*s,.85*s,1.3*s],c,MAT(.55));g.cone([0,1.3*s,0],[1.0*s,.75*s,1.0*s],c,MAT(.55));g.cone([0,1.72*s,0],[.68*s,.62*s,.68*s],c,MAT(.55));
@@ -420,7 +459,7 @@ function buildTrees(){for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){const c
  if(pisteDist(cx,cz).d<0.9)continue;if(liftDist(cx,cz)<2.2)continue;if(LIFTS.some(l=>Math.hypot(cx-l.A[0],cz-l.A[1])<8||Math.hypot(cx-l.B[0],cz-l.B[1])<5.5))continue;if(HUTS.some(h=>cx>h[0]-1.5&&cz>h[1]-1.5&&cx<h[0]+h[2]+1.5&&cz<h[1]+h[3]+1.5))continue;
  if(Math.hypot(cx-RS[0],cz-RS[1])<6.5)continue;if(offDist(cx,cz)<2.2)continue;if(cx>32&&cx<44&&cz>53&&cz<66)continue;if(cx>21&&cx<31&&cz>55&&cz<63)continue;if(village(x,z))continue;
  const out=!(x>=0&&z>=0&&x<N&&z<N)&&Math.hypot(cx-EPEAK[0],cz-EPEAK[1])>34;
- if(fbm(x*.16+5,z*.16+1)>(out?0.5:0.47)&&h2(x*1.3,z*.7)<(out?0.38:0.42))tree(cx+rr(-.15,.15),hAt(cx,cz)-.05,cz+rr(-.15,.15),0.8+rnd()*0.45);}}
+ if(fbm(x*.16+5,z*.16+1)>(out?0.5:0.47)&&h2(x*1.3,z*.7)<(out?0.38:0.42)){TGT=isleIn(cx,cz)?SC:FAR;tree(cx+rr(-.15,.15),hAt(cx,cz)-.05,cz+rr(-.15,.15),0.8+rnd()*0.45);TGT=SC;}}}
 // ---------- people ----------
 function figure(p,yaw,o={}){const s=o.scale||1,k=v=>v.map(x=>x*s);const g=new Grp(p,m3mul(rY(yaw),o.R||I3));
  const J=o.jacket||pick(JACK),Pn=o.pants||pick(PANTS),Sk=o.skin||pick(SKIN),Hm=o.helmet||pick(HELM),Bt=o.boot||hex('#2A2D33'),P=MAT(.62);
@@ -706,7 +745,7 @@ class RT{
   for(const t of TYPES)this.M[t]=M[t].map(m=>{const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
    const bn=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.N),gl.STATIC_DRAW);
    const be=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,be);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.I),gl.STATIC_DRAW);return{bp,bn,be,count:m.I.length};});
-  this.chunks=[];this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0};for(const g of['cast','nocast'])for(const t of TYPES){const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW);d.cast=g==='cast';d.type=t;d.group=g;d.inst=0;d.cap=0;this.dyn.push(d);}
+  this.chunks=[];this.terrs=[];this.hide=new Set();this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0};for(const g of['cast','nocast'])for(const t of TYPES){const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW);d.cast=g==='cast';d.type=t;d.group=g;d.inst=0;d.cap=0;this.dyn.push(d);}
   const K=[];const kr=mulberry32(3);for(let i=0;i<16;i++){const v=norm([kr()*2-1,kr()*2-1,kr()*0.9+0.1]);let s=i/16;s=0.15+0.85*s*s;K.push(...scl(v,s*(0.5+0.5*kr())));}this.K=new Float32Array(K);
   this.size=[0,0];this.shRes=0;}
  // lod: which mesh; bi0: an instance buffer to share (a static square draws one buffer with any of its meshes)
@@ -718,17 +757,17 @@ class RT{
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.be);gl.bindVertexArray(null);return{vao,bi,count:m.count,box:t==='box'?1:0,inst:data?data.length/21:0};}
  // The static scene in 32 m squares: each gets its own instance buffers and bounds, so a frame draws only the squares
  // in view (and, for the shadow map, the ones in the light's box), each at the detail its size on screen calls for.
- setStatic(store,mesh){const gl=this.gl,CH=32,cells=new Map();
+ setStatic(store,mesh,tag=null){const gl=this.gl,CH=32,cells=new Map();
   for(const g of['cast','nocast'])for(const t of TYPES){const d=store[g][t];for(let o=0;o<d.length;o+=21){const key=Math.floor(d[o]/CH)+','+Math.floor(d[o+2]/CH);
    let c=cells.get(key);if(!c){c={lists:{},min:[1e9,1e9,1e9],max:[-1e9,-1e9,-1e9]};cells.set(key,c);}(c.lists[g+'|'+t]||(c.lists[g+'|'+t]=[])).push(o);
    const r=0.5*Math.hypot(d[o+3],d[o+4],d[o+5]);for(let i=0;i<3;i++){c.min[i]=Math.min(c.min[i],d[o+i]-r);c.max[i]=Math.max(c.max[i],d[o+i]+r);}}}
-  for(const c of cells.values()){const ch={c:scl(add(c.min,c.max),.5),r:len(sub(c.max,c.min))/2,lod:0,items:[]};
+  for(const c of cells.values()){const ch={c:scl(add(c.min,c.max),.5),r:len(sub(c.max,c.min))/2,lod:0,items:[],tag};
    for(const key in c.lists){const[g,t]=key.split('|'),src=store[g][t],idx=c.lists[key],f=new Float32Array(idx.length*21);idx.forEach((o,i)=>{for(let j=0;j<21;j++)f[i*21+j]=src[o+j];});
     const bi=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bi);gl.bufferData(gl.ARRAY_BUFFER,f,gl.STATIC_DRAW);
     ch.items.push({type:t,cast:g==='cast',box:t==='box'?1:0,inst:idx.length,vaos:[0,1,2].map(l=>this.mkVAO(t,null,0,l,bi))});}
    this.chunks.push(ch);}
   if(mesh&&mesh.length){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
-   for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terr={vao,count:mesh.length/12};}}
+   for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:mesh.length/12,tag});}}
  setDynamic(store){const gl=this.gl;for(const d of this.dyn){const a=store[d.group][d.type];d.inst=a.length/21;if(!d.inst)continue;gl.bindBuffer(gl.ARRAY_BUFFER,d.bi);
   const f=new Float32Array(a);if(f.length>d.cap){gl.bufferData(gl.ARRAY_BUFFER,f,gl.DYNAMIC_DRAW);d.cap=f.length;}else gl.bufferSubData(gl.ARRAY_BUFFER,0,f);}}
  tex(w,h,ifmt,fmt,type,filter){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,ifmt,w,h,0,fmt,type,null);
@@ -754,11 +793,11 @@ class RT{
   this.shF=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);gl.drawBuffers([gl.NONE]);}
  // P: the frustum planes to cull the static squares by; lod(square): its detail (2: the far one, without the studs)
  drawAll(u,castOnly,P,lod){const gl=this.gl,S=this.stats;
-  for(const ch of this.chunks){if(P&&!sphereIn(P,ch.c,ch.r))continue;const l=lod?lod(ch):0;if(!castOnly)S.chunks++;
+  for(const ch of this.chunks){if(ch.tag&&this.hide.has(ch.tag))continue;if(P&&!sphereIn(P,ch.c,ch.r))continue;const l=lod?lod(ch):0;if(!castOnly)S.chunks++;
    for(const d of ch.items){if(castOnly&&(!d.cast||d.type==='stud'))continue;if(l>=2&&d.type==='stud')continue;const v=d.vaos[l];if(!castOnly)S.inst+=d.inst;
     if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,d.inst);}}
   for(const d of this.dyn){if(!d.inst||(castOnly&&!d.cast))continue;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(d.vao);gl.drawElementsInstanced(gl.TRIANGLES,d.count,gl.UNSIGNED_SHORT,0,d.inst);}
-  if(this.terr){if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(this.terr.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);gl.drawArrays(gl.TRIANGLES,0,this.terr.count);}
+  for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);gl.drawArrays(gl.TRIANGLES,0,t.count);}
   gl.bindVertexArray(null);}
  // cam:{pos,target,up,fov,near,far} L: look, F: fx {shadowRes,shCenter,shHalf,ao,aoRad,tilt:{y,w,r,amt},depth:{z,range,r,amt},speed,time,fade}
  frame(cam,L,F,IW,IH){const gl=this.gl,OW=this.c.width,OH=this.c.height;this.targets(IW,IH);const R=this.res;
@@ -825,7 +864,7 @@ function polyAt(Q,d){let i=1;while(i<Q.c.length-1&&Q.c[i]<d)i++;const u=clamp((d
 // ---------- setup ----------
 function setup(){
  buildWorld({game:true,golden:true});
- rt=new RT($('c'));rt.setStatic(SC,TM);for(const k of['cast','nocast'])for(const t of TYPES)SC[k][t]=[];TM.length=0;
+ rt=new RT($('c'));rt.setStatic(SC,TM);rt.setStatic(FAR,FARM,'far');rt.setStatic(ISLE,ISLM,'isle');for(const S of[SC,FAR,ISLE])for(const k of['cast','nocast'])for(const t of TYPES)S[k][t]=[];TM.length=FARM.length=ISLM.length=0;
  const lifts=LIFTL.map((L,li)=>{const yawL=Math.atan2(L.dir[0],L.dir[2]);
   const T=L.T;const up=polyMk(L.pts.map(p=>add(p,scl(L.perp,T.off)))),dn=polyMk(L.pts.map(p=>add(p,scl(L.perp,-T.off))).reverse());const loop=up.len+dn.len;
   const nCh=Math.floor(loop/T.gap);const chairs=[];for(let i=0;i<nCh;i++)chairs.push({s:i*loop/nCh,base:i*loop/nCh,riders:[],li,ci:i});
@@ -835,7 +874,7 @@ function setup(){
  for(const P of paths){const e=P.s[P.s.length-1];let bd=1e9;LIFTS.forEach((l,i)=>{const d=Math.hypot(l.A[0]-e[0],l.A[1]-e[1]);if(d<bd){bd=d;P.toLift=i;}});}
  // tree spatial hash for collisions
  const TH=new Map();for(const t of TREES){const k=Math.floor(t[0])+','+Math.floor(t[1]);if(!TH.has(k))TH.set(k,[]);TH.get(k).push(t);}
- G={view:(()=>{try{return localStorage.getItem('brickslope.view')==='first'?'first':'third';}catch{return'third';}})(),vk:1,t:0,clock:9*60+40,lifts,paths,guests:[],TH,mode:'iso',k:0,sel:null,hover:null,
+ G={world:(()=>{try{return localStorage.getItem('brickslope.world')==='land'?'land':'isle';}catch{return'isle';}})(),view:(()=>{try{return localStorage.getItem('brickslope.view')==='first'?'first':'third';}catch{return'third';}})(),vk:1,t:0,clock:9*60+40,lifts,paths,guests:[],TH,mode:'iso',k:0,sel:null,hover:null,
   iso:{target:[34,hAt(34,36),36],yaw:Math.PI/4,yawGoal:Math.PI/4,halfH:30,halfGoal:22},look:JSON.parse(JSON.stringify(LOOKSG.day)),lookName:'day',
   pl:{v:0,lookYaw:0,lookPitch:0,crash:0,steer:0,brake:0,push:0,roll:0},assists:0,stars:0,crowd:Q.crowd,toastT:0,keys:{},fps:60};
  G.door=[59.4,2.4,57];
@@ -921,7 +960,9 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;
  g.yaw+=P.steer*(2.1-Math.min(P.v,16)*0.06)*dt;
  // hands off the steering: the skis gently follow the run
  if(Math.abs(steer)<0.05&&P.v>1.5&&!(P.jy>0.3)){const ty=runAhead(g.pos,f);if(ty!=null)g.yaw=angLerp(g.yaw,ty,Math.min(1,dt*KID.assist));}
- const nx=clamp(g.pos[0]+f[0]*P.v*dt,G0+2,G0+GS-2),nz=clamp(g.pos[2]+f[2]*P.v*dt,G0+2,G0+GS-2);
+ let nx=clamp(g.pos[0]+f[0]*P.v*dt,G0+2,G0+GS-2),nz=clamp(g.pos[2]+f[2]*P.v*dt,G0+2,G0+GS-2);
+ // on the island, its edge is a soft wall: the skier slows and slides along it
+ if(G.world==='isle'&&!isleIn(nx,nz,2.5)){if(isleIn(nx,g.pos[2],2.5))nz=g.pos[2];else if(isleIn(g.pos[0],nz,2.5))nx=g.pos[0];else{nx=g.pos[0];nz=g.pos[2];}P.v*=Math.exp(-dt*4);}
  const hn=hAt(nx,nz);
  const air=(P.jy||0)>0.6;// in the air over a jump: nothing to bump into
  if(!air&&hn-g.pos[1]>0.75&&P.v>0.5){crash(g,tr('Oops! 💫'));return;}
@@ -970,6 +1011,7 @@ function updateEye(dt){const g=G.sel,P=G.pl;if(!g)return;const f=playerFwd(g);
  const tp=-Math.atan(P.slS)*KID.tilt;if(P.tilt==null)P.tilt=tp;P.tilt+=(tp-P.tilt)*(1-Math.exp(-dt*KID.tiltRate));}
 // ---------- riding view: third person (a camera behind the skier, the default) or first person (the skier's eyes) ----------
 // G.view is the choice, G.vk glides between them (1 = behind), so switching is a move, not a cut.
+function setWorld(w){G.world=w;rt.hide=new Set([w==='isle'?'far':'isle']);try{localStorage.setItem('brickslope.world',w);}catch{}document.querySelectorAll('[data-world]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.world===w)));}
 function setView(v){G.view=v;try{localStorage.setItem('brickslope.view',v);}catch{}const b=$('bView');if(b)b.textContent=v==='third'?'🎥':'👀';}
 // the camera behind: it turns after the skier a little late (so turns feel smooth), is pulled in where a tree or the
 // slope would come between, and dragging orbits it around the skier
@@ -1146,7 +1188,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  const moveJ=e=>{if(e.pointerId!==jid)return;const dx=clamp((e.clientX-jc[0])/60,-1,1);G.pl.joyX=dx;G.pl.joyY=0;knob.style.transform=`translateX(${dx*56}px)`;};
  joy.addEventListener('pointermove',moveJ);const endJ=e=>{if(e.pointerId!==jid)return;jid=null;G.pl.joyX=0;G.pl.joyY=0;knob.style.transform='';};joy.addEventListener('pointerup',endJ);joy.addEventListener('pointercancel',endJ);
  const hold=(id,key)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();G.pl[key]=true;});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{G.pl[key]=false;});};
- hold('bPush','btnPush');hold('bBrake','btnBrake');$('bAct').onclick=doAction;$('bLeave').onclick=leave;$('bView').onclick=()=>setView(G.view==='third'?'first':'third');setView(G.view);
+ hold('bPush','btnPush');hold('bBrake','btnBrake');$('bAct').onclick=doAction;$('bLeave').onclick=leave;$('bView').onclick=()=>setView(G.view==='third'?'first':'third');setView(G.view);document.querySelectorAll('[data-world]').forEach(b=>{b.onclick=()=>setWorld(b.dataset.world);});setWorld(G.world);
  $('cardGo').onclick=()=>{if(G.cardG)enter(G.cardG);};$('cardWave').onclick=()=>TOYS.wave(G.cardG);$('cardHat').onclick=()=>TOYS.hat(G.cardG);$('cardX').onclick=()=>$('card').hidden=true;
  $('weather').onclick=()=>setWeather(WEATHER[(WEATHER.indexOf(G.lookName)+1)%WEATHER.length],true);
  $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;

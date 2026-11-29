@@ -5,7 +5,7 @@
 const MAP = (() => {
   const X0 = G0, Z0 = G0, SPAN = GS;           // the detailed grid: every lift and run is inside it
   const PX = 3;                                // base image pixels per cell
-  let base = null, open = false, scale = 1, ox = 0, oy = 0, MW = 0;
+  let base = null, baseWorld = null, open = false, scale = 1, ox = 0, oy = 0, MW = 0;
   // the part of the grid the map shows: every run, lift and peak with a margin round it
   const view = (() => {
     const pts = [...PISTES.flatMap((p) => p.s), ...OFFPS.flatMap((o) => o.s), ...LIFTS.flatMap((l) => [l.A, l.B]), ...PEAKS.map((p) => p.p)];
@@ -27,13 +27,15 @@ const MAP = (() => {
       // light from the north-west
       const gx = H(x + 1, z) - H(x - 1, z), gz = H(x, z + 1) - H(x, z - 1);
       const shade = Math.max(.62, Math.min(1.12, 1 + (-gx - gz) * 0.09));
+      const sea = G.world === 'isle' && !isleIn(x + .5, z + .5);   // (round the floating island: sky)
       let col;
-      if (c.t === 'piste') col = [250, 252, 255];
+      if (sea) col = [150, 190, 228];
+      else if (c.t === 'piste') col = [250, 252, 255];
       else if (c.t === 'path') col = [222, 212, 196];
       else if (c.t === 'ice') col = [176, 220, 238];
       else if (c.steep || c.t === 'rock') col = c.snowCap ? [214, 222, 232] : [128, 136, 145];
       else col = [226, 234, 243];
-      const contour = Math.floor(h / 3) !== Math.floor(H(x + 1, z) / 3) || Math.floor(h / 3) !== Math.floor(H(x, z + 1) / 3);
+      const contour = !sea && Math.floor(h / 3) !== Math.floor(H(x + 1, z) / 3) || Math.floor(h / 3) !== Math.floor(H(x, z + 1) / 3);
       for (let j = 0; j < PX; j++) for (let i = 0; i < PX; i++) {
         const o = ((cz * PX + j) * n + cx * PX + i) * 4;
         const k = contour && (i === PX - 1 || j === PX - 1) ? shade * .86 : shade;
@@ -44,6 +46,7 @@ const MAP = (() => {
     ctx.fillStyle = '#1F5C3A';
     for (const t of TREES) {
       if (t[0] < X0 || t[1] < Z0 || t[0] >= X0 + SPAN || t[1] >= Z0 + SPAN) continue;
+      if (G.world === 'isle' && !isleIn(t[0], t[1])) continue;
       ctx.beginPath(); ctx.arc((t[0] - X0) * PX, (t[1] - Z0) * PX, 1.3 * t[2] + .4, 0, 6.283); ctx.fill();
     }
     return img;
@@ -72,7 +75,7 @@ const MAP = (() => {
     scale = Math.min((W - 24) / view.w, (H - 24) / view.h);
     const mw = view.w * scale, mh = view.h * scale;
     ox = (W - mw) / 2; oy = (H - mh) / 2; MW = mw;
-    if (!base) base = buildBase();
+    if (!base || baseWorld !== G.world) { base = buildBase(); baseWorld = G.world; }
     ctx.save(); ctx.beginPath(); ctx.roundRect(ox, oy, mw, mh, 14); ctx.clip();
     ctx.imageSmoothingEnabled = true; ctx.drawImage(base, (view.x0 - X0) * PX, (view.z0 - Z0) * PX, view.w * PX, view.h * PX, ox, oy, mw, mh);
     const s = scale;
