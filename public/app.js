@@ -6,7 +6,7 @@ import { InputDevices } from '/fieldkit/input/devices.js';
 import { clamp } from '/fieldkit/core/math.js';
 
 const $ = (id) => document.getElementById(id);
-const BEST_KEY = 'brickslope.bestAssists';
+const BEST_KEY = 'brickslope.bestScore';
 
 // ---------- PWA ----------
 registerWorker({ onUpdate: () => showToast('A new version is ready — reload to play it.') });
@@ -39,6 +39,24 @@ class SkiAudio extends AudioCore {
     const c = this._chain(pos, 0.5); if (!c) return;
     this._metal(c.out, c.when, [420, 1130, 1790], 0.25, 0.3);
   }
+  rumble(pos) {  // an avalanche: a long low roar, far off
+    const c = this._chain(null, 1.0, 400, 0.6); if (!c) return;
+    this._noise(c.out, c.when, 7, { type: 'lowpass', freq: 260, sweepTo: 90, gain: 1, attack: 1.2, decay: 7, buffer: this.brown });
+    this._noise(c.out, c.when + 0.3, 5, { type: 'bandpass', freq: 900, q: 0.4, gain: 0.25, attack: 1, decay: 5 });
+  }
+  boom(pos) {    // a control charge
+    const c = this._chain(pos, 1.0, 400, 1); if (!c) return;
+    this._noise(c.out, c.when, 1.2, { type: 'lowpass', freq: 700, sweepTo: 60, gain: 1, buffer: this.brown });
+    this._tone(c.out, c.when, 0.5, 90, 35, 0.6);
+  }
+  dig(pos) {     // shovel in snow
+    const c = this._chain(pos, 0.6); if (!c) return;
+    for (let i = 0; i < 3; i++) this._noise(c.out, c.when + i * 0.18, 0.14, { type: 'bandpass', freq: 1800, q: 0.9, gain: 0.5 });
+  }
+  ping() {       // a new mission
+    const c = this._chain(null, 0.35); if (!c) return;
+    this._tone(c.out, c.when, 0.25, 880, 880, 0.3, 'sine'); this._tone(c.out, c.when + 0.12, 0.35, 1320, 1320, 0.25, 'sine');
+  }
   // snow under the skis: a looping band of noise whose level and brightness follow speed
   speed(v) {
     if (!this._live()) return;
@@ -66,17 +84,22 @@ setMute(muted);
 mute.onclick = () => setMute(!muted);
 
 HOOKS.event = (name, pos) => {
-  if (name === 'help') {
-    audio.chime(pos);
-    if (G.assists > best) { best = G.assists; try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* no storage */ } showBest(); }
-  } else if (name === 'crash') audio.thud(pos);
+  if (name === 'score') {
+    if (G.score > best) { best = G.score; try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* no storage */ } showBest(); }
+  } else if (name === 'help' || name === 'mission' || name === 'catch') audio.chime(pos);
+  else if (name === 'crash') audio.thud(pos);
   else if (name === 'queue' || name === 'top') audio.clack(pos);
+  else if (name === 'avalanche') audio.rumble(pos);
+  else if (name === 'charge') audio.boom(pos);
+  else if (name === 'dig') { audio.dig(pos); audio.chime(pos); }
+  else if (name === 'newmission') audio.ping();
 };
 
 // ---------- gamepad (fieldkit InputDevices; mouse, touch and keys stay with game.js) ----------
 class Pad extends InputDevices {
   padGame(g, b, edge, dt) {
     const P = G.pl, I = G.iso;
+    if (edge(8)) MAP.toggle();                                   // View / Create: the resort map
     const ax = (i) => { const v = g.axes[i] || 0; return Math.abs(v) < 0.15 ? 0 : v; };
     if (G.mode === 'fps') {
       P.padX = ax(0); P.padY = ax(1);

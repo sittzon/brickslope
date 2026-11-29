@@ -34,13 +34,22 @@ button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{backgrou
 #bAct[hidden]{display:none}#keys{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 14px;color:#CBD5E1;font-size:13px;line-height:1.6}
 #touch{display:none}.short{display:none}
 @media (max-width:700px){.long{display:none}.short{display:inline}#hint{left:max(10px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 220px)}#stat{white-space:normal;font-size:12px}body.fps #tools,body.fps #help{display:none}#tools{flex-wrap:wrap}}
-@media (pointer:coarse){body.fps #touch{display:block}body.fps #keys{display:none}#speedo{bottom:auto;top:116px}}
-#joy{position:fixed;left:max(20px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(15,23,42,.45);border:2px solid rgba(255,255,255,.35)}
-#knob{position:absolute;left:41px;top:41px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.85)}
+@media (pointer:coarse){body.fps #touch{display:block}body.fps #keys{display:none}#speedo{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 84px)}}
+#joy{position:fixed;left:max(20px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:180px;height:72px;border-radius:36px;background:rgba(15,23,42,.45);border:2px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:rgba(255,255,255,.6);font-size:18px}
+#knob{position:absolute;left:65px;top:11px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.85)}
 #tbtns{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 #tbtns button{width:84px;height:64px;border-radius:18px;background:rgba(15,23,42,.6);font-weight:700}
 #install{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 60px);background:#F97316;color:#0F172A;font-weight:700}#install[hidden]{display:none}body.fps #install{display:none}
-.pad .long,.pad .short{display:none}.pad #hint::after{content:"Left stick pan · right stick turn and zoom · A ride the guest in the middle · Y find a fallen guest"}.pad #keys{font-size:0}.pad #keys::after{font-size:13px;content:"Left stick steer · RT push · LT brake · A interact · B leave"}
+.pad .long,.pad .short{display:none}.pad #hint::after{content:"Left stick pan · right stick turn and zoom · A ride the guest in the middle · Y find a fallen guest · View map"}.pad #keys{font-size:0}.pad #keys::after{font-size:13px;content:"Left stick steer · RT push · LT brake · A interact · B leave · View map"}
+#missions{position:fixed;left:max(10px,env(safe-area-inset-left));top:64px;width:300px;max-height:calc(100vh - 150px);overflow:auto;padding:6px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+
+.mi{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.06);cursor:pointer;color:#CBD5E1}.mi b{color:#fff}.mi.on{box-shadow:0 0 0 2px #F97316}.mi.avy{background:rgba(239,68,68,.25)}.mi.idle{cursor:default}
+.mi .mt{float:right;font-weight:800;color:#FCA5A5;font-variant-numeric:tabular-nums}.mi .mh{margin-top:4px;color:#FDBA74}.mi .mb{display:flex;gap:6px;margin-top:6px}.mi .mb button{min-height:32px;font-size:12px}
+#risk{font-size:12px;font-weight:700;padding:5px 9px;border-radius:8px;white-space:nowrap}
+#bMap{position:fixed;right:max(10px,env(safe-area-inset-right));top:110px;font-weight:650}
+#nav{position:fixed;left:50%;top:64px;transform:translateX(-50%);padding:6px 14px;display:flex;align-items:center;gap:10px;font-weight:650}#nav[hidden]{display:none}#navA{display:inline-block;color:#F97316;font-size:20px}
+#mapWrap{position:fixed;inset:0;z-index:8}#mapWrap[hidden]{display:none}#map{width:100%;height:100%;display:block;cursor:crosshair}#mapX{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:44px}
+@media (max-width:700px){#nav{left:max(10px,env(safe-area-inset-left));transform:none;max-width:calc(100vw - 20px)}#missions{width:220px;font-size:12px}#missions .mi:not(.on)>div{display:none}#risk{font-size:11px}}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#CBD5E1;background:#0F172A;z-index:9;padding:24px;text-align:center}
 </style></head><body>
 <canvas id="c"></canvas>
@@ -51,24 +60,30 @@ button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{backgrou
  <div id="tools" class="glass">
   <button data-look="day" aria-pressed="true">Day</button><button data-look="golden" aria-pressed="false">Golden</button><button data-look="snow" aria-pressed="false">Snow</button>
   <select id="qual" aria-label="Quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select>
-  <span id="fpsN"></span><span style="font-size:12px;color:#94A3B8;padding-right:6px">Assists <b id="assists" style="color:#fff">0</b> · best <b id="best" style="color:#fff">0</b></span><button id="mute" aria-label="Sound on or off" aria-pressed="false">🔊</button>
+  <span id="fpsN"></span><span style="font-size:12px;color:#94A3B8;padding-right:6px">Score <b id="score" style="color:#fff">0</b> · best <b id="best" style="color:#fff">0</b></span><span id="risk" title="Avalanche danger (1-5)">Avalanche 1</span><button id="mapBtn" aria-pressed="false" title="Resort map (M)">Map</button><button id="mute" aria-label="Sound on or off" aria-pressed="false">🔊</button>
  </div>
 </div>
+<div id="missions" class="glass" aria-live="polite"></div>
+<div id="nav" class="glass" hidden><span id="navA">▲</span><span id="navT"></span></div>
+<div id="mapWrap" hidden><canvas id="map" aria-label="Resort map"></canvas><button id="mapX" class="glass" aria-label="Close map">✕</button></div>
 <button id="install" class="glass" hidden>Install app</button>
 <div id="isoCtl" class="glass"><button id="rotL" aria-label="Rotate left">⟲</button><button id="rotR" aria-label="Rotate right">⟳</button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
-<div id="hint" class="glass"><span class="long">Drag to pan · scroll/pinch to zoom · Q/E or right-drag to rotate · tap a guest, then “Ride as”</span><span class="short">Tap a guest to ride as them</span></div>
+<div id="hint" class="glass"><span class="long">Drag to pan · scroll/pinch to zoom · Q/E or right-drag to rotate · tap a guest, then “Ride as” · M map</span><span class="short">Tap a guest to ride as them</span></div>
 <div id="card" class="glass" hidden><button id="cardX" aria-label="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardSkill"></span><button id="cardGo">Ride as this guest</button></div>
 <div id="toast" class="glass"></div>
 <div id="fpsHud">
  <div id="who" class="glass">Riding as <span id="whoN"></span></div>
  <button id="bLeave">Leave · Esc</button>
+ <button id="bMap" class="glass">Map</button>
  <div id="speedo" class="glass"><span id="spd">0</span><span style="color:#CBD5E1">km/h</span></div>
  <button id="bAct" hidden>E · <span id="actLbl"></span></button>
- <div id="keys" class="glass">A/D steer · W push · S brake<br>Drag to look · E interact · Esc leave</div>
- <div id="touch"><div id="joy" aria-label="Steer and brake"><div id="knob"></div></div><div id="tbtns"><button id="bPush">Push</button><button id="bBrake">Brake</button></div></div>
+ <div id="keys" class="glass">A/D steer · W push · S brake<br>Drag to look · E interact · M map · Esc leave</div>
+ <div id="touch"><div id="joy" aria-label="Steer left and right"><span aria-hidden="true">◀</span><span aria-hidden="true">▶</span><div id="knob"></div></div><div id="tbtns"><button id="bPush">Push</button><button id="bBrake">Brake</button></div></div>
 </div>
 <div id="loading">Building the mountain…</div>
 <script src="/game.js"></script>
+<script src="/missions.js"></script>
+<script src="/map.js"></script>
 <script type="module" src="/app.js"></script>
 
 </body></html>

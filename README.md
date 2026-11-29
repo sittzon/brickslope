@@ -1,9 +1,21 @@
 # Brickslope
 
-A brick ski resort you can play in any modern browser and install as an app: two peaks, three chairlifts (Summit
-Express, East Peak, West Bowl), nine runs from green to black plus an off-piste line, and 180 guests skiing, queueing,
-riding and taking breaks at the lodge. Tap a guest to ride as them, and help fallen skiers back on their feet. Your
-best number of assists is saved on the device.
+A brick ski resort you can play in any modern browser and install as an app.
+
+- **Four peaks**: Brick Summit, East Peak, North Peak and the Sentinel.
+- **Five lifts of four kinds**: Summit Express and East Peak lift (four-seat chairs), West Bowl double (two-seat chair),
+  North Gondola (six-seat cabins) and Shoulder T-bar.
+- **Twelve runs** from green to black, and **four off-piste lines**, with trail-map boards at every lift station.
+- **180 guests** skiing, queueing, riding and taking breaks at the lodge.
+- **Missions**: dig out a stuck snowmobile, catch a pickpocket from their description, find a lost child, and help
+  fallen skiers. Ride as any guest and press E (A on a pad) at the target.
+- **Avalanches**: the danger level (1-5) rises while people ski off-piste, faster in snowfall. Place control charges
+  to release a slope safely, or, when one releases on its own, follow the beacons and dig out the buried skiers
+  before time runs out.
+- **Resort map**: an overlay of the whole resort with lifts, runs, peaks, guests, missions and danger zones (Map, M,
+  or View on a pad). In the overview, click it to look there.
+
+Your best score is saved on the device.
 
 Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as a git subtree:
 
@@ -11,7 +23,8 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
   worker's version is a hash of every file, so each deploy updates installed copies and the game plays offline.
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, crash, rescue chime, lift clack) and `input/devices.js` (gamepad).
-- **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation.
+- **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/missions.js` the missions and
+  avalanches; `public/map.js` the resort map.
 
 ## Run
 
@@ -38,8 +51,8 @@ TLS reverse proxy when you host it.
 
 | | Keyboard / mouse | Touch | Gamepad |
 |---|---|---|---|
-| Map | drag to pan, wheel zoom, Q/E rotate, click a guest | drag, pinch, tap a guest | left stick pan, right stick turn/zoom, A ride, Y find a fallen guest |
-| Riding | A/D steer, W push, S brake, E interact, Esc leave | stick, Push, Brake | left stick, RT push, LT brake, A interact, B leave |
+| Overview | drag to pan, wheel zoom, Q/E rotate, click a guest, M map | drag, pinch and twist, tap a guest | left stick pan, right stick turn/zoom, A ride, Y find a fallen guest, View map |
+| Riding | A/D steer, W push, S brake, E interact, M map, Esc leave | stick, Push, Brake, Map | left stick, RT push, LT brake, A interact, B leave, View map |
 
 ## fieldkit subtree
 
