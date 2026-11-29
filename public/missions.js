@@ -2,10 +2,15 @@
 // big button on a touch screen) near the target. Each one gives stars.
 //   snowmobile   a patrol snowmobile is stuck beside a run: dig it out
 //   lostkid      a child from the ski school is lost near a run: find them and walk them back
-//   seek         hide and seek: find the guest wearing the golden crown
+//   seek         hide and seek: a guest in a golden crown hides beside a run; find them
 //   slide        a little snow slide on an off-piste line has caught some skiers: dig them out (no timer)
+//
+// Shared when playing together. A mission is a plan (a small object: the kind, the places, the guests by number)
+// that every device builds into the same mission, and parts (one per thing to do: a skier to dig out) done in any
+// order. One device plans (the leader: the player with the lowest id, or this device alone); the server keeps the
+// plans and which parts are done; whoever does a part gets the stars, and the others see it done.
 // Classic script, loaded after game.js: it uses the game's globals (G, hAt, figure, toast, ...) and TOYS.give.
-// game.js calls MISSIONS.update(dt), MISSIONS.draw(), MISSIONS.nearby(g) and MISSIONS.hud().
+// game.js calls MISSIONS.update(dt), MISSIONS.draw(), MISSIONS.nearby(g) and MISSIONS.hud(); net.js MISSIONS.sync().
 'use strict';
 const MISSIONS = (() => {
   const KIDS = ['Elsa', 'Tom', 'Liv', 'Max', 'Ebba', 'Noah', 'Alva', 'Leo'];
@@ -21,13 +26,16 @@ const MISSIONS = (() => {
     slides: [],        // slides in motion
     tracked: null,     // the mission the arrow points to
     completed: 0,
+    gone: new Set(),   // ids finished here: not built again from a late snapshot
   };
-  let uid = 1;
 
   // ---------- helpers ----------
   const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const P3 = (x, z) => [x, hAt(x, z), z];
   const rnd = Math.random;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  // add a kind's parts to a mission, getters kept as getters (Object.assign would read them once)
+  const extend = (m, src) => Object.defineProperties(m, Object.getOwnPropertyDescriptors(src));
   const award = (stars, msg, pos) => TOYS.give(stars, msg, pos);
   // a spot on open snow beside a run: piste index, how far along (0..1), which side
   function spotBeside(pi, t, side, extra = 2.5) {
@@ -56,143 +64,174 @@ const MISSIONS = (() => {
     return P3(x, z);
   }
 
-  // ---------- mission kinds ----------
-  function snowmobileMission() {
-    const s = randomSpot(3);
-    const m = {
-      id: uid++, kind: 'snowmobile', icon: '🚨', get title() { return tr('Stuck snowmobile'); }, target: s.p,
-      yaw: s.yaw + 1.2, driving: 0, done: false,
-      nearby(g) { return !this.done && dist2(g.pos, this.target) < 3.4 ? { label: tr('⛏️ Dig it out'), run: () => this.finish() } : null; },
-      finish() { this.done = true; this.driving = 0.001; award(5, tr('The snowmobile is free!'), this.target); emit('mission', this.target); },
-      update(dt) {
-        if (!this.driving) return true;
-        this.driving += dt;
-        const k = Math.min(1, this.driving / 9), p = [this.target[0] + (PATROL[0] - this.target[0]) * k, 0, this.target[2] + (PATROL[2] - this.target[2]) * k];
-        this.pos = P3(p[0], p[2]); this.yaw = Math.atan2(PATROL[0] - this.target[0], PATROL[2] - this.target[2]);
-        return this.driving < 9;
-      },
-      draw() {
-        const p = this.pos || [this.target[0], this.target[1] - (this.done ? 0 : 0.28), this.target[2]];
-        snowmobile(p, this.yaw);
-        if (!this.done) {
-          // the driver waves; snow piled round the skids
-          const wave = Math.sin(G.t * 6) * 0.6;
-          figure(add(this.target, [Math.cos(this.yaw) * 1.3, 0, -Math.sin(this.yaw) * 1.3]), this.yaw + 2.6, { jacket: C.red, cross: true, helmet: C.white, head: 'helmet', arms: [[-2.6 + wave, .3], [-.2, .2]] });
-          const sr = mulberry32(this.id * 97);
-          for (let i = 0; i < 14; i++) { const s = .25 + sr() * .3; W.sph(add(p, [(sr() - .5) * 2.2, .1, (sr() - .5) * 2.2]), [s, s * .6, s], C.white, MAT(.2), I3, false); }
-          beacon(this.target, C.orange);
-        } else figure(add(p, [0, .35, 0]), this.yaw, { pose: 'sit', jacket: C.red, cross: true, helmet: C.white, head: 'helmet' });
-      },
-    };
-    return m;
-  }
+  // ---------- mission kinds: plan (random choices, on one device) and build (the same on every device) ----------
+  // A built mission: { id, kind, plan, parts, mask, icon, title, target, nearby(g), part(i, mine), update(dt), draw(),
+  // release() }. part(i, mine) does part i (mine: this player did it, so the stars are theirs); it runs once per part.
+  const PLANS = {
+    snowmobile() { const s = randomSpot(3); return { k: 'snowmobile', x: r2(s.p[0]), z: r2(s.p[2]), y: r2(s.yaw + 1.2) }; },
+    lostkid() {
+      const s = randomSpot(1.5), ang = rnd() * 6.28, r = 3 + rnd() * 6;
+      let kx = s.p[0] + Math.cos(ang) * r, kz = s.p[2] + Math.sin(ang) * r;
+      if (treeHit(kx, kz)) { kx = s.p[0]; kz = s.p[2]; }
+      return { k: 'lostkid', x: r2(s.p[0]), z: r2(s.p[2]), kx: r2(kx), kz: r2(kz), ky: r2(rnd() * 6.28), n: Math.floor(rnd() * KIDS.length), c: Math.floor(rnd() * JACK.length) };
+    },
+    seek() {
+      const pool = G.guests.filter((g) => g.id < G.crowd && !g.ctrl && !g.remote && !g.hiding && (g.state === 'ski' || g.state === 'queue' || g.state === 'toPiste'));
+      if (!pool.length) return null;
+      const who = pool[Math.floor(rnd() * pool.length)], s = randomSpot(4);
+      return { k: 'seek', g: who.id, x: r2(s.p[0]), z: r2(s.p[2]), y: r2(s.yaw + Math.PI / 2) };
+    },
+    slide() {
+      const zi = busiestZone(), z = ZONES[zi], P = offPath(z.oi);
+      let pool = G.guests.filter((g) => !g.ctrl && !g.remote && !g.hiding && g.state === 'ski' && G.paths[g.path] === P && g.d / P.len < z.f1 + 0.1).slice(0, 2);
+      if (!pool.length) pool = G.guests.filter((g) => g.id < G.crowd && !g.ctrl && !g.remote && !g.hiding && g.state === 'ski').slice(0, 1 + Math.floor(rnd() * 2));
+      if (!pool.length) return null;
+      return { k: 'slide', z: zi, v: pool.map((g) => { const p = pointOn(P, z.f0 + (z.f1 - z.f0) * (0.55 + 0.4 * rnd()), (rnd() - .5) * P.w * 2.5); return [g.id, r2(p[0]), r2(p[2])]; }) };
+    },
+  };
 
-  // hide and seek: one guest puts on a golden crown; find them while riding as someone else
-  function seekMission() {
-    const pool = G.guests.filter((g) => !g.ctrl && !g.remote && !g.hiding && (g.state === 'ski' || g.state === 'queue' || g.state === 'lift'));
-    if (!pool.length) return null;
-    const who = pool[Math.floor(rnd() * pool.length)], saved = who.app.hat ?? null;
-    who.app.hat = 'crown'; who.hiding = true;
-    const m = {
-      id: uid++, kind: 'seek', icon: '👑', get title() { return tr('Find {name}', { name: who.name }); }, who, done: false, swatch: who.app.jacket,
-      get target() { return this.done ? null : who.pos; },
-      nearby(g) {
-        if (this.done || who.state === 'inside' || who.state === 'lift') return null;
-        return dist2(g.pos, who.pos) < 3 ? { label: tr('🙌 Found {name}!', { name: who.name }), run: () => this.finish() } : null;
-      },
-      finish() {
-        this.done = true; who.hiding = false; who.app.hat = saved; who.waveT = 3; who.cheerT = 0;
-        award(5, tr('You found {name}!', { name: who.name }), who.pos); emit('catch', who.pos);
-      },
-      update() { return !this.done; },
-      draw() {},
-    };
-    return m;
-  }
+  // a guest a mission needs, unless this device's player (or a friend) is riding it
+  const free = (g) => g && !g.ctrl && !g.remote && G.sel !== g;
+  function place(g, x, z, state) { unqueue(g); if (g.chair) { g.chair.riders = g.chair.riders.filter((o) => o !== g); g.chair = null; } g.toy = null; g.state = state; g.pos = P3(x, z); }
 
-  function lostKidMission() {
-    const s = randomSpot(1.5), name = KIDS[Math.floor(rnd() * KIDS.length)];
-    const ang = rnd() * 6.28, r = 3 + rnd() * 6;
-    const kid = { pos: P3(s.p[0] + Math.cos(ang) * r, s.p[2] + Math.sin(ang) * r), yaw: rnd() * 6.28, app: { jacket: JACK[Math.floor(rnd() * JACK.length)], beanie: C.yellow, head: 'beanie' } };
-    if (treeHit(kid.pos[0], kid.pos[2])) kid.pos = s.p;
-    const m = {
-      id: uid++, kind: 'lostkid', icon: '🧒', get title() { return tr('Find {name}', { name }); }, target: s.p, fuzzy: 12, kid, done: false, walking: false,
-      nearby(g) { return !this.done && dist2(g.pos, kid.pos) < 2.6 ? { label: tr('🤝 Take {name} back', { name }), run: () => this.finish() } : null; },
-      finish() { this.done = true; this.walking = true; award(5, tr('{name} is going back to ski school.', { name }), kid.pos); emit('mission', kid.pos); },
-      update(dt) {
-        if (!this.walking) return true;
-        const d = [SCHOOL[0] - kid.pos[0], SCHOOL[2] - kid.pos[2]], l = Math.hypot(d[0], d[1]);
-        if (l < 0.5) return false;
-        const st = Math.min(l, 2.2 * dt); kid.pos = P3(kid.pos[0] + d[0] / l * st, kid.pos[2] + d[1] / l * st); kid.yaw = Math.atan2(d[0], d[1]);
-        return true;
-      },
-      draw() {
-        const bob = this.walking ? Math.abs(Math.sin(G.t * 8)) * .04 : Math.abs(Math.sin(G.t * 3)) * .03;
-        figure(add(kid.pos, [0, bob, 0]), kid.yaw, Object.assign({ scale: .6, arms: this.walking ? undefined : [[-.4, .2], [-2.4, .2]] }, kid.app));
-      },
-    };
-    return m;
+  const BUILD = {
+    snowmobile(pl, m) {
+      const target = P3(pl.x, pl.z);
+      return extend(m, {
+        icon: '🚨', get title() { return tr('Stuck snowmobile'); }, target, yaw: pl.y, driving: 0,
+        nearby(g) { return !this.mask && dist2(g.pos, target) < 3.4 ? { label: tr('⛏️ Dig it out'), part: 0 } : null; },
+        part(i, mine) { this.driving = 0.001; if (mine) award(5, tr('The snowmobile is free!'), target); emit('mission', target); },
+        update(dt) {
+          if (!this.driving) return true;
+          this.driving += dt;
+          const k = Math.min(1, this.driving / 9), p = [target[0] + (PATROL[0] - target[0]) * k, 0, target[2] + (PATROL[2] - target[2]) * k];
+          this.pos = P3(p[0], p[2]); this.yaw = Math.atan2(PATROL[0] - target[0], PATROL[2] - target[2]);
+          return this.driving < 9;
+        },
+        draw() {
+          const p = this.pos || [target[0], target[1] - (this.mask ? 0 : 0.28), target[2]];
+          snowmobile(p, this.yaw);
+          if (!this.mask) {
+            // the driver waves; snow piled round the skids
+            const wave = Math.sin(G.t * 6) * 0.6;
+            figure(add(target, [Math.cos(this.yaw) * 1.3, 0, -Math.sin(this.yaw) * 1.3]), this.yaw + 2.6, { jacket: C.red, cross: true, helmet: C.white, head: 'helmet', arms: [[-2.6 + wave, .3], [-.2, .2]] });
+            const sr = mulberry32(this.id * 97);
+            for (let i = 0; i < 14; i++) { const s = .25 + sr() * .3; W.sph(add(p, [(sr() - .5) * 2.2, .1, (sr() - .5) * 2.2]), [s, s * .6, s], C.white, MAT(.2), I3, false); }
+            beacon(target, C.orange);
+          } else figure(add(p, [0, .35, 0]), this.yaw, { pose: 'sit', jacket: C.red, cross: true, helmet: C.white, head: 'helmet' });
+        },
+      });
+    },
+    lostkid(pl, m) {
+      const name = KIDS[pl.n % KIDS.length];
+      const kid = { pos: P3(pl.kx, pl.kz), yaw: pl.ky, app: { jacket: JACK[pl.c % JACK.length], beanie: C.yellow, head: 'beanie', pants: C.black, skin: SKIN[1] } };
+      return extend(m, {
+        icon: '🧒', get title() { return tr('Find {name}', { name }); }, target: P3(pl.x, pl.z), fuzzy: 12, kid, walking: false,
+        nearby(g) { return !this.mask && dist2(g.pos, kid.pos) < 2.6 ? { label: tr('🤝 Take {name} back', { name }), part: 0 } : null; },
+        part(i, mine) { this.walking = true; if (mine) award(5, tr('{name} is going back to ski school.', { name }), kid.pos); emit('mission', kid.pos); },
+        update(dt) {
+          if (!this.walking) return true;
+          const d = [SCHOOL[0] - kid.pos[0], SCHOOL[2] - kid.pos[2]], l = Math.hypot(d[0], d[1]);
+          if (l < 0.5) return false;
+          const st = Math.min(l, 2.2 * dt); kid.pos = P3(kid.pos[0] + d[0] / l * st, kid.pos[2] + d[1] / l * st); kid.yaw = Math.atan2(d[0], d[1]);
+          return true;
+        },
+        draw() {
+          const bob = this.walking ? Math.abs(Math.sin(G.t * 8)) * .04 : Math.abs(Math.sin(G.t * 3)) * .03;
+          figure(add(kid.pos, [0, bob, 0]), kid.yaw, Object.assign({ scale: .6, arms: this.walking ? undefined : [[-.4, .2], [-2.4, .2]] }, kid.app));
+        },
+      });
+    },
+    // hide and seek: the guest puts on a golden crown and hides beside a run (in the same spot on every device)
+    seek(pl, m) {
+      const who = G.guests[pl.g];
+      if (!who) return null;
+      const saved = who.app.hat ?? null;
+      if (free(who)) { place(who, pl.x, pl.z, 'hidden'); who.yaw = pl.y; }
+      who.app.hat = 'crown'; who.hiding = true;
+      const spot = P3(pl.x, pl.z);
+      return extend(m, {
+        icon: '👑', get title() { return tr('Find {name}', { name: who.name }); }, who, swatch: who.app.jacket,
+        get target() { return this.mask ? null : spot; },
+        nearby(g) { return !this.mask && g !== who && dist2(g.pos, spot) < 3 ? { label: tr('🙌 Found {name}!', { name: who.name }), part: 0 } : null; },
+        part(i, mine) { this.release(); who.waveT = 3; if (mine) award(5, tr('You found {name}!', { name: who.name }), who.pos); emit('catch', who.pos); },
+        update() {
+          if (who.state === 'hidden') { who.arms = Math.sin(G.t * 1.3 + who.id) > 0.6 ? [[-2.9, .4], [-.3, .15]] : [[-.3, .15], [-.3, .15]]; }   // peeking out, now and then
+          return !this.mask;
+        },
+        draw() {},
+        release() { if (!who.hiding) return; who.hiding = false; who.app.hat = saved; who.arms = null; if (who.state === 'hidden') joinQueue(who, nearestLift(who.pos)); },
+      });
+    },
+    // a snow slide: one or two skiers end up stuck in the snow, waving a hand; dig them out, no hurry
+    slide(pl, m) {
+      const z = ZONES[pl.z] || ZONES[0], P = offPath(z.oi);
+      const victims = pl.v.map(([id, x, vz]) => ({ g: G.guests[id], x, z: vz })).filter((v) => v.g);
+      for (const v of victims) if (free(v.g)) { place(v.g, v.x, v.z, 'buried'); v.g.buriedYaw = rnd() * 6.28; }
+      startSlide(z, true);
+      P.closed = G.t + 300;
+      const n = victims.length;
+      if (m.fresh) { toast(`❄️ ${tr('Snow slide!')} ${tr(n > 1 ? 'Dig out {n} friends' : 'Dig out {n} friend', { n })}`); emit('avalanche', pointOn(P, z.f0)); }
+      return extend(m, {
+        icon: '❄️', get title() { return tr('Snow slide!'); }, victims, age: 0,
+        get target() { const v = victims.find((v, i) => !(this.mask & (1 << i))); return v ? P3(v.x, v.z) : null; },
+        nearby(g) {
+          const i = victims.findIndex((v, i) => !(this.mask & (1 << i)) && dist2(g.pos, [v.x, 0, v.z]) < 2.6);
+          return i >= 0 ? { label: tr('⛏️ Dig out {name}', { name: victims[i].g.name }), part: i } : null;
+        },
+        part(i, mine) {
+          const v = victims[i].g;
+          if (v.state === 'buried') walkTo(v, PATROL, () => { v.state = 'toLodge'; });
+          v.waveT = 3; emit('dig', [victims[i].x, 0, victims[i].z]);
+          if (!mine) return;
+          if (this.done) award(5, tr('Everyone is out. Hooray!'), v.pos);
+          else award(3, tr('{name} is out!', { name: v.name }), v.pos);
+        },
+        update(dt) {
+          if (this.done) return false;
+          // alone and nobody came for a long while: the ski patrol digs them out, quietly (together, the server ends it)
+          if (!NET.online && (this.age += dt) > 420) { this.release(); return false; }
+          return true;
+        },
+        draw() {
+          victims.forEach((v, i) => {
+            if (this.mask & (1 << i)) return;
+            const p = P3(v.x, v.z), w = Math.sin(G.t * 6) * .15, A = v.g.app;
+            beacon(p, C.azure);
+            // a waving hand and a ski pole sticking out of the snow
+            wbeam(add(p, [.2, 0, 0]), add(p, [.35, .9, .2]), .035, C.dgrey, MAT(.9), 'cyl');
+            W.sph(add(p, [-.2 + w, .25, 0]), [.16, .16, .16], A.glove || C.black, MAT(.6));
+            W.box(add(p, [-.2, .06, -.1]), [.14, .26, .14], A.jacket, MAT(.6));
+          });
+        },
+        release() { for (const v of victims) if (v.g.state === 'buried') walkTo(v.g, PATROL, () => { v.g.state = 'toLodge'; }); },
+      });
+    },
+  };
+
+  // a mission from its plan; fresh: it is new (not one a late joiner catches up on), so it is announced
+  function build(id, plan, fresh) {
+    const m = { id, kind: plan.k, plan, mask: 0, fresh, release() {}, get parts() { return this.plan.k === 'slide' ? this.plan.v.length : 1; }, get done() { return this.mask === (1 << this.parts) - 1; } };
+    return BUILD[plan.k] ? BUILD[plan.k](plan, m) : null;
+  }
+  // do part i: here at once, and on the others through the server
+  function doPart(m, i, mine) {
+    if (m.mask & (1 << i)) return;
+    m.mask |= 1 << i;
+    m.part(i, mine);
+    if (mine) NET.missionDo(m.id, i);
   }
 
   // where slides happen: the upper part of each off-piste line (fractions along it)
   const ZONES = [{ oi: 0, f0: 0.06, f1: 0.5 }, { oi: 1, f0: 0.04, f1: 0.45 }, { oi: 2, f0: 0.05, f1: 0.5 }, { oi: 3, f0: 0.05, f1: 0.45 }];
   function busiestZone() {
-    let best = ZONES[0], bn = -1;
-    for (const z of ZONES) { const P = offPath(z.oi); const n = G.guests.filter((g) => g.state === 'ski' && G.paths[g.path] === P).length + rnd() * 2; if (n > bn) { bn = n; best = z; } }
+    let best = 0, bn = -1;
+    ZONES.forEach((z, i) => { const P = offPath(z.oi); const n = G.guests.filter((g) => g.state === 'ski' && G.paths[g.path] === P).length + rnd() * 2; if (n > bn) { bn = n; best = i; } });
     return best;
   }
 
-  // a snow slide: one or two skiers end up stuck in the snow, waving a hand; dig them out, no hurry
-  function slideMission(z) {
-    const P = offPath(z.oi);
-    startSlide(z, true);
-    let victims = G.guests.filter((g) => !g.ctrl && !g.remote && !g.hiding && g.state === 'ski' && G.paths[g.path] === P && g.d / P.len < z.f1 + 0.1).slice(0, 2);
-    if (!victims.length) victims = G.guests.filter((g) => !g.ctrl && !g.remote && !g.hiding && g.state === 'ski').slice(0, 1 + Math.floor(rnd() * 2));
-    victims.forEach((g) => {
-      unqueue(g); g.state = 'buried';
-      g.pos = pointOn(P, z.f0 + (z.f1 - z.f0) * (0.55 + 0.4 * rnd()), (rnd() - .5) * P.w * 2.5);
-      g.buriedYaw = rnd() * 6.28;
-    });
-    P.closed = G.t + 300;
-    const n = victims.length;
-    const m = {
-      id: uid++, kind: 'slide', icon: '❄️', get title() { return tr('Snow slide!'); }, zone: z, victims, age: 0, done: false,
-      get target() { const v = victims.find((g) => g.state === 'buried'); return v ? v.pos : null; },
-      nearby(g) {
-        const v = victims.find((x) => x.state === 'buried' && dist2(g.pos, x.pos) < 2.6);
-        return v ? { label: tr('⛏️ Dig out {name}', { name: v.name }), run: () => this.dig(v) } : null;
-      },
-      dig(v) {
-        walkTo(v, PATROL, () => { v.state = 'toLodge'; });
-        v.waveT = 3; emit('dig', v.pos);
-        const left = victims.filter((x) => x.state === 'buried').length;
-        if (left) award(3, tr('{name} is out!', { name: v.name }), v.pos);
-        else { this.done = true; award(5, tr('Everyone is out. Hooray!'), v.pos); }
-      },
-      update(dt) {
-        if (this.done) return false;
-        // nobody came for a long while: the ski patrol digs them out, quietly
-        if ((this.age += dt) > 420) { for (const v of victims) if (v.state === 'buried') walkTo(v, PATROL, () => { v.state = 'toLodge'; }); return false; }
-        return true;
-      },
-      draw() {
-        for (const v of victims) if (v.state === 'buried') {
-          beacon(v.pos, C.azure);
-          // a waving hand and a ski pole sticking out of the snow
-          const w = Math.sin(G.t * 6) * .15;
-          wbeam(add(v.pos, [.2, 0, 0]), add(v.pos, [.35, .9, .2]), .035, C.dgrey, MAT(.9), 'cyl');
-          W.sph(add(v.pos, [-.2 + w, .25, 0]), [.16, .16, .16], v.app.glove || C.black, MAT(.6));
-          W.box(add(v.pos, [-.2, .06, -.1]), [.14, .26, .14], v.app.jacket, MAT(.6));
-        }
-      },
-    };
-    toast(`❄️ ${tr('Snow slide!')} ${tr(n > 1 ? 'Dig out {n} friends' : 'Dig out {n} friend', { n })}`);
-    emit('avalanche', pointOn(P, z.f0));
-    return m;
-  }
-
   // ---------- avalanches in motion ----------
-  function startSlide(z, big) {
+  function startSlide(z, big) {   // (z: a zone)
     const P = offPath(z.oi), f1 = big ? z.f1 : z.f0 + (z.f1 - z.f0) * 0.6;
     const chunks = [], sr = mulberry32((G.t * 1000) | 0);
     for (let i = 0; i < (big ? 170 : 90); i++) {
@@ -211,18 +250,33 @@ const MISSIONS = (() => {
   }
 
   // ---------- public ----------
+  // a new mission from a plan: alone it starts here; together the server hands it to everyone (this one too)
+  let uid = 100000;   // (alone; the server numbers shared ones from 1, so the two never meet)
+  function launch(plan) {
+    if (!plan) return;
+    if (NET.mission(plan)) return;
+    addMission(build(uid++, plan, true));
+  }
+  function addMission(m) {
+    if (!m) return;
+    M.list.push(m);
+    if (m.fresh && m.kind !== 'slide') { toast(`${m.icon} ${m.title}`); emit('newmission', null); }
+  }
+  function finish(m) { M.list.splice(M.list.indexOf(m), 1); M.gone.add(m.id); M.completed++; }
+
   function update(dt) {
-    // now and then a slide comes down an off-piste line (more often while it snows)
-    const slideOn = M.list.some((m) => m.kind === 'slide');
-    if (!slideOn && (M.nextSlide -= dt * (G.lookName === 'snow' ? 2 : 1)) <= 0) { M.list.push(slideMission(busiestZone())); M.nextSlide = 180 + rnd() * 180; }
-    // one other mission at a time
-    if (!M.list.some((m) => ['snowmobile', 'seek', 'lostkid'].includes(m.kind)) && (M.nextSide -= dt) <= 0) {
-      const kinds = [snowmobileMission, seekMission, lostKidMission];
-      const m = kinds[Math.floor(rnd() * kinds.length)]();
-      if (m) { M.list.push(m); toast(`${m.icon} ${m.title}`); emit('newmission', null); }
-      M.nextSide = 20 + rnd() * 25;
+    // only one device plans: alone, this one; together, the leader
+    if (NET.leader()) {
+      // now and then a slide comes down an off-piste line (more often while it snows)
+      if (!M.list.some((m) => m.kind === 'slide') && (M.nextSlide -= dt * (G.lookName === 'snow' ? 2 : 1)) <= 0) { launch(PLANS.slide()); M.nextSlide = 180 + rnd() * 180; }
+      // one other mission at a time
+      if (!M.list.some((m) => m.kind !== 'slide' && !m.done) && (M.nextSide -= dt) <= 0) {
+        const kinds = ['snowmobile', 'seek', 'lostkid'];
+        launch(PLANS[kinds[Math.floor(rnd() * kinds.length)]]());
+        M.nextSide = 20 + rnd() * 25;
+      }
     }
-    for (const m of M.list.slice()) if (!m.update(dt)) { M.list.splice(M.list.indexOf(m), 1); M.completed++; }
+    for (const m of M.list.slice()) if (!m.update(dt)) finish(m);
     if (M.tracked && !M.list.includes(M.tracked)) M.tracked = null;
     // guests walking on a script
     for (const g of G.guests) if (g.state === 'scripted' && g.script) {
@@ -251,7 +305,29 @@ const MISSIONS = (() => {
     }
   }
 
-  function nearby(g) { for (const m of M.list) { const a = m.nearby(g); if (a) return Object.assign({ type: 'mission' }, a); } return null; }
+  function nearby(g) {
+    for (const m of M.list) { const a = m.nearby(g); if (a) return { type: 'mission', label: a.label, run: () => doPart(m, a.part, true) }; }
+    return null;
+  }
+
+  // ---------- playing together ----------
+  // the server's missions: list [{ id, plan, mask }]; first: the first snapshot after joining (nothing announced)
+  function sync(list, first) {
+    const ids = new Set(list.map((s) => s.id));
+    for (const s of list) {
+      if (M.gone.has(s.id)) continue;
+      let m = M.list.find((x) => x.id === s.id);
+      if (!m) { m = build(s.id, s.plan, !first); if (!m) { M.gone.add(s.id); continue; } addMission(m); }
+      for (let i = 0; i < m.parts; i++) if ((s.mask & (1 << i)) && !(m.mask & (1 << i))) doPart(m, i, false);
+    }
+    // gone from the server (finished, or too old): gone here too
+    for (const m of M.list.slice()) if (!ids.has(m.id)) { m.release(); finish(m); }
+  }
+  // joining (or leaving) a shared resort: this device's own missions end, the shared ones take over
+  function reset() {
+    for (const m of M.list) m.release();
+    M.list.length = 0; M.gone.clear(); M.tracked = null; M.nextSide = 8;
+  }
 
   // the mission cards and the arrow
   let hudT = 0, lastHtml = '';
@@ -308,9 +384,6 @@ const MISSIONS = (() => {
   addEventListener('DOMContentLoaded', () => document.getElementById('missions').addEventListener('click', onPanelClick));
 
   // start a mission now (from the console: MISSIONS.start('slide'))
-  function start(kind) {
-    const make = { snowmobile: snowmobileMission, seek: seekMission, lostkid: lostKidMission, slide: () => slideMission(busiestZone()) }[kind];
-    const m = make && make(); if (m) M.list.push(m); return m;
-  }
-  return { state: M, update, draw, nearby, hud, start, zones: ZONES };
+  function start(kind) { const plan = PLANS[kind] && PLANS[kind](); launch(plan); return plan; }
+  return { state: M, update, draw, nearby, hud, start, sync, reset, zones: ZONES };
 })();

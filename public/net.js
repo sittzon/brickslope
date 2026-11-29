@@ -2,15 +2,15 @@
 // (reconnect with backoff, resume by token, clock sync, delta snapshots rebuilt and confirmed). The messages are in
 // /shared/protocol.js.
 //
-// Shared: toys, weather, fireworks, and each player's skier (sent from here ~15 times a second, drawn for the
-// others between two snapshots, a little in the past, so it moves smoothly). Not shared: the other guests and the
-// missions; every device runs its own.
+// Shared: toys, weather, fireworks, missions, and each player's skier (sent from here ~15 times a second, drawn for
+// the others between two snapshots, a little in the past, so it moves smoothly). Not shared: the other guests; every
+// device runs its own. The player with the lowest id plans the missions for everyone (missions.js).
 //
 // It fills in game.js's NET (toy, fireworks, weather) while connected; without a server (a plain static host, or
 // offline) the page never connects and the game plays alone, as before.
 import { Connection } from '/fieldkit/client/connection.js';
 import { Writer } from '/fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, ANIMALS, COLORS, TOY_KINDS, WEATHERS, HATS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, readSnapshot } from '/shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, ANIMALS, COLORS, TOY_KINDS, WEATHERS, HATS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
 
 const $ = (id) => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -30,13 +30,14 @@ class ResortNet extends Connection {
         if (kind === E.FIREWORKS) this.h.fireworks([r.pos(), r.pos(), r.pos()], r.u8());
         else if (kind === E.TAKEN) this.h.taken(r.u16());
         else if (kind === E.JOINED || kind === E.LEFT) this.h.joined(kind === E.JOINED, r.u8());
+        else if (kind === E.MISSION_DO) { r.u16(); r.u8(); this.h.helped(r.u8()); }
       }
     } else if (type === S.KICK) { this.h.kicked(r.str()); this.fail(); }
   }
 }
 
 export function startNet() {
-  let me = { id: 0, slot: -1 }, last = null, sendT = 0, weatherHeld = 0, toysHeld = 0;
+  let me = { id: 0, slot: -1 }, last = null, sendT = 0, weatherHeld = 0, toysHeld = 0, firstMissions = true;
   const riders = new Map();   // player id -> the guest they ride here
 
   const net = new ResortNet({
@@ -44,6 +45,7 @@ export function startNet() {
     welcome: (w) => {
       me = { id: w.id, slot: w.slot };
       NET.online = true;
+      MISSIONS.reset(); firstMissions = true;   // the shared missions take over from this device's own
       toast(`${ANIMALS[w.slot]} ${tr('You are {animal}', { animal: ANIMALS[w.slot] })}`);
       // a server that never had toys gets this device's (and the snow isn't emptied while they are on their way)
       if (w.fresh) toysHeld = performance.now() + 2000;
@@ -55,10 +57,12 @@ export function startNet() {
       last = snap;
       if (snap.toys.length || performance.now() > toysHeld) TOYS.sync(snap.toys.map((t) => ({ id: t.id, kind: TOY_KINDS[t.kind], x: t.x, z: t.z, yaw: t.yaw, col: JACK[t.col] || JACK[0] })));
       if (performance.now() > weatherHeld && WEATHERS[snap.weather] !== G.lookName) setWeather(WEATHERS[snap.weather], false);
+      MISSIONS.sync(snap.missions, firstMissions); firstMissions = false;
       showFriends(snap);
     },
     fireworks: (p, n) => TOYS.show(p, n),
     taken: (guest) => { if (G.sel && G.sel.id === guest && (G.mode === 'fps' || G.mode === 'enter')) { leave(); toast(tr("That's {friend}'s skier!", { friend: friendOn(guest) || '🙂' })); } },
+    helped: (slot) => { if (slot !== me.slot) toast(`${ANIMALS[slot]} ${tr('helped!')}`); },
     joined: (yes, slot) => { if (slot !== me.slot) toast(tr(yes ? '{animal} joined!' : '{animal} left', { animal: ANIMALS[slot] })); },
     kicked: () => { NET.online = false; showState('alone'); },
     disconnected: () => { NET.online = false; release(); },
@@ -69,6 +73,10 @@ export function startNet() {
   NET.fireworks = (p, n) => { if (!NET.online) return false; net.send(fireworksMessage(p[0], p[1], p[2], n)); return true; };
   NET.weather = (w) => { if (!NET.online) return; weatherHeld = performance.now() + 1500; net.send(weatherMessage(Math.max(0, WEATHERS.indexOf(w)))); };
   NET.friendOf = (g) => g.remote || null;
+  NET.mission = (plan) => { if (!NET.online) return false; net.send(missionMessage(plan, planParts(plan))); return true; };
+  NET.missionDo = (id, part) => { if (NET.online) net.send(missionDoMessage(id, part)); };
+  // the planner: alone, this device; together, the player with the lowest id
+  NET.leader = () => !NET.online || !last || Math.min(...last.players.keys()) === me.id;
   // the server's clock in seconds (the lifts run on it), once it is known
   NET.clock = () => (net.state === 'open' && net.offset !== null ? net.serverTick() * TICK_MS / 1000 : null);
   const friendOn = (guest) => { for (const [id, g] of riders) if (g.id === guest) { const p = last?.players.get(id); return p ? ANIMALS[p.slot] : null; } return null; };
@@ -112,8 +120,12 @@ export function startNet() {
       g.state = pose === POSE.LIFT ? 'lift' : pose === POSE.SKI ? 'player' : 'queue'; g.ready = true;
       if (pose === POSE.LIFT) {   // in the chair their device reports, which is in the same place here
         g.lift = pb.pose >> 3;
-        const c = G.lifts[g.lift] && G.lifts[g.lift].chairs[pb.chair];
-        if (c) { seatOn(g, c, pb.seat, Math.max(pb.seats, c.riders.length + 1)); g.jy = 0; g.rv = 0; }
+        const lf = G.lifts[g.lift], c = lf && lf.chairs[pb.chair];
+        if (c) {   // the seat their device gave them, kept for them here (this device's riders take the others)
+          const seat = Math.min(pb.seat, lf.T.seats - 1);
+          (c.friends || (c.friends = new Map())).set(g, { seat, t: G.t });
+          seatOn(g, c, seat, lf.T.seats); g.jy = 0; g.rv = 0;
+        }
       }
       g.app.hat = HATS[pb.hat] ?? null;
     }

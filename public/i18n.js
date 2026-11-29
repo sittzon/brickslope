@@ -36,7 +36,7 @@ const I18N = (() => {
     '⛷️ Skiing': '⛷️ Åker skidor', '⏳ Waiting for the lift': '⏳ Väntar på liften', '🚡 On the lift': '🚡 Åker lift',
     '🏠 Going inside': '🏠 Går in', '🍲 Having lunch': '🍲 Äter lunch', '⛷️ Going skiing': '⛷️ Ska åka',
     '🆘 Fell over!': '🆘 Ramlade!', '⭐ You': '⭐ Du', '❄️ Stuck in the snow!': '❄️ Fast i snön!', '🚶 Walking': '🚶 Går',
-    '☕ Cocoa time': '☕ Chokladpaus', '{friend} is riding': '{friend} åker',
+    '☕ Cocoa time': '☕ Chokladpaus', '🙈 Hiding': '🙈 Gömmer sig', 'helped!': 'hjälpte till!', '{friend} is riding': '{friend} åker',
     // riding
     '⛷️ Off you go!': '⛷️ Iväg!', 'Boing! 🌲': 'Boing! 🌲', 'Oops! 💫': 'Hoppsan! 💫',
     '🚡 Wait for the chair…': '🚡 Vänta på stolen…', '🚡 Ride the lift': '🚡 Åk lift',

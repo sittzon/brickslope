@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createGameServer } from '../server.js';
 import { Connection } from '../fieldkit/client/connection.js';
 import { Writer } from '../fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, MAX_TOYS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, readSnapshot } from '../shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, MAX_TOYS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
 
 class Device extends Connection {
   constructor(port) {
@@ -26,6 +26,7 @@ class Device extends Connection {
       const kind = r.u8();
       if (kind === E.FIREWORKS) this.events.push({ kind, x: r.pos(), y: r.pos(), z: r.pos(), n: r.u8() });
       else if (kind === E.TAKEN) this.events.push({ kind, guest: r.u16() });
+      else if (kind === E.MISSION_DO) this.events.push({ kind, id: r.u16(), part: r.u8(), slot: r.u8() });
       else this.events.push({ kind, slot: r.u8() });
     }
   }
@@ -71,6 +72,21 @@ test('two devices share toys, weather, fireworks and their skiers', async () => 
     b.send(stateMessage(riding(37, 50)));
     const taken = await until(() => b.events.find((e) => e.kind === E.TAKEN));
     assert.equal(taken.guest, 37);
+
+    // missions: one device plans, both see it; a part done by one shows on the other, with who did it
+    a.send(missionMessage({ k: 'slide', z: 1, v: [[12, 20, 30], [40, 21, 31]] }, 2));
+    a.send(missionMessage({ k: 'slide', z: 2, v: [[13, 20, 30]] }, 1));   // (a second slide at once is refused)
+    a.send(missionMessage({ k: 'seek', g: 7, x: 10, z: 11, y: 0 }, 1));
+    const ms = await until(() => b.last.missions.length === 2 && b.last.missions);
+    const slide = ms.find((m) => m.plan.k === 'slide');
+    assert.deepEqual(slide.plan.v[1], [40, 21, 31]); assert.equal(slide.mask, 0);
+    b.send(missionDoMessage(slide.id, 1));
+    await until(() => a.last.missions.find((m) => m.id === slide.id)?.mask === 2);
+    const helped = await until(() => a.events.find((e) => e.kind === E.MISSION_DO));
+    assert.equal(helped.slot, b.welcomed.slot);
+    b.send(missionDoMessage(slide.id, 1));   // (a part done twice counts once)
+    a.send(missionDoMessage(slide.id, 0));
+    await until(() => b.last.missions.find((m) => m.id === slide.id)?.mask === 3);
 
     // the toys outlive the server
     await new Promise((r) => setTimeout(r, 1200));

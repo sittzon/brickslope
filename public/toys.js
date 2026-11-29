@@ -251,7 +251,7 @@ const TOYS = (() => {
       if (g.cheerT > 0) { g.cheerT -= dt; const w = Math.sin(G.t * 9 + g.id) * 0.25; g.arms = [[-2.8 + w, 0.35], [-2.8 - w, 0.35]]; }
       else if (g.waveT > 0) { g.waveT -= dt; g.arms = [[-0.4, 0.15], [-2.7 + Math.sin(G.t * 10) * 0.5, 0.35]]; }
       else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink') g.arms = [[-1.5 + Math.max(0, Math.sin(G.t * 1.5 + g.id)) * 0.5, 0.1], [0.05, 0.08]];
-      else g.arms = null;
+      else if (g.state !== 'hidden') g.arms = null;   // (a hiding guest peeks out: missions.js)
     }
     // the cocoa stands call skiers over now and then
     for (const t of T.items) {

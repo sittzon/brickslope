@@ -6,13 +6,15 @@
 //   weather   changed by anyone, for everyone
 //   players   up to MAX_PLAYERS, each an animal; a device reports its own skier and the server passes it on, and
 //             tells a device whose skier someone else already rides (E.TAKEN)
-//   events    fireworks, joined, left
+//   missions  planned by one device (the leader), kept here with the parts done; ended 15 s after the last part,
+//             or after 10 minutes
+//   events    fireworks, joined, left, a part of a mission done (and by whom)
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { Reader, Writer } from './fieldkit/wire/codec.js';
 import { EventQueue, SnapshotSession, createNetStats } from './fieldkit/server/session.js';
-import { VERSION, MAX_PLAYERS, MAX_TOYS, C, S, E, TOY_KINDS, WEATHERS, POSE, readState, readToyRequest, writeCommon } from './shared/protocol.js';
+import { VERSION, MAX_PLAYERS, MAX_TOYS, MAX_MISSIONS, C, S, E, TOY_KINDS, WEATHERS, POSE, readState, readToyRequest, writeCommon, planParts, TICK_RATE } from './shared/protocol.js';
 
 const TYPES = { events: S.EVENTS, snapshot: S.SNAPSHOT, delta: S.DELTA };
 const NOBODY = { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, hat: -1, stars: 0, chair: -1, seat: 0, seats: 0 };
@@ -21,7 +23,7 @@ const GRACE_MS = 10000;   // a dropped device has this long to come back as the 
 export class Resort {
   constructor({ toysFile = null, log = () => {} } = {}) {
     this.tick = 0; this.players = new Map(); this.nextId = 1; this.nextToy = 1;
-    this.toys = []; this.weather = 0; this.seeded = false;
+    this.toys = []; this.weather = 0; this.seeded = false; this.missions = []; this.nextMission = 1;
     this.events = new EventQueue(256); this.stats = createNetStats(); this.common = new Writer(1024);
     this.toysFile = toysFile; this.log = log; this.saveTimer = null;
     if (toysFile) this.load();
@@ -64,8 +66,28 @@ export class Resort {
     this.seeded = true; this.save();
   }
 
+  // ---------- missions ----------
+  addMission(text, parts) {
+    if (this.missions.length >= MAX_MISSIONS || text.length > 255) return;
+    let plan; try { plan = JSON.parse(text); } catch { return; }
+    if (!plan || typeof plan.k !== 'string' || planParts(plan) !== parts) return;
+    // (one snow slide at a time, and one of the other kinds: two leaders for a moment must not double them)
+    const slide = plan.k === 'slide';
+    if (this.missions.some((m) => !m.doneAt && (m.kind === 'slide') === slide)) return;
+    this.missions.push({ id: this.nextMission++, kind: plan.k, plan: text, parts, mask: 0, born: this.tick, doneAt: 0 });
+    if (this.nextMission > 65000) this.nextMission = 1;
+  }
+  missionDo(p, id, part) {
+    const m = this.missions.find((x) => x.id === id);
+    if (!m || part >= m.parts || (m.mask & (1 << part))) return;
+    m.mask |= 1 << part;
+    if (m.mask === (1 << m.parts) - 1) m.doneAt = this.tick;
+    this.events.push().u8(E.MISSION_DO).u16(id).u8(part).u8(p.slot);
+  }
+
   update() {
     this.tick++;
+    this.missions = this.missions.filter((m) => (m.doneAt ? this.tick - m.doneAt < 15 * TICK_RATE : this.tick - m.born < 600 * TICK_RATE));
     if (!this.players.size) { this.events.reset(); return; }
     // the part every snapshot shares, written once
     const w = this.common.reset();
@@ -87,6 +109,8 @@ export class Resort {
       p.state = s;
     } else if (type === C.TOY) this.addToy(readToyRequest(r));
     else if (type === C.FIREWORKS) { const x = r.pos(), y = r.pos(), z = r.pos(), n = Math.min(12, r.u8()); this.events.push().u8(E.FIREWORKS).pos(x).pos(y).pos(z).u8(n); }
+    else if (type === C.MISSION) { const parts = r.u8(); this.addMission(r.str(), parts); }
+    else if (type === C.MISSION_DO) { const id = r.u16(); this.missionDo(p, id, r.u8()); }
     else if (type === C.WEATHER) { const v = r.u8(); if (WEATHERS[v]) { this.weather = v; this.save(); } }
     else if (type === C.ACK) p.session.ack(r.u32());
     else if (type === C.PING) conn.send(new Writer(17).u8(S.PONG).f64(r.f64()).f64(this.tick).bytes());

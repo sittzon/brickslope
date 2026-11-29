@@ -3,7 +3,7 @@
 // app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
 const HOOKS={frame:null,event:null};
 // playing together: app.js replaces these with the network's when a server answers (net.js); alone they do nothing
-const NET={online:false,toy:()=>false,fireworks:()=>false,weather:()=>{},friendOf:()=>null,clock:()=>null};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
+const NET={online:false,toy:()=>false,fireworks:()=>false,weather:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
 // ---------- math ----------
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -870,7 +870,8 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
     if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[pickPath(g,lf.li)].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast(tr('⛷️ Off you go!'));emit('top',g.pos);}else{g.state='toPiste';g.path=pickPath(g,lf.li);}}c.riders=[];}
   if(c.s<prev){// passed the base: board
    // the first guests already standing in the queue board; anyone still walking up keeps their place
-   for(let j=0;j<lf.queue.length&&c.riders.length<lf.T.seats;){const g=lf.queue[j];if(!g.ready&&!g.ctrl){j++;continue;}lf.queue.splice(j,1);g.state='lift';g.chair=c;g.ready=false;c.riders.push(g);}}}
+   if(c.friends)for(const[fg,f]of c.friends)if(G.t-f.t>0.5)c.friends.delete(fg);
+   for(let j=0;j<lf.queue.length&&c.riders.length+(c.friends?c.friends.size:0)<lf.T.seats;){const g=lf.queue[j];if(!g.ready&&!g.ctrl){j++;continue;}lf.queue.splice(j,1);g.state='lift';g.chair=c;g.ready=false;c.riders.push(g);}}}
   lf.queue.forEach((g,j)=>{g.slot=j;});}
  let fallen=0;for(const g of G.guests)if(g.state==='fallen')fallen++;
  if(G.crowd!==Q.crowd){const grow=Q.crowd>G.crowd;G.crowd=Q.crowd;if(grow)for(const g of G.guests)if(g.state==='inside'&&g.id<G.crowd)g.timer=gr(1,20);}
@@ -885,10 +886,14 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
    case 'toQueue':case 'queue':{const lf=G.lifts[g.lift||0];if(!lf.queue.includes(g))lf.queue.push(g);g.state='queue';const s=slotPos(lf,lf.queue.indexOf(g));g.ready=stepTo(g,s,2.2,dt);if(g.ready)g.yaw=angLerp(g.yaw,lf.yawL,Math.min(1,dt*6));break;}
    case 'toLodge':{if(stepTo(g,G.door,2.0,dt)){g.state='inside';g.timer=gr(18,45);}break;}
    case 'inside':{if(g.id>=G.crowd)break;g.timer-=dt;if(g.timer<=0){joinQueue(g,grng()<0.6?0:1);g.pos=[G.door[0]+.6,hAt(G.door[0]+.6,G.door[2]),G.door[2]];}break;}
-   case 'lift':{if(!g.chair){g.state='toQueue';break;}const c=g.chair;seatOn(g,c,c.riders.indexOf(g),c.riders.length);break;}
+   case 'lift':{if(!g.chair){g.state='toQueue';break;}const c=g.chair,fr=c.friends&&c.friends.size?c.friends:null;
+    if(!fr){seatOn(g,c,c.riders.indexOf(g),c.riders.length);break;}
+    // friends sit where their devices put them; this device's riders take the seats left over
+    const taken=new Set([...fr.values()].map(f=>f.seat));let k=c.riders.indexOf(g),seat=0;for(;seat<8;seat++){if(taken.has(seat))continue;if(k--<=0)break;}
+    seatOn(g,c,seat,Math.max(G.lifts[c.li].T.seats,seat+1));break;}
    case 'toPiste':{const P=G.paths[g.path];const s=P.s[0];if(stepTo(g,[s[0],0,s[1]],2.4,dt))startSki(g,g.path,0);break;}
    case 'fallen':{g.fallT+=dt;if(g.fallT>55){g.state='ski';}break;}
-   case 'buried':case 'scripted':case 'toy':break;// (missions.js and toys.js move these)
+   case 'buried':case 'scripted':case 'toy':case 'hidden':break;// (missions.js and toys.js move these)// (missions.js and toys.js move these)
    case 'idle':default:{g.state='toQueue';}
   }}
 }
@@ -1101,7 +1106,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
  $('zin').onclick=()=>G.iso.halfGoal=clamp(G.iso.halfGoal/1.4,4,62);$('zout').onclick=()=>G.iso.halfGoal=clamp(G.iso.halfGoal*1.4,4,62);
  $('help').onclick=()=>{const f=G.guests.find(g=>g.state==='fallen');if(f&&G.mode==='iso'){G.iso.target=[...f.pos];G.iso.halfGoal=8;showCard(f,innerWidth/2,innerHeight/2);}};}
-function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr('🏠 Going inside');case 'inside':return tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return tr('🆘 Fell over!');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr('☕ Cocoa time');default:return'';}}
+function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr('🏠 Going inside');case 'inside':return tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return tr('🆘 Fell over!');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr('☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');default:return'';}}
 // the weather: everyone playing together shares it (NET sends a change made here)
 const WEATHER=['day','golden','snow'],WEATHER_ICON={day:'☀️',golden:'🌅',snow:'❄️'};
 function setWeather(w,mine){if(!WEATHER.includes(w))return;G.lookName=w;$('weatherI').textContent=WEATHER_ICON[w];if(mine){NET.weather(w);emit('place',null);}}

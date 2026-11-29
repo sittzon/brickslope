@@ -13,13 +13,15 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **Stars**: trails of gold stars along the runs, big jumps, helping fallen skiers and missions all give stars. Every
   20 stars there are fireworks.
 - **Missions**: dig out a stuck snowmobile, find a child lost from ski school, play hide and seek with the guest in the
-  golden crown, and dig out skiers after a snow slide (no timer). An arrow shows the way while riding.
+  golden crown (hiding beside a run, peeking out now and then), and dig out skiers after a snow slide (no timer). An
+  arrow shows the way while riding.
 - **The resort**: four peaks, five lifts (chairs, a gondola and a T-bar), twelve runs and four off-piste lines, 180
   guests, and a map of it all (🗺️ or M).
 
 - **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
-  network). Everyone is an animal (🦊🐻🐼🐸🐧🐰🦁🐯) and sees the others ski; toys, fireworks and the weather are
-  shared. Up to eight players. Each device keeps its own guests and missions.
+  network). Everyone is an animal (🦊🐻🐼🐸🐧🐰🦁🐯) and sees the others ski, ride the same chairs and help:
+  toys, fireworks, the weather and the missions are shared (whoever digs out a skier gets the stars, and the others
+  see who helped). Up to eight players. Each device keeps its own background guests.
 - **English or Swedish**: Swedish on a device set to Swedish, in Sweden, or on Stockholm time; English otherwise.
   ⚙️ switches it.
 - **Slow devices welcome**: fieldkit's quality governor picks the frame rate, resolution, effects and detail for the
@@ -34,7 +36,9 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Playing together** (`resort.js`, `shared/protocol.js`, `public/net.js`): fieldkit's WebSocket endpoint, snapshot
   sessions (deltas against what each device confirmed) and fixed 20 Hz loop on the server; its `Connection`
   (reconnect, resume, clock sync) on the page. Each device is the authority on its own skier; the server keeps the
-  toys (in `TOYS_FILE` if set) and the weather. A copy of `public/` on a plain static host plays alone.
+  toys (in `TOYS_FILE` if set), the weather and the missions, and its clock runs the lifts. One device (the player
+  with the lowest id) plans the missions as small plans every device builds the same way; parts done go through the
+  server. A copy of `public/` on a plain static host plays alone.
 - **Quality** (`public/app.js`): fieldkit's `QualityGovernor` with its per-device-class policies and `gfx/device.js`
   pixel budgets.
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
