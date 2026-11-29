@@ -8,7 +8,7 @@ const MAP = (() => {
   let base = null, baseWorld = null, open = false, scale = 1, ox = 0, oy = 0, MW = 0;
   // the part of the grid the map shows: every run, lift and peak with a margin round it
   const view = (() => {
-    const pts = [...PISTES.flatMap((p) => p.s), ...OFFPS.flatMap((o) => o.s), ...LIFTS.flatMap((l) => [l.A, l.B]), ...PEAKS.map((p) => p.p)];
+    const pts = [...PISTES.flatMap((p) => p.s), ...OFFPS.flatMap((o) => o.s), ...LIFTS.flatMap((l) => [l.A, l.B]), ...PEAKS.map((p) => p.p), ...TRACK.s];
     const m = 9, x0 = Math.max(X0, Math.min(...pts.map((p) => p[0])) - m), z0 = Math.max(Z0, Math.min(...pts.map((p) => p[1])) - m);
     const x1 = Math.min(X0 + SPAN, Math.max(...pts.map((p) => p[0])) + m), z1 = Math.min(Z0 + SPAN, Math.max(...pts.map((p) => p[1])) + m);
     return { x0, z0, w: x1 - x0, h: z1 - z0 };
@@ -83,6 +83,9 @@ const MAP = (() => {
     // runs: a white casing, then the colour
     for (const P of PISTES) { line(ctx, P.s, (P.w * 2 + .8) * s, 'rgba(255,255,255,.95)'); line(ctx, P.s, Math.max(2, P.w * .9 * s), css(P.col)); }
     for (const o of OFFPS) line(ctx, o.s, Math.max(1.5, .55 * s), '#F97316', [6, 5]);
+    // the railway and its station
+    line(ctx, TRACK.s, Math.max(3, 1.3 * s), '#5B3A21'); line(ctx, TRACK.s, Math.max(1, .45 * s), '#C5CBD1', [3, 3]);
+    label(ctx, `🚂 ${tr('Station')}`, mx((STATION[0] + STATION[1]) / 2), my(STATION[2]) - 6, { size: 12, bold: true });
     // lifts by kind
     LIFTS.forEach((l, i) => {
       const T = LIFT_TYPES[l.type], a = [mx(l.A[0]), my(l.A[1])], b = [mx(l.B[0]), my(l.B[1])];

@@ -76,6 +76,8 @@ const I18N = (() => {
     'Ridge': 'Kammen', 'Black run': 'Svarta backen', 'Blue run': 'Blå backen', 'Red run': 'Röda backen',
     'North Couloir': 'Norra rännan', 'North Face': 'Nordväggen', 'Northern Traverse': 'Norra traversen',
     'East Back Bowl': 'Östra bakskålen', 'Off-piste': 'Offpist', 'Shoulder Link': 'Axellänken', 'West Trees': 'Västra skogen',
+    'Back Side lift': 'Baksidesliften', 'Sunrise': 'Soluppgången', 'Back Bowl': 'Bakre skålen', 'Round the Top': 'Runt toppen', 'Sunset Link': 'Solnedgångslänken',
+    'Station': 'Station', 'Train': 'Tåg',
   };
 
   function detect() {

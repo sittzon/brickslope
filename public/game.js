@@ -311,6 +311,7 @@ function Hf(x,z){let h=rawH(x,z);
  h=mix(h,2.4,rectM(x,z,44,70,46,70,5));
  for(let i=1;i<LIFTS.length;i++){const l=LIFTS[i];h=mix(h,rawH(l.B[0],l.B[1])+0.6,1-smooth(3,5.5,Math.hypot(x-l.B[0],z-l.B[1])));h=mix(h,rawH(l.A[0],l.A[1]),1-smooth(5,8,Math.hypot(x-l.A[0],z-l.A[1])));}
  h=mix(h,q(rawH(26,59))-0.4,rectM(x,z,22,30,56,62,2.5));
+ h=mix(h,TRACK.y,Math.max(1-smooth(1.5,4.5,trackDist(x,z)),rectM(x,z,STATION[0],STATION[1],STATION[2],STATION[3],1.5)));
  return h;}
 const q=h=>Math.max(PL,Math.round(h/PL)*PL);
 // pistes
@@ -328,7 +329,12 @@ const PISTES=[
  {name:'ridge',label:'Ridge',lift:2,diff:2,col:C.red,w:2.0,pts:[[-14,34],[-15,42],[-11,50],[-5,57],[3,63]]},
  {name:'traverse',label:'Northern Traverse',lift:3,also:[4],diff:1,col:C.blue,w:2.4,pts:[[59,-11],[55,-2],[54,10],[55,20],[56,30],[58,37]]},
  {name:'link',label:'Shoulder Link',lift:3,diff:0,col:C.green,w:2.4,pts:[[64,-12],[68,-9],[71,-5]]},
- {name:'northface',label:'North Face',lift:4,diff:3,col:C.black,w:1.7,pts:[[69,-23],[76,-19],[80,-12],[77,-5]]}];
+ {name:'northface',label:'North Face',lift:4,diff:3,col:C.black,w:1.7,pts:[[69,-23],[76,-19],[80,-12],[77,-5]]},
+ // the back of Brick Summit: its north and west faces, from the Back Side lift (and one round from the Summit Express)
+ {name:'sunrise',label:'Sunrise',lift:5,diff:1,col:C.blue,w:2.4,pts:[[8,0],[11,-6],[9,-13],[3,-19],[-5,-24],[-13,-27]]},
+ {name:'backbowl',label:'Back Bowl',lift:5,diff:2,col:C.red,w:2.0,pts:[[2,2],[-5,0],[-11,-4],[-16,-10],[-19,-16],[-19,-20]]},
+ {name:'roundtop',label:'Round the Top',lift:0,diff:1,col:C.blue,w:2.3,pts:[[22,16],[24,9],[21,1],[15,-8],[7,-17],[-2,-23],[-11,-26]]},
+ {name:'sunset',label:'Sunset Link',lift:5,diff:0,col:C.green,w:2.6,pts:[[2,7],[-3,11],[-6,19],[-5,27],[-1,34],[1,40]]}];
 for(const p of PISTES){p.s=cr(p.pts,8);let a=[1e9,1e9],b=[-1e9,-1e9];for(const q of p.s){a=[Math.min(a[0],q[0]),Math.min(a[1],q[1])];b=[Math.max(b[0],q[0]),Math.max(b[1],q[1])];}p.bb=[a[0]-p.w-4,a[1]-p.w-4,b[0]+p.w+4,b[1]+p.w+4];}
 function pisteAt(pi,t){const s=PISTES[pi].s;const f=t*(s.length-1),i=Math.min(s.length-2,Math.floor(f)),u=f-i;const a=s[i],b=s[i+1];return{p:[mix(a[0],b[0],u),mix(a[1],b[1],u)],d:norm([b[0]-a[0],0,b[1]-a[1]])};}
 function segDist(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1];const t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz),0,1);return Math.hypot(px-a[0]-vx*t,pz-a[1]-vz*t);}
@@ -353,8 +359,19 @@ const LIFTS=[
  {name:'East Peak lift',type:'chair',A:[72,50],B:[84,22],col:C.red},
  {name:'West Bowl double',type:'chair2',A:[8,65],B:[-14,30],col:C.green},
  {name:'North Gondola',type:'gondola',A:[62,40],B:[62,-14],col:C.yellow},
- {name:'Shoulder T-bar',type:'tbar',A:[72,-2],B:[66,-22],col:C.orange}];
+ {name:'Shoulder T-bar',type:'tbar',A:[72,-2],B:[66,-22],col:C.orange},
+ {name:'Back Side lift',type:'chair2',A:[-17,-24],B:[6,3],col:hex('#A855F7')}];
 const LIFT=LIFTS[0];
+// the little train: round a loop in the flat valley south of the village, stopping at its station (TRACK starts there)
+const TRACK=(()=>{const pts=[],R=5,x0=34,x1=74,zN=75,zS=85,cz=(zN+zS)/2;
+ for(let x=54;x<x1;x+=2)pts.push([x,zN]);
+ for(let i=0;i<=12;i++){const a=-Math.PI/2+i/12*Math.PI;pts.push([x1+Math.cos(a)*R,cz+Math.sin(a)*R]);}
+ for(let x=x1-2;x>x0;x-=2)pts.push([x,zS]);
+ for(let i=0;i<=12;i++){const a=Math.PI/2+i/12*Math.PI;pts.push([x0+Math.cos(a)*R,cz+Math.sin(a)*R]);}
+ for(let x=x0+2;x<=54;x+=2)pts.push([x,zN]);
+ const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{s:pts,c,len:c[c.length-1],y:1.6};})();
+const trackDist=(x,z)=>{if(x<26||x>82||z<66||z>92)return 1e9;let d=1e9;for(let k=0;k<TRACK.s.length-1;k++)d=Math.min(d,segDist(x,z,TRACK.s[k],TRACK.s[k+1]));return d;};
+const STATION=[48,60,70.6,74.2];// x0,x1,z0,z1: the platform and the station house
 const liftDist=(x,z)=>{let d=1e9;for(const l of LIFTS)d=Math.min(d,segDist(x,z,l.A,l.B));return d;};
 // the flat ground round the new lifts' stations
 const liftPad=(x,z)=>{for(let i=1;i<LIFTS.length;i++){const l=LIFTS[i];if(Math.hypot(x-l.B[0],z-l.B[1])<4.5||Math.hypot(x-l.A[0],z-l.A[1])<4)return true;}return false;};
@@ -375,7 +392,7 @@ for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){
  const pd=(cx>PBOX[0]-3&&cx<PBOX[2]+3&&cz>PBOX[1]-8&&cz<PBOX[3]+3)?pisteDist(cx,cz):{d:9,i:-1};
  let steep=mx-mn>1.5&&!(pd.d<0.3);/* groomed runs stay a smooth ramp, never brick steps */const g=grad(cx,cz);const outcrop=!steep&&pd.d>1.5&&g>0.75&&fbm(x*.3,z*.3)>0.62;
  if(pd.d<0&&!steep)t='piste';else if(steep||outcrop)t='rock';
- if(village(x,z))t='path';if(x>=23&&x<29&&z>=57&&z<62)t='ice';
+ if(village(x,z)||trackDist(cx,cz)<1.4||(cx>STATION[0]&&cx<STATION[1]&&cz>STATION[2]&&cz<STATION[3]))t='path';if(x>=23&&x<29&&z>=57&&z<62)t='ice';
  if(Math.hypot(cx-SUMMIT[0]-1.5,cz-SUMMIT[1]-1.5)<5.5||liftPad(cx,cz)){t='path';steep=false;}
  if(outcrop&&!village(x,z)&&!liftPad(cx,cz)&&Math.hypot(cx-SUMMIT[0]-1.5,cz-SUMMIT[1]-1.5)>=5.5)steep=true;
  const colH=steep?Math.max(PL,Math.round((c[0]+c[1]+c[2]+c[3])/4/PL)*PL+(outcrop?PL:0)):0;
@@ -457,7 +474,7 @@ const TREES=[];function tree(x,y,z,s=1){TREES.push([x,z,s]);const g=new Grp([x,y
 function buildTrees(){for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){const c=CELL[cid(x,z)];if(c.t!=='snow'||c.steep)continue;const cx=x+.5,cz=z+.5;
  if(surfAt(cx,cz)>19)continue;if(c.mn+2<surfAt(cx,cz))continue;
  if(pisteDist(cx,cz).d<0.9)continue;if(liftDist(cx,cz)<2.2)continue;if(LIFTS.some(l=>Math.hypot(cx-l.A[0],cz-l.A[1])<8||Math.hypot(cx-l.B[0],cz-l.B[1])<5.5))continue;if(HUTS.some(h=>cx>h[0]-1.5&&cz>h[1]-1.5&&cx<h[0]+h[2]+1.5&&cz<h[1]+h[3]+1.5))continue;
- if(Math.hypot(cx-RS[0],cz-RS[1])<6.5)continue;if(offDist(cx,cz)<2.2)continue;if(cx>32&&cx<44&&cz>53&&cz<66)continue;if(cx>21&&cx<31&&cz>55&&cz<63)continue;if(village(x,z))continue;
+ if(Math.hypot(cx-RS[0],cz-RS[1])<6.5)continue;if(offDist(cx,cz)<2.2)continue;if(cx>32&&cx<44&&cz>53&&cz<66)continue;if(cx>21&&cx<31&&cz>55&&cz<63)continue;if(village(x,z))continue;if(trackDist(cx,cz)<3)continue;if(cx>STATION[0]-2&&cx<STATION[1]+2&&cz>STATION[2]-2&&cz<STATION[3]+1)continue;
  const out=!(x>=0&&z>=0&&x<N&&z<N)&&Math.hypot(cx-EPEAK[0],cz-EPEAK[1])>34;
  if(fbm(x*.16+5,z*.16+1)>(out?0.5:0.47)&&h2(x*1.3,z*.7)<(out?0.38:0.42)){TGT=isleIn(cx,cz)?SC:FAR;tree(cx+rr(-.15,.15),hAt(cx,cz)-.05,cz+rr(-.15,.15),0.8+rnd()*0.45);TGT=SC;}}}
 // ---------- people ----------
@@ -532,6 +549,19 @@ function house(x0,z0,w,d,y,o){// walls brick rows, windows on +x and +z faces, p
   W.box(add(c,m3v(R,[0,.17,0])),[w+.4,.14,sl-.1],C.white,MAT(.35,0,1),R);}
  for(let k=0;k<6;k++){const hh=half*Math.tan(a);const ww=(d-.2)*(1-k/6);if(ww<.3)break;for(const xx of[x0+.15,x0+w-.15])W.box([xx,top+(k+.5)*hh/6,cz],[.3,hh/6,ww],k%2?wc:wc2,MAT(.45));}
  return top;}
+function buildRailway(o){const y0=TRACK.y;
+ for(let d=0;d<TRACK.len;d+=.6){const a=pathAt(TRACK,d),yaw=Math.atan2(a.d[0],a.d[1]);W.box([a.p[0],hAt(a.p[0],a.p[1])+.05,a.p[1]],[1.5,.1,.28],C.wood,MAT(.4),rY(yaw));}
+ for(let k=0;k<TRACK.s.length-1;k++){const a=TRACK.s[k],b=TRACK.s[k+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=dz/L,nz=-dx/L,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
+  for(const sd of[-1,1])W.box([mx+nx*sd*.5,hAt(mx,mz)+.16,mz+nz*sd*.5],[.1,.12,L+.06],C.metal,MAT(.9));}
+ // the platform, its yellow edge, two benches and lamps, and the station house behind
+ const[x0,x1,z0,z1]=STATION,pz=73.4,py=y0+.35;
+ W.box([(x0+x1)/2,y0+.175,pz],[x1-x0-1,.35,1.6],C.concrete,MAT(.3));W.box([(x0+x1)/2,py+.01,74.1],[x1-x0-1,.02,.15],C.yellow,MAT(.5));
+ for(const bx of[50.5,57.5]){W.box([bx,py+.25,pz-.4],[1.4,.08,.4],C.wood2,MAT(.4));W.box([bx,py+.5,pz-.62],[1.4,.4,.08],C.wood2,MAT(.4));for(const sx of[-.6,.6])W.box([bx+sx,py+.12,pz-.4],[.08,.24,.36],C.dgrey,MAT(.8));}
+ for(const lx of[49,59]){W.cyl([lx,py+1.2,pz+.3],[.1,2.4,.1],C.dgrey,MAT(.8));W.sph([lx,py+2.45,pz+.3],[.34,.34,.34],C.warm,MAT(.5,o.golden?3:1.2),I3,false);}
+ house(51,70.6,6,2,y0,{winZ:3,winX:1,door:0,wall:C.red,wall2:hex('#B91C1C'),roof:C.blue,glow:o.golden});
+ // its sign: a yellow board with a little red engine on it
+ W.box([54,y0+3.9,71.6],[2.6,.7,.12],C.yellow,MAT(.6));W.box([53.7,y0+3.85,71.52],[.8,.3,.04],C.red,MAT(.6));W.box([54.25,y0+3.95,71.52],[.3,.45,.04],C.red,MAT(.6));
+ for(const sx of[-1,1])W.box([54+sx*1.1,y0+3.3,71.6],[.1,.8,.1],C.dgrey,MAT(.8));}
 function buildVillage(o){
  const y=2.4;
  // lodge restaurant
@@ -659,7 +689,7 @@ function buildOffpiste(o){
 function clouds(){for(const[cx,cy,cz,s]of[[38,33,8,1],[-6,30,30,.85]]){const r=mulberry32(cx|0);for(let i=0;i<10;i++){const sz=(1.6+r()*2.2)*s;W.sph([cx+(r()-.5)*7*s,cy+(r()-.3)*1.5*s,cz+(r()-.5)*4*s],[sz*1.4,sz,sz*1.3],C.white,MAT(.05,.15),I3,false);}}}
 function snowfall(n,box,k=1){const r=mulberry32(99);for(let i=0;i<n;i++){const x=box[0]+r()*(box[3]-box[0]),z=box[2]+r()*(box[5]-box[2]);const y=box[1]+r()*(box[4]-box[1]);const s=(.06+r()*.08)*k;W.box([x,y,z],[s,s,s],C.white,MAT(.2,.6),m3mul(rY(r()*3),rX(r()*3)),false);}}
 function buildWorld(o){rnd=mulberry32(11);
- buildTerrain(o);buildTrees();buildMarkers();const L=LIFTS.map((_,i)=>buildLift(o,i))[0];buildVillage(o);buildSummit(o);if(o.game){buildTracks();buildExtras(o);}else{buildSkiers();buildOffpiste(o);}
+ buildTerrain(o);buildTrees();buildMarkers();const L=LIFTS.map((_,i)=>buildLift(o,i))[0];buildVillage(o);buildSummit(o);if(o.game)buildRailway(o);if(o.game){buildTracks();buildExtras(o);}else{buildSkiers();buildOffpiste(o);}
  SC.mesh=TM;if(o.clouds)clouds();if(o.snow)snowfall(o.snow,o.snowBox||[0,4,0,N,34,N],o.snowSize||1);return L;}
 // hero NPC on the red piste
 function heroSkier(t=0.5){const s=pisteAt(0,t);const nn=[s.d[2],0,-s.d[0]];const x=s.p[0]+nn[0]*.4,z=s.p[1]+nn[2]*.4;const yaw=Math.atan2(s.d[0],s.d[2])+.25;return{p:[x,hAt(x,z),z],yaw,fwd:[Math.sin(yaw),0,Math.cos(yaw)]};}
@@ -1056,12 +1086,33 @@ function camera(){const k=G.k,I=isoCam();
 
 // ---------- dynamic drawing ----------
 const DYN={cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]}};
+// The train runs on the lifts' clock (shared when playing together): it waits at the station, then rolls once round,
+// speeding up and slowing down smoothly
+const TRAIN={stop:7,run:0,cars:[C.blue,C.yellow,C.green]};TRAIN.run=TRACK.len/2.6;
+function trainAt(t=G.liftT||0){const P=TRAIN.stop+TRAIN.run,tt=((t%P)+P)%P;if(tt<TRAIN.stop)return{s:0,v:0};const u=(tt-TRAIN.stop)/TRAIN.run;
+ return{s:TRACK.len*(u-Math.sin(2*Math.PI*u)/(2*Math.PI)),v:(1-Math.cos(2*Math.PI*u))*TRACK.len/TRAIN.run};}
+const trackAt=d=>pathAt(TRACK,((d%TRACK.len)+TRACK.len)%TRACK.len);
+function drawTrain(){const{s,v}=trainAt(),skin=hex('#F3D2B3');
+ for(let i=0;i<=TRAIN.cars.length;i++){const c=s+4.5-i*2.5,f=trackAt(c+.8).p,b=trackAt(c-.8).p,x=(f[0]+b[0])/2,z=(f[1]+b[1])/2;
+  const g=new Grp([x,hAt(x,z)+.12,z],rY(Math.atan2(f[0]-b[0],f[1]-b[1])));
+  g.box([0,.35,0],[1.0,.2,i?1.9:2.1],C.black,MAT(.6));
+  for(const wz of i?[-.6,.6]:[-.65,0,.65])for(const sx of[-1,1])g.cyl([sx*.52,.27,wz],[.42,.1,.42],C.red,MAT(.6),rZ(Math.PI/2));
+  if(!i){// the engine: a red boiler and cab, yellow trim, a puffing chimney
+   g.cyl([0,.82,.35],[.8,1.3,.8],C.red,MAT(.85),rX(Math.PI/2));g.cyl([0,.82,1.01],[.62,.06,.62],C.yellow,MAT(.8),rX(Math.PI/2));
+   g.cyl([0,1.4,.75],[.26,.55,.26],C.black,MAT(.6));g.cyl([0,1.7,.75],[.38,.1,.38],C.yellow,MAT(.8));g.sph([0,1.25,.15],[.34,.26,.34],C.yellow,MAT(.8));
+   g.box([0,1.05,-.6],[1.0,1.2,.8],C.red,MAT(.85));g.box([0,1.25,-.6],[1.03,.38,.5],C.glass,MAT(1,0,3));g.box([0,1.7,-.6],[1.2,.1,1.0],C.black,MAT(.6));
+   g.box([0,.28,1.15],[.9,.2,.2],C.yellow,MAT(.8));g.sph([0,.82,1.06],[.18,.18,.08],C.warm,MAT(.5,2),I3,false);
+   const n=v>0.1?6:3;for(let k=0;k<n;k++){const a=(G.t*(v>0.1?1.4:.5)+k/n)%1,r=.22+a*.45;g.sph([(h2(k,3)-.5)*.3*a,1.9+a*(v>0.1?1.0:1.8),.75-a*v*.35],[r,r,r],C.white,MAT(.05,.2),I3,false);}}
+  else{// a wagon with two passengers waving their mittens
+   const col=TRAIN.cars[i-1];g.box([0,.75,0],[1.0,.6,1.9],col,MAT(.85));g.box([0,1.08,0],[1.04,.06,1.94],C.white,MAT(.5));
+   for(const pz of[-.45,.45]){const jc=JACK[(i*3+(pz>0?1:0))%JACK.length];g.box([0,1.2,pz],[.42,.4,.26],jc,MAT(.6));g.cyl([0,1.56,pz],[.3,.3,.3],skin,MAT(.5));g.cyl([0,1.76,pz],[.32,.12,.32],jc,MAT(.6));}}}}
 function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of TYPES)DYN[g][t].length=0;
  for(const lf of G.lifts){const T=lf.T,w=T.seats*.42+.07;for(const c of lf.chairs){const cp=chairPos(c),g=cp.g,upSide=c.s<lf.up.len;
   if(T.kind==='gondola'){if(G.k>0.9&&G.sel&&G.sel.chair===c)continue;// (the player is inside it)
    g.box([0,-.55,0],[.06,1.1,.06],C.dgrey,MAT(.8));g.box([0,-1.9,0],[1.5,1.5,1.6],lf.col,MAT(.85));g.box([0,-1.7,0],[1.56,.6,1.66],C.glass,MAT(1,0,3));g.box([0,-1.1,0],[1.2,.12,1.3],C.white,MAT(.6));}
   else if(T.kind==='tbar'){const L=upSide?Math.max(.8,cp.p[1]-hAt(cp.p[0],cp.p[2])-.95):1;g.box([0,-L/2,0],[.05,L,.05],C.dgrey,MAT(.8));g.box([0,-L,0],[1.0,.07,.07],lf.col,MAT(.8));}
   else{g.box([0,-.55,0],[.05,1.1,.05],C.dgrey,MAT(.8));g.box([0,-1.1,-.05],[w,.06,.06],C.dgrey,MAT(.8));g.box([0,-1.2,.05],[w,.08,.4],lf.col,MAT(.8));g.box([0,-.95,-.15],[w,.45,.07],lf.col,MAT(.8));}}}
+ drawTrain();
  const hideSel=G.sel&&G.k>0.9&&len(sub(cam.pos,chaseFocus(G.sel)))<1.5;
  // guests: only those in view, each at the detail its size on screen needs (fieldkit's governor raises Q.figBias
  // when the page's own work is what slows the frame)
