@@ -15,7 +15,7 @@ import { EventQueue, SnapshotSession, createNetStats } from './fieldkit/server/s
 import { VERSION, MAX_PLAYERS, MAX_TOYS, C, S, E, TOY_KINDS, WEATHERS, POSE, readState, readToyRequest, writeCommon } from './shared/protocol.js';
 
 const TYPES = { events: S.EVENTS, snapshot: S.SNAPSHOT, delta: S.DELTA };
-const NOBODY = { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, hat: -1, stars: 0 };
+const NOBODY = { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, hat: -1, stars: 0, chair: -1, seat: 0, seats: 0 };
 const GRACE_MS = 10000;   // a dropped device has this long to come back as the same player
 
 export class Resort {

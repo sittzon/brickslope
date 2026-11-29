@@ -3,7 +3,7 @@
 // app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
 const HOOKS={frame:null,event:null};
 // playing together: app.js replaces these with the network's when a server answers (net.js); alone they do nothing
-const NET={online:false,toy:()=>false,fireworks:()=>false,weather:()=>{},friendOf:()=>null};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
+const NET={online:false,toy:()=>false,fireworks:()=>false,weather:()=>{},friendOf:()=>null,clock:()=>null};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
 // ---------- math ----------
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -828,7 +828,7 @@ function setup(){
  rt=new RT($('c'));rt.setStatic(SC,TM);for(const k of['cast','nocast'])for(const t of TYPES)SC[k][t]=[];TM.length=0;
  const lifts=LIFTL.map((L,li)=>{const yawL=Math.atan2(L.dir[0],L.dir[2]);
   const T=L.T;const up=polyMk(L.pts.map(p=>add(p,scl(L.perp,T.off)))),dn=polyMk(L.pts.map(p=>add(p,scl(L.perp,-T.off))).reverse());const loop=up.len+dn.len;
-  const nCh=Math.floor(loop/T.gap);const chairs=[];for(let i=0;i<nCh;i++)chairs.push({s:i*loop/nCh,riders:[],li});
+  const nCh=Math.floor(loop/T.gap);const chairs=[];for(let i=0;i<nCh;i++)chairs.push({s:i*loop/nCh,base:i*loop/nCh,riders:[],li,ci:i});
   return{li,name:LIFTS[li].name,col:LIFTS[li].col,T,L,yawL,up,dn,loop,chairs,queue:[],qb:add(L.A,scl(L.dir,-3.2)),topOut:add(L.B,scl(L.dir,2.4))};});
  const paths=PISTES.map(p=>Object.assign(mkPath(p.s,p.w,p.label,p.col),{lifts:[p.lift,...(p.also||[])],diff:p.diff}));for(const o of OFFPS)paths.push(Object.assign(mkPath(o.s,o.w,o.label,C.orange),{lifts:[o.lift],diff:4,off:true}));
  // where a run ends, the nearest lift is where its skiers queue next
@@ -861,8 +861,11 @@ const angLerp=(a,b,t)=>{let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-
 
 // ---------- simulation ----------
 function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
+ // the lifts run on a clock: the server's when playing together (so every device has its chairs in the same places
+ // and a friend's skier sits in a real chair), else this device's own
+ const shared=NET.clock();G.liftT=shared!=null?shared:(G.liftT||0)+dt;
  // lift
- for(const lf of G.lifts){const up=lf.up.len,speed=lf.T.speed;for(const c of lf.chairs){const prev=c.s;c.s=(c.s+speed*dt)%lf.loop;
+ for(const lf of G.lifts){const up=lf.up.len,speed=lf.T.speed;for(const c of lf.chairs){const prev=c.s;c.s=(c.base+speed*G.liftT)%lf.loop;
   if(prev<up&&c.s>=up){for(const g of c.riders){g.chair=null;g.pos=add(lf.topOut,scl(lf.L.perp,(grng()-.5)*1.6));g.pos[1]=hAt(g.pos[0],g.pos[2]);g.yaw=lf.yawL;
     if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[pickPath(g,lf.li)].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast(tr('⛷️ Off you go!'));emit('top',g.pos);}else{g.state='toPiste';g.path=pickPath(g,lf.li);}}c.riders=[];}
   if(c.s<prev){// passed the base: board
@@ -882,11 +885,7 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
    case 'toQueue':case 'queue':{const lf=G.lifts[g.lift||0];if(!lf.queue.includes(g))lf.queue.push(g);g.state='queue';const s=slotPos(lf,lf.queue.indexOf(g));g.ready=stepTo(g,s,2.2,dt);if(g.ready)g.yaw=angLerp(g.yaw,lf.yawL,Math.min(1,dt*6));break;}
    case 'toLodge':{if(stepTo(g,G.door,2.0,dt)){g.state='inside';g.timer=gr(18,45);}break;}
    case 'inside':{if(g.id>=G.crowd)break;g.timer-=dt;if(g.timer<=0){joinQueue(g,grng()<0.6?0:1);g.pos=[G.door[0]+.6,hAt(G.door[0]+.6,G.door[2]),G.door[2]];}break;}
-   case 'lift':{if(!g.chair){g.state='toQueue';break;}const c=g.chair;const i=c.riders.indexOf(g);const cp=chairPos(c);
-    const nr=c.riders.length,kind=G.lifts[c.li].T.kind;g.yaw=cp.fy;
-    if(kind==='gondola')g.pos=cp.g.at([(i%2-.5)*.6,-2.62,(Math.floor(i/2)-1)*.45]);
-    else if(kind==='tbar'){const q=cp.g.at([(i-(nr-1)/2)*.5,0,-.2]);g.pos=[q[0],hAt(q[0],q[2]),q[2]];}
-    else g.pos=cp.g.at([(i-(nr-1)/2)*.42,-1.16-.42,.05]);break;}
+   case 'lift':{if(!g.chair){g.state='toQueue';break;}const c=g.chair;seatOn(g,c,c.riders.indexOf(g),c.riders.length);break;}
    case 'toPiste':{const P=G.paths[g.path];const s=P.s[0];if(stepTo(g,[s[0],0,s[1]],2.4,dt))startSki(g,g.path,0);break;}
    case 'fallen':{g.fallT+=dt;if(g.fallT>55){g.state='ski';}break;}
    case 'buried':case 'scripted':case 'toy':break;// (missions.js and toys.js move these)
@@ -895,6 +894,11 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
 }
 // a run from the top of lift li that suits the guest's skill
 function pickPath(g,li=0){const c=[],all=[];G.paths.forEach((P,i)=>{if(!P.lifts.includes(li)||P.closed>G.t)return;all.push(i);if(g.skill>=[0,0,.4,.6,.75][P.diff])c.push(i);});const from=c.length?c:all;return from[Math.floor(grng()*from.length)];}
+// a rider in seat i of n on chair c (a friend's skier too: net.js seats it in the chair their device reports)
+function seatOn(g,c,i,nr){const cp=chairPos(c),kind=G.lifts[c.li].T.kind;g.yaw=cp.fy;
+ if(kind==='gondola')g.pos=cp.g.at([(i%2-.5)*.6,-2.62,(Math.floor(i/2)-1)*.45]);
+ else if(kind==='tbar'){const q=cp.g.at([(i-(nr-1)/2)*.5,0,-.2]);g.pos=[q[0],hAt(q[0],q[2]),q[2]];}
+ else g.pos=cp.g.at([(i-(nr-1)/2)*.42,-1.16-.42,.05]);}
 function chairPos(c){const lf=G.lifts[c.li],up=lf.up.len;let p,fy;if(c.s<up){p=polyAt(lf.up,c.s);fy=lf.yawL;}else{p=polyAt(lf.dn,c.s-up);fy=lf.yawL+Math.PI;}return{p,fy,g:new Grp(p,rY(fy))};}
 
 // ---------- player ----------

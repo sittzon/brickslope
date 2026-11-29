@@ -64,6 +64,10 @@ test('two devices share toys, weather, fireworks and their skiers', async () => 
     a.send(stateMessage(riding(37, 21)));
     const seen = await until(() => [...b.last.players.values()].find((p) => p.guest === 37));
     assert.equal(seen.slot, a.welcomed.slot); assert.equal(seen.x, 21); assert.equal(seen.stars, 7); assert.equal(seen.hat, 1);
+    // on a lift: which chair and seat reach the others
+    a.send(stateMessage({ ...riding(37, 21), pose: POSE.LIFT | (2 << 3), chair: 5, seat: 1, seats: 2 }));
+    const sat = await until(() => [...b.last.players.values()].find((p) => p.guest === 37 && p.chair === 5));
+    assert.equal(sat.pose >> 3, 2); assert.equal(sat.seat, 1); assert.equal(sat.seats, 2);
     b.send(stateMessage(riding(37, 50)));
     const taken = await until(() => b.events.find((e) => e.kind === E.TAKEN));
     assert.equal(taken.guest, 37);

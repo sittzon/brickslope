@@ -69,6 +69,8 @@ export function startNet() {
   NET.fireworks = (p, n) => { if (!NET.online) return false; net.send(fireworksMessage(p[0], p[1], p[2], n)); return true; };
   NET.weather = (w) => { if (!NET.online) return; weatherHeld = performance.now() + 1500; net.send(weatherMessage(Math.max(0, WEATHERS.indexOf(w)))); };
   NET.friendOf = (g) => g.remote || null;
+  // the server's clock in seconds (the lifts run on it), once it is known
+  NET.clock = () => (net.state === 'open' && net.offset !== null ? net.serverTick() * TICK_MS / 1000 : null);
   const friendOn = (guest) => { for (const [id, g] of riders) if (g.id === guest) { const p = last?.players.get(id); return p ? ANIMALS[p.slot] : null; } return null; };
 
   // ---------- my skier, out ----------
@@ -76,7 +78,9 @@ export function startNet() {
     const g = G.sel, riding = g && (G.mode === 'fps' || G.mode === 'enter');
     if (!riding) return { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, hat: -1, stars: G.stars };
     const pose = g.state === 'player' ? POSE.SKI : g.state === 'lift' ? POSE.LIFT | ((g.lift || 0) << 3) : POSE.STAND;
-    return { guest: g.id, x: g.pos[0], y: g.pos[1], z: g.pos[2], yaw: g.yaw, jy: G.pl.jy || 0, pose, hat: HATS.indexOf(g.app.hat), stars: G.stars };
+    const c = g.state === 'lift' && g.chair;
+    return { guest: g.id, x: g.pos[0], y: g.pos[1], z: g.pos[2], yaw: g.yaw, jy: G.pl.jy || 0, pose, hat: HATS.indexOf(g.app.hat), stars: G.stars,
+      chair: c ? c.ci : -1, seat: c ? c.riders.indexOf(g) : 0, seats: c ? c.riders.length : 0 };
   }
 
   // ---------- friends' skiers, in: each one takes over the guest it rides, drawn a little in the past ----------
@@ -106,7 +110,11 @@ export function startNet() {
       g.pos = [x, lerp(p.y, pb.y, k), z]; g.yaw = lerpAngle(p.yaw, pb.yaw, k); g.jy = lerp(p.jy, pb.jy, k);
       const pose = pb.pose & 7;
       g.state = pose === POSE.LIFT ? 'lift' : pose === POSE.SKI ? 'player' : 'queue'; g.ready = true;
-      if (pose === POSE.LIFT) g.lift = pb.pose >> 3;
+      if (pose === POSE.LIFT) {   // in the chair their device reports, which is in the same place here
+        g.lift = pb.pose >> 3;
+        const c = G.lifts[g.lift] && G.lifts[g.lift].chairs[pb.chair];
+        if (c) { seatOn(g, c, pb.seat, Math.max(pb.seats, c.riders.length + 1)); g.jy = 0; g.rv = 0; }
+      }
       g.app.hat = HATS[pb.hat] ?? null;
     }
     release(keep);
