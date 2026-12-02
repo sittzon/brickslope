@@ -74,10 +74,14 @@ No dependencies to install; Node 20+ (the tests use Node 22's WebSocket for two 
 ## Docker
 
 ```sh
-docker compose up -d --build      # http://localhost:8080  (PORT=9000 docker compose up ... to change it)
+PUBLIC_URL=http://$(ipconfig getifaddr en0):8642 docker compose up -d --build
 ```
 
-Or `docker build -t brickslope . && docker run -p 8080:8080 brickslope`. Health check: `GET /healthz`.
+This runs in Docker or [OrbStack](https://orbstack.dev) on a Mac. Other devices on the network open the `PUBLIC_URL`
+address, which ⚙️ also shows under "Play together" (in a container the server can't find it itself). On the Mac, OrbStack
+also serves it at https://brickslope.orb.local. `PORT=9000` (and `:9000` in `PUBLIC_URL`) changes the port.
+
+Or `docker build -t brickslope . && docker run -p 8642:8080 brickslope`. Health check: `GET /healthz`.
 The toys on the snow are kept in the `toys` volume. A reverse proxy needs to pass WebSocket upgrades on `/ws`.
 
 Browsers only treat it as an installable, offline app over HTTPS (or on `localhost`), so put it behind your usual

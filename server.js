@@ -3,6 +3,7 @@
 // and the shared resort (resort.js) that devices playing together join over a WebSocket at /ws.
 //
 //   node server.js                 PORT (8080), HOST (0.0.0.0), DEV=1 to read files from disk on every request,
+//                                  PUBLIC_URL (the address other devices use, when the server can't see it: Docker),
 //                                  TOYS_FILE to keep the toys on the snow across restarts
 //   createGameServer({ port: 0 })  tests: resolves once listening, with close()
 import http from 'node:http';
@@ -26,7 +27,7 @@ const SECURITY_HEADERS = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 
-export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, toysFile = null, log = () => {} } = {}) {
+export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, toysFile = null, publicUrl = null, log = () => {} } = {}) {
   const resort = new Resort({ toysFile, log });
   const statics = createStaticHost({
     mounts: [...ENGINE_PARTS.map((d) => [`/fieldkit/${d}/`, join(ENGINE, d)]), ['/shared/', join(HERE, 'shared')], ['/', join(HERE, 'public')]],
@@ -38,7 +39,8 @@ export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, t
     if (pathname === null) { res.writeHead(400); return res.end(); }
     if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
     // where other devices on the network can open the game (shown under ⚙️), and how many are playing
-    if (pathname === '/api/lan') return sendJson(res, 200, { addresses: lanAddresses(server.address().port).map((a) => a.url), players: resort.players.size });
+    // (in a container the server only sees its own network: PUBLIC_URL says where the host can be reached)
+    if (pathname === '/api/lan') return sendJson(res, 200, { addresses: publicUrl ? [publicUrl] : lanAddresses(server.address().port).map((a) => a.url), players: resort.players.size });
     statics.serve(req, res, pathname);
   });
   // (a family's devices often share one address behind the router)
@@ -52,7 +54,7 @@ export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, t
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT) || 8080;
-  const { close } = await createGameServer({ port, host: process.env.HOST || '0.0.0.0', dev: !!process.env.DEV, toysFile: process.env.TOYS_FILE || null, log: console.log });
+  const { close } = await createGameServer({ port, host: process.env.HOST || '0.0.0.0', dev: !!process.env.DEV, toysFile: process.env.TOYS_FILE || null, publicUrl: process.env.PUBLIC_URL || null, log: console.log });
   console.log(`[brickslope] http://localhost:${port}`);
   for (const a of lanAddresses(port)) console.log(`[brickslope] on the network: ${a.url}`);
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => close().then(() => process.exit(0)));
