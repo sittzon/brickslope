@@ -830,7 +830,7 @@ class RT{
   for(const t of TYPES)this.M[t]=M[t].map(m=>{const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
    const bn=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.N),gl.STATIC_DRAW);
    const be=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,be);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.I),gl.STATIC_DRAW);return{bp,bn,be,count:m.I.length};});
-  this.chunks=[];this.terrs=[];this.hide=new Set();this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0};for(const g of['cast','nocast'])for(const t of TYPES){const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW);d.cast=g==='cast';d.type=t;d.group=g;d.inst=0;d.cap=0;this.dyn.push(d);}
+  this.chunks=[];this.terrs=[];this.hide=new Set();this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0,small:0};for(const g of['cast','nocast'])for(const t of TYPES){const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW);d.cast=g==='cast';d.type=t;d.group=g;d.inst=0;d.cap=0;this.dyn.push(d);}
   const K=[];const kr=mulberry32(3);for(let i=0;i<16;i++){const v=norm([kr()*2-1,kr()*2-1,kr()*0.9+0.1]);let s=i/16;s=0.15+0.85*s*s;K.push(...scl(v,s*(0.5+0.5*kr())));}this.K=new Float32Array(K);
   this.size=[0,0];this.shRes=0;}
  // lod: which mesh; bi0: an instance buffer to share (a static square draws one buffer with any of its meshes)
@@ -847,9 +847,11 @@ class RT{
    let c=cells.get(key);if(!c){c={lists:{},min:[1e9,1e9,1e9],max:[-1e9,-1e9,-1e9]};cells.set(key,c);}(c.lists[g+'|'+t]||(c.lists[g+'|'+t]=[])).push(o);
    const r=0.5*Math.hypot(d[o+3],d[o+4],d[o+5]);for(let i=0;i<3;i++){c.min[i]=Math.min(c.min[i],d[o+i]-r);c.max[i]=Math.max(c.max[i],d[o+i]+r);}}}
   for(const c of cells.values()){const ch={c:scl(add(c.min,c.max),.5),r:len(sub(c.max,c.min))/2,lod:0,items:[],tag};
-   for(const key in c.lists){const[g,t]=key.split('|'),src=store[g][t],idx=c.lists[key],f=new Float32Array(idx.length*21);idx.forEach((o,i)=>{for(let j=0;j<21;j++)f[i*21+j]=src[o+j];});
+   // pieces largest first, so a frame can draw only the leading ones big enough to see (sz: each one's largest side)
+   for(const key in c.lists){const[g,t]=key.split('|'),src=store[g][t],big=o=>Math.max(Math.abs(src[o+3]),Math.abs(src[o+4]),Math.abs(src[o+5]));
+    const idx=c.lists[key].sort((a,b)=>big(b)-big(a)),f=new Float32Array(idx.length*21),sz=new Float32Array(idx.length);idx.forEach((o,i)=>{sz[i]=big(o);for(let j=0;j<21;j++)f[i*21+j]=src[o+j];});
     const bi=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bi);gl.bufferData(gl.ARRAY_BUFFER,f,gl.STATIC_DRAW);
-    ch.items.push({type:t,cast:g==='cast',box:t==='box'?1:0,inst:idx.length,vaos:[0,1,2].map(l=>this.mkVAO(t,null,0,l,bi))});}
+    ch.items.push({type:t,cast:g==='cast',box:t==='box'?1:0,inst:idx.length,sz,vaos:[0,1,2].map(l=>this.mkVAO(t,null,0,l,bi))});}
    this.chunks.push(ch);}
   if(mesh&&mesh.length){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
    for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:mesh.length/12,tag});}}
@@ -876,11 +878,14 @@ class RT{
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   this.shF=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);gl.drawBuffers([gl.NONE]);}
- // P: the frustum planes to cull the static squares by; lod(square): its detail (2: the far one, without the studs)
- drawAll(u,castOnly,P,lod){const gl=this.gl,S=this.stats;
-  for(const ch of this.chunks){if(ch.tag&&this.hide.has(ch.tag))continue;if(P&&!sphereIn(P,ch.c,ch.r))continue;const l=lod?lod(ch):0;if(!castOnly)S.chunks++;
-   for(const d of ch.items){if(castOnly&&(!d.cast||d.type==='stud'))continue;if(l>=2&&d.type==='stud')continue;const v=d.vaos[l];if(!castOnly)S.inst+=d.inst;
-    if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,d.inst);}}
+ // P: the frustum planes to cull the static squares by; lod(square): its detail (2: the far one, without the studs);
+ // px: the fewest pixels a piece must cover to be drawn (a square's pieces are largest first: draw the leading run)
+ drawAll(u,castOnly,P,lod,px=0){const gl=this.gl,S=this.stats;
+  for(const ch of this.chunks){if(ch.tag&&this.hide.has(ch.tag))continue;if(P&&!sphereIn(P,ch.c,ch.r))continue;const l=lod?lod(ch):0;if(!castOnly)S.chunks++;const min=px/ch.ppm;
+   for(const d of ch.items){if(castOnly&&(!d.cast||d.type==='stud'))continue;if(l>=2&&d.type==='stud')continue;const v=d.vaos[l];
+    let n=d.inst;if(min>0&&d.sz[n-1]<min){let a=0,b=n;while(a<b){const m=(a+b)>>1;if(d.sz[m]>=min)a=m+1;else b=m;}n=a;}
+    if(!castOnly){S.inst+=n;S.small+=d.inst-n;}if(!n)continue;
+    if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,n);}}
   for(const d of this.dyn){if(!d.inst||(castOnly&&!d.cast))continue;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(d.vao);gl.drawElementsInstanced(gl.TRIANGLES,d.count,gl.UNSIGNED_SHORT,0,d.inst);}
   for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);gl.drawArrays(gl.TRIANGLES,0,t.count);}
   gl.bindVertexArray(null);}
@@ -888,15 +893,16 @@ class RT{
  frame(cam,L,F,IW,IH){const gl=this.gl,OW=this.c.width,OH=this.c.height;this.targets(IW,IH);const R=this.res;
   const view=lookAt(cam.pos,cam.target,cam.up||[0,1,0]),proj=persp(cam.fov*Math.PI/180,OW/OH,cam.near,cam.far);const VP=m4mul(proj,view),inv=m4inv(VP);this.VP=VP;
   // each square's detail from how many pixels a metre covers there (a higher bias: lower detail sooner)
-  planesOf(VP,this.Pc);const kpx=IH/(2*Math.tan(cam.fov*Math.PI/360))/Math.pow(2,F.lodBias||0);this.stats.chunks=0;this.stats.inst=0;
-  for(const ch of this.chunks){const ppm=kpx/Math.max(1,len(sub(ch.c,cam.pos))-ch.r);ch.lod=ppm>20?0:ppm>6?1:2;}
+  // (ppm: the true pixels a metre covers, for leaving out pieces smaller than F.smallPx pixels; the quality raises that)
+  planesOf(VP,this.Pc);const kpx=IH/(2*Math.tan(cam.fov*Math.PI/360)),bias=Math.pow(2,F.lodBias||0);this.stats.chunks=0;this.stats.inst=0;this.stats.small=0;
+  for(const ch of this.chunks){const ppm=ch.ppm=kpx/Math.max(1,len(sub(ch.c,cam.pos))-ch.r);ch.lod=ppm>20*bias?0:ppm>6*bias?1:2;}
   // shadow
   this.shadow(F.shadowRes);const SS=this.shRes;const c=F.shCenter,h=F.shHalf;const lv0=lookAt(add(c,scl(L.sun,150)),c,[0,1,0]);
   const unit=2*h/SS;let q=m4p(lv0,c);const snap=[Math.round(q[0]/unit)*unit-q[0],Math.round(q[1]/unit)*unit-q[1]];
   const lp=ortho(-h+snap[0],h+snap[0],-h+snap[1],h+snap[1],150-90,150+90);const LVP=m4mul(lp,lv0);
   gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.viewport(0,0,SS,SS);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
   // (no shadows: the map stays cleared, so everything is lit)
-  if(F.shadows!==false){planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1));}gl.disable(gl.POLYGON_OFFSET_FILL);
+  if(F.shadows!==false){planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1),(F.smallPx||0)*2);}gl.disable(gl.POLYGON_OFFSET_FILL);
   // scene
   gl.bindFramebuffer(gl.FRAMEBUFFER,R.fScene);gl.viewport(0,0,IW,IH);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const setSky=u=>{gl.uniform3fv(u.uSkyTop,L.skyTop);gl.uniform3fv(u.uSkyHor,L.skyHor);gl.uniform3fv(u.uGround,L.ground);gl.uniform3fv(u.uSun,L.sun);gl.uniform3fv(u.uSunCol,L.sunCol);};
@@ -904,7 +910,7 @@ class RT{
   gl.enable(gl.DEPTH_TEST);p=this.P.scene;const u=p.u;gl.useProgram(p.p);setSky(u);
   gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uLightVP,false,LVP);gl.uniform3fv(u.uCamPos,cam.pos);gl.uniform3fv(u.uCamDir,norm(sub(cam.target,cam.pos)));gl.uniform1i(u.uOrtho,0);
   gl.uniform1f(u.uTexel,1/SS);gl.uniform1f(u.uAmb,L.amb);gl.uniform1f(u.uFog,L.fog||0);gl.uniform3fv(u.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(u.uGlow,L.glow||0);gl.uniform1f(u.uFogStart,L.fogStart||0);gl.uniform1f(u.uGlowBase,L.glowBase??1);
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod);gl.disable(gl.DEPTH_TEST);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod,F.smallPx||0);gl.disable(gl.DEPTH_TEST);
   const pass=(p,f,w,h,srcs,set)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.useProgram(p.p);srcs.forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(p.u[n],i);});gl.uniform2f(p.u.uRes,w,h);set&&set(p.u);gl.drawArrays(gl.TRIANGLES,0,3);};
   if(F.ao)pass(this.P.ao,R.fAO,R.AW,R.AH,[['uPos',R.pos],['uNor',R.nor]],u=>{gl.uniform3fv(u.uK,this.K);gl.uniformMatrix4fv(u.uProj,false,proj);gl.uniform1f(u.uRad,F.aoRad);});
   pass(this.P.comp,R.fComp,IW,IH,[['uCol',R.col],['uAO',F.ao?R.ao:this.white]],u=>gl.uniform1f(u.uAOStr,F.ao?(L.ao??0.85):0));
@@ -930,9 +936,9 @@ const LOOKSG={day:Object.assign({},LOOKS.day,{fogCol:lin(hex('#D3E3F0')),glowBas
 // budget, an effect level 0-8 (fieldkit's GPU steps: shadows finer to none, ambient occlusion, bloom, and a detail
 // bias that drops the meshes and studs sooner), and a CPU level 0-3 (how many guests ski, how detailed the far ones
 // are, how much snow falls). Everything else reads Q.
-const Q={scale:1,fx:0,cpu:0,shadowRes:2048,shadows:true,ao:true,bloom:true,lodBias:0,figBias:0,crowd:180,snow:1,fxCap:900,desktop:true};
+const Q={scale:1,fx:0,cpu:0,shadowRes:2048,shadows:true,ao:true,bloom:true,lodBias:0,smallPx:1,figBias:0,crowd:180,snow:1,fxCap:900,desktop:true};
 function setQuality(scale,fx,cpu,desktop=Q.desktop){Object.assign(Q,{scale,fx,cpu,desktop,
-  shadowRes:fx>=5?1024:fx>=1?(desktop?2048:1024):(desktop?4096:2048),shadows:fx<7,ao:fx<2,bloom:fx<4,lodBias:fx>=8?3:fx>=6?2:fx>=3?1:0,
+  shadowRes:fx>=5?1024:fx>=1?(desktop?2048:1024):(desktop?4096:2048),shadows:fx<7,ao:fx<2,bloom:fx<4,lodBias:fx>=8?3:fx>=6?2:fx>=3?1:0,smallPx:fx>=8?2.5:fx>=6?2:fx>=3?1.5:1,
   figBias:cpu>=3?2:cpu>=1?1:0,crowd:cpu>=3?80:cpu>=2?120:180,snow:cpu>=3?0.3:cpu>=1?0.6:1,fxCap:cpu>=2?400:900});}
 setQuality(1,2,0);
 const ease=t=>t*t*(3-2*t);
@@ -1314,7 +1320,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const IW=W2,IH=H2;G.renderH=IH;const k=G.k,e3=ease(smooth(0.3,1,k));
  const cam=camera();drawDynamic(cam);
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
- const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
+ const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
   tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5)};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
  if(HOOKS.after)HOOKS.after(raw,performance.now()-t0);}
@@ -1371,7 +1377,7 @@ function showCard(g,x,y){G.cardG=g;const c=$('card');$('cardName').textContent=g
 let hudT=0;
 function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(G.clock%60);
  if(hudT%10===0){const cnt={ski:0,lift:0,lodge:0,queue:0,fallen:0};for(const g of G.guests){if(g.state==='ski'||g.state==='player')cnt.ski++;else if(g.state==='lift')cnt.lift++;else if(g.state==='inside'||g.state==='toLodge')cnt.lodge++;else if(g.state==='queue')cnt.queue++;else if(g.state==='fallen')cnt.fallen++;}
-  $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k`;
+  $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k −${Math.round(rt.stats.small/1000)}k`;
   if(G.cardG&&!$('card').hidden)$('cardAct').textContent=activity(G.cardG);}
  // fallen labels
  const box=$('labels');let html='';if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;html+=`<div class="lab" style="left:${s[0]}px;top:${s[1]}px">🆘 ${g.name}</div>`;}}
