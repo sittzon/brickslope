@@ -10,7 +10,7 @@
 // against what each device confirmed).
 import { Writer } from '../fieldkit/wire/codec.js';
 
-export const VERSION = 4;            // bump when a message changes: an old page is told to reload
+export const VERSION = 5;            // bump when a message changes: an old page is told to reload
 export const TICK_RATE = 20, TICK_MS = 1000 / TICK_RATE, SNAPSHOT_EVERY = 1;
 export const MAX_PLAYERS = 8, MAX_TOYS = 12, MAX_MISSIONS = 4;
 
@@ -35,15 +35,16 @@ const angle = (a) => Math.round(((a % TAU) + TAU) % TAU / TAU * 65535);
 const unangle = (u) => u / 65535 * TAU;
 
 // a player's skier: guest -1 when the player is looking at the overview. On a lift, which chair and seat: the lifts
-// run on the server's clock, so that chair is in the same place on every device.
+// run on the server's clock, so that chair is in the same place on every device. push: how hard they push with the
+// poles (0-1); each device swings the arms itself, so only the strength travels.
 export function writeState(w, s) {
   w.u16(s.guest + 1).pos(s.x).pos(s.y).pos(s.z).u16(angle(s.yaw)).u8(Math.round(Math.max(0, Math.min(7.9, s.jy)) * 32)).u8(s.pose).u8(s.hat < 0 ? 255 : s.hat).u16(s.stars)
-    .u8(s.chair == null || s.chair < 0 ? 255 : s.chair).u8(s.seat || 0).u8(s.seats || 0);
+    .u8(s.chair == null || s.chair < 0 ? 255 : s.chair).u8(s.seat || 0).u8(s.seats || 0).u8(Math.round(Math.max(0, Math.min(1, s.push || 0)) * 255));
 }
 export function readState(r) {
   const guest = r.u16() - 1, x = r.pos(), y = r.pos(), z = r.pos(), yaw = unangle(r.u16()), jy = r.u8() / 32, pose = r.u8(), hat = r.u8(), stars = r.u16();
-  const chair = r.u8(), seat = r.u8(), seats = r.u8();
-  return { guest, x, y, z, yaw, jy, pose, hat: hat === 255 ? -1 : hat, stars, chair: chair === 255 ? -1 : chair, seat, seats };
+  const chair = r.u8(), seat = r.u8(), seats = r.u8(), push = r.u8() / 255;
+  return { guest, x, y, z, yaw, jy, pose, hat: hat === 255 ? -1 : hat, stars, chair: chair === 255 ? -1 : chair, seat, seats, push };
 }
 export const stateMessage = (s) => { const w = new Writer(32).u8(C.STATE); writeState(w, s); return w.bytes(); };
 

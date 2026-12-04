@@ -32,7 +32,7 @@ class Device extends Connection {
   }
 }
 const until = async (what, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = what(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timed out'); };
-const riding = (guest, x) => ({ guest, x, y: 2, z: 30, yaw: 1, jy: 0.5, pose: POSE.SKI, hat: 1, stars: 7 });
+const riding = (guest, x) => ({ guest, x, y: 2, z: 30, yaw: 1, jy: 0.5, pose: POSE.SKI, hat: 1, stars: 7, push: 0.6 });
 
 test('two devices share toys, weather, fireworks and their skiers', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'brickslope-'));
@@ -65,6 +65,7 @@ test('two devices share toys, weather, fireworks and their skiers', async () => 
     a.send(stateMessage(riding(37, 21)));
     const seen = await until(() => [...b.last.players.values()].find((p) => p.guest === 37));
     assert.equal(seen.slot, a.welcomed.slot); assert.equal(seen.x, 21); assert.equal(seen.stars, 7); assert.equal(seen.hat, 1);
+    assert.ok(Math.abs(seen.push - 0.6) < 0.01, 'how hard they push with the poles');
     // on a lift: which chair and seat reach the others
     a.send(stateMessage({ ...riding(37, 21), pose: POSE.LIFT | (2 << 3), chair: 5, seat: 1, seats: 2 }));
     const sat = await until(() => [...b.last.players.values()].find((p) => p.guest === 37 && p.chair === 5));
