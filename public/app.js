@@ -202,7 +202,10 @@ pad.onDevice = (d) => {
 // ---------- quality: fieldkit's governor picks the frame rate, the render scale and effect level (its GPU steps for
 // this kind of device) and the CPU level (crowd, far guests, snow), and remembers where it settled on this device.
 // ⚙️ Picture: Auto, or Low / Medium / High pinned. ----------
-const CLS = deviceClass(), POL = policyFor(CLS), QKEY = 'brickslope.picture';
+// (a tablet gets two steps below fieldkit's half resolution: an old one, like an iPad Air 2, still has somewhere to go
+// once every effect is off)
+const CLS = deviceClass(), QKEY = 'brickslope.picture';
+const POL = CLS === 'tablet' ? { ...policyFor(CLS), steps: [...policyFor(CLS).steps, [0.43, 8], [0.36, 8]] } : policyFor(CLS);
 const PRESET = {
   high: { gpu: 0, cpu: 0 },
   medium: { gpu: Math.max(0, POL.steps.findIndex(([, fx]) => fx >= 3)), cpu: 1 },

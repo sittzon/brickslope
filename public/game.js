@@ -92,15 +92,31 @@ vW=w;vN=normalize(R*(aNor/iSize));vL=lp;vH=iSize*.5;vC=iCol;vM=iMat;vR0=iR0;vR1=
 gl_Position=uVP*vec4(w,1);}`;
 const FS_DEPTH=`#version 300 es
 precision highp float;out vec4 o;void main(){o=vec4(1);}`;
+// PCF: the shadow filter's radius in texels (-1: no shadows, 0: one hardware-filtered tap); GBUF 1: colour only
 const FS_SCENE=`#version 300 es
+#ifndef PCF
+#define PCF 2
+#endif
+#ifndef GBUF
+#define GBUF 3
+#endif
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW,vN,vL,vH,vC,vM,vR0,vR1,vR2,vV;
 uniform vec3 uCamPos,uCamDir;uniform int uOrtho,uBox;uniform mat4 uLightVP;uniform sampler2DShadow uShadow;uniform float uTexel,uAmb,uFog,uGlow,uFogStart,uGlowBase;uniform vec3 uFogCol;uniform mat4 uView;
-layout(location=0) out vec4 oCol;layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
+layout(location=0) out vec4 oCol;
+#if GBUF==3
+layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
+#endif
 ${SKYFN}
-float shadowF(vec3 w,vec3 n){vec4 lp=uLightVP*vec4(w+n*0.04,1.);vec3 p=lp.xyz/lp.w*.5+.5;
+float shadowF(vec3 w,vec3 n){
+#if PCF<0
+ return 1.;
+#else
+ vec4 lp=uLightVP*vec4(w+n*0.04,1.);vec3 p=lp.xyz/lp.w*.5+.5;
  if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.;float s=0.;
- for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)s+=texture(uShadow,vec3(p.xy+vec2(i,j)*uTexel*0.9,p.z-0.0008));return s/25.;}
+ for(int i=-PCF;i<=PCF;i++)for(int j=-PCF;j<=PCF;j++)s+=texture(uShadow,vec3(p.xy+vec2(i,j)*uTexel*0.9,p.z-0.0008));return s/float((2*PCF+1)*(2*PCF+1));
+#endif
+}
 void main(){
  vec3 N=normalize(vN);mat3 R=mat3(vR0,vR1,vR2);
  if(uBox==1){float r=min(0.055,min(min(vH.x,vH.y),vH.z)*0.45);vec3 q=abs(vL)-(vH-r);vec3 nl=sign(vL)*max(q,0.);if(dot(nl,nl)>1e-10)N=normalize(R*normalize(nl));}
@@ -122,18 +138,31 @@ void main(){
  if(sp==3){col=mix(col,sky(Rf)*1.05+uSunCol*pow(max(dot(N,H),0.),900.)*6.*sh,0.55);}
  col+=alb*emit*(3.0*uGlow+0.6*uGlowBase);
  if(uFog>0.){float d=uOrtho==1?max(dot(vW-uCamPos,uCamDir)-uFogStart,0.):max(length(vW-uCamPos)-uFogStart,0.);float f=1.-exp(-d*uFog);col=mix(col,uFogCol,f);}
- oCol=vec4(col,1.);oPos=vec4(vV,1.);oNor=vec4(normalize(mat3(uView)*N),1.);
+ oCol=vec4(col,1.);
+#if GBUF==3
+ oPos=vec4(vV,1.);oNor=vec4(normalize(mat3(uView)*N),1.);
+#endif
 }`;
 const VS_FS=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID==1)?3.:-1.,(gl_VertexID==2)?3.:-1.);gl_Position=vec4(p,0.,1.);}`;
 const FS_SKY=`#version 300 es
+#ifndef GBUF
+#define GBUF 3
+#endif
 precision highp float;uniform mat4 uInvVP;uniform vec2 uRes;uniform int uOrtho;uniform vec3 uBgTop,uBgBot;
-layout(location=0) out vec4 oCol;layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
+layout(location=0) out vec4 oCol;
+#if GBUF==3
+layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
+#endif
 ${SKYFN}
 void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 c;
  if(uOrtho==1){c=mix(uBgBot,uBgTop,smoothstep(0.,1.,uv.y));float r=length((uv-vec2(.5,.55))*vec2(uRes.x/uRes.y,1.));c*=1.-0.18*r*r;}
  else{vec4 a=uInvVP*vec4(uv*2.-1.,-1.,1.),b=uInvVP*vec4(uv*2.-1.,1.,1.);vec3 d=normalize(b.xyz/b.w-a.xyz/a.w);c=sky(d);float sd=max(dot(d,uSun),0.);c+=uSunCol*(pow(sd,1400.)*30.+pow(sd,10.)*0.22);}
- oCol=vec4(c,1.);oPos=vec4(0.);oNor=vec4(0.);}`;
+ oCol=vec4(c,1.);
+#if GBUF==3
+ oPos=vec4(0.);oNor=vec4(0.);
+#endif
+}`;
 const FS_SSAO=`#version 300 es
 precision highp float;uniform sampler2D uPos,uNor;uniform mat4 uProj;uniform vec2 uRes;uniform float uRad;uniform vec3 uK[16];out vec4 o;
 float hash2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -798,18 +827,34 @@ const SCENES={
 
 'use strict';
 // ===== Real-time renderer: persistent GL resources, static + dynamic instance sets =====
+// TAPS: the tilt-shift blur's samples (0: none); BLOOM 0: no bloom textures read. Half precision, but the
+// coordinates in full (an iPad's GPU runs half precision at about twice the rate).
 const FS_FINAL_RT=`#version 300 es
-precision highp float;uniform sampler2D uComp,uB1,uB2,uPosT;uniform vec2 uRes;
+#ifndef TAPS
+#define TAPS 24
+#endif
+#ifndef BLOOM
+#define BLOOM 1
+#endif
+precision mediump float;uniform sampler2D uComp,uB1,uB2,uPosT;uniform highp vec2 uRes;
 uniform float uFY,uFW,uTiltR,uTiltAmt,uFZ,uFR,uDepthR,uDepthAmt,uBloom,uExp,uSat,uCon,uVig,uGrain,uSpeed,uTime,uFade;uniform vec3 uTint;out vec4 o;
-float hash2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-vec3 T(vec2 uv){return texture(uComp,uv).rgb+texture(uB1,uv).rgb*uBloom+texture(uB2,uv).rgb*uBloom*1.4;}
+highp float hash2(highp vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+vec3 T(highp vec2 uv){
+#if BLOOM
+ return texture(uComp,uv).rgb+texture(uB1,uv).rgb*uBloom+texture(uB2,uv).rgb*uBloom*1.4;
+#else
+ return texture(uComp,uv).rgb;
+#endif
+}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.);}
-void main(){vec2 uv=gl_FragCoord.xy/uRes;vec2 px=1./uRes;
- float c1=uTiltR*smoothstep(uFW,uFW+0.33,abs(uv.y-uFY))*uTiltAmt;
- vec4 P=texture(uPosT,uv);float z=P.w==0.?1e4:-P.z;float c2=uDepthR*clamp(abs(z-uFZ)/uFR,0.,1.)*uDepthAmt;
- float coc=max(c1,c2);vec3 c=T(uv);float ws=1.-smoothstep(0.6,2.5,coc);c*=ws;
- if(coc>0.6){float rot=hash2(gl_FragCoord.xy)*6.28;for(int i=0;i<24;i++){float r=sqrt((float(i)+0.5)/24.);float th=float(i)*2.39996+rot;c+=T(uv+vec2(cos(th),sin(th))*r*coc*px);ws+=1.;}}
+void main(){highp vec2 uv=gl_FragCoord.xy/uRes;highp vec2 px=1./uRes;vec3 c=T(uv);
+#if TAPS>0
+ float c1=uTiltR*smoothstep(uFW,uFW+0.33,abs(uv.y-uFY))*uTiltAmt,c2=0.;
+ if(uDepthAmt>0.){highp vec4 P=texture(uPosT,uv);highp float z=P.w==0.?1e4:-P.z;c2=uDepthR*clamp(abs(z-uFZ)/uFR,0.,1.)*uDepthAmt;}
+ float coc=max(c1,c2),ws=1.-smoothstep(0.6,2.5,coc);c*=ws;
+ if(coc>0.6){float rot=hash2(gl_FragCoord.xy)*6.28;for(int i=0;i<TAPS;i++){float r=sqrt((float(i)+0.5)/float(TAPS));float th=float(i)*2.39996+rot;c+=T(uv+vec2(cos(th),sin(th))*r*coc*px);ws+=1.;}}
  c/=ws;
+#endif
  if(uSpeed>0.001){vec2 dir=uv-vec2(0.5,0.45);float s=dot(dir,dir)*uSpeed;vec3 acc=c;for(int i=1;i<8;i++)acc+=T(uv-dir*s*float(i)*0.07);c=mix(c,acc/8.,smoothstep(0.03,0.25,length(dir)));}
  c*=uExp*uTint;c=aces(c);float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,uSat);c=clamp((c-0.5)*uCon+0.5,0.,1.);
  vec2 vd=(uv-.5)*vec2(uRes.x/uRes.y,1.)*0.9;c*=1.-uVig*dot(vd,vd);c=pow(c,vec3(1./2.2));c+=(hash2(gl_FragCoord.xy+uTime)-0.5)*uGrain;c*=uFade;o=vec4(c,1.);}`;
@@ -818,13 +863,17 @@ const TYPES=['box','cyl','cone','sph','stud'];
 const CULL={planes:null,visible:null};
 const planesOf=(m,P)=>CULL.planes(m,P),sphereIn=(P,c,r)=>CULL.visible(P,c[0],c[1],c[2],r);
 class RT{
- constructor(canvas){this.c=canvas;const gl=this.gl=canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
+ constructor(canvas){this.c=canvas;const gl=this.gl=canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance'});
   if(!gl)throw new Error('This browser has no WebGL2 support.');
   this.f32=!!gl.getExtension('EXT_color_buffer_float');if(!this.f32&&!gl.getExtension('EXT_color_buffer_half_float'))throw new Error('This GPU cannot render to float textures.');gl.getExtension('OES_texture_float_linear');
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o;};
   const prog=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
    const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(p,a.name);}return{p,u};};
-  this.P={scene:prog(VS_SCENE,FS_SCENE),depth:prog(VS_SCENE,FS_DEPTH),sky:prog(VS_FS,FS_SKY),ao:prog(VS_FS,FS_SSAO),comp:prog(VS_FS,FS_COMP),bright:prog(VS_FS,FS_BRIGHT),blur:prog(VS_FS,FS_BLUR),fin:prog(VS_FS,FS_FINAL_RT)};
+  // the post passes in half precision (the coordinates in full), as an iPad's GPU runs it at about twice the rate
+  const mp=f=>f.replace('precision highp float;','precision mediump float;').replace('uniform vec2 uRes','uniform highp vec2 uRes').replace('vec2 uv=gl_FragCoord','highp vec2 uv=gl_FragCoord');
+  this.P={depth:prog(VS_SCENE,FS_DEPTH),ao:prog(VS_FS,FS_SSAO),comp:prog(VS_FS,mp(FS_COMP)),bright:prog(VS_FS,mp(FS_BRIGHT)),blur:prog(VS_FS,mp(FS_BLUR))};
+  // shader variants by #defines, compiled the first time a quality level needs one: what a level turns off costs nothing
+  const vars=new Map();this.variant=(v,f,defs)=>{const k=f+'\n'+defs;if(!vars.has(k))vars.set(k,prog(v,f.replace('#version 300 es\n','#version 300 es\n'+defs)));return vars.get(k);};
   // three levels of detail for the round shapes (a box is a box): near, middle distance, far
   const M={box:[meshBox()],cyl:[meshCyl(12),meshCyl(7),meshCyl(5)],cone:[meshCyl(10,true),meshCyl(6,true),meshCyl(4,true)],sph:[meshSph(12,8),meshSph(7,5),meshSph(5,3)],stud:[meshCyl(8),meshCyl(6),meshCyl(4)]};this.M={};
   for(const t of TYPES)this.M[t]=M[t].map(m=>{const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
@@ -879,7 +928,7 @@ class RT{
  targets(IW,IH){if(this.res&&this.size[0]===IW&&this.size[1]===IH)return;const gl=this.gl;
   if(this.res)for(const t of this.res.tex)gl.deleteTexture(t);
   const F=[gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT];const R={};R.col=this.tex(IW,IH,...F,gl.LINEAR);R.pos=this.f32?this.tex(IW,IH,gl.RGBA32F,gl.RGBA,gl.FLOAT,gl.NEAREST):this.tex(IW,IH,...F,gl.NEAREST);R.nor=this.tex(IW,IH,...F,gl.NEAREST);
-  const rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,IW,IH);R.fScene=this.fbo([R.col,R.pos,R.nor],rb);
+  const rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,IW,IH);R.fScene=this.fbo([R.col,R.pos,R.nor],rb);R.fScene1=this.fbo([R.col],rb);
   R.AW=Math.max(1,IW>>1);R.AH=Math.max(1,IH>>1);R.ao=this.tex(R.AW,R.AH,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);R.fAO=this.fbo([R.ao]);
   R.comp=this.tex(IW,IH,...F,gl.LINEAR);R.fComp=this.fbo([R.comp]);
   R.B1W=Math.max(1,IW>>2);R.B1H=Math.max(1,IH>>2);R.B2W=Math.max(1,IW>>4);R.B2H=Math.max(1,IH>>4);
@@ -919,24 +968,26 @@ class RT{
   gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.viewport(0,0,SS,SS);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
   // (no shadows: the map stays cleared, so everything is lit)
   if(F.shadows!==false){planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1),(F.smallPx||0)*2);}gl.disable(gl.POLYGON_OFFSET_FILL);
-  // scene
-  gl.bindFramebuffer(gl.FRAMEBUFFER,R.fScene);gl.viewport(0,0,IW,IH);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  // scene: colour, position and normal for ambient occlusion and depth blur; colour alone without them (thin)
+  const thin=!F.ao&&!(F.depth&&F.depth.amt>0),gb=`#define GBUF ${thin?1:3}\n`;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,thin?R.fScene1:R.fScene);gl.viewport(0,0,IW,IH);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const setSky=u=>{gl.uniform3fv(u.uSkyTop,L.skyTop);gl.uniform3fv(u.uSkyHor,L.skyHor);gl.uniform3fv(u.uGround,L.ground);gl.uniform3fv(u.uSun,L.sun);gl.uniform3fv(u.uSunCol,L.sunCol);};
-  gl.disable(gl.DEPTH_TEST);let p=this.P.sky;gl.useProgram(p.p);setSky(p.u);gl.uniformMatrix4fv(p.u.uInvVP,false,inv);gl.uniform2f(p.u.uRes,IW,IH);gl.uniform1i(p.u.uOrtho,0);gl.uniform3fv(p.u.uBgTop,L.bgTop);gl.uniform3fv(p.u.uBgBot,L.bgBot);gl.drawArrays(gl.TRIANGLES,0,3);
-  gl.enable(gl.DEPTH_TEST);p=this.P.scene;const u=p.u;gl.useProgram(p.p);setSky(u);
+  gl.disable(gl.DEPTH_TEST);let p=this.variant(VS_FS,FS_SKY,gb);gl.useProgram(p.p);setSky(p.u);gl.uniformMatrix4fv(p.u.uInvVP,false,inv);gl.uniform2f(p.u.uRes,IW,IH);gl.uniform1i(p.u.uOrtho,0);gl.uniform3fv(p.u.uBgTop,L.bgTop);gl.uniform3fv(p.u.uBgBot,L.bgBot);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.enable(gl.DEPTH_TEST);p=this.variant(VS_SCENE,FS_SCENE,gb+`#define PCF ${F.shadows===false?-1:F.pcf??2}\n`);const u=p.u;gl.useProgram(p.p);setSky(u);
   gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uLightVP,false,LVP);gl.uniform3fv(u.uCamPos,cam.pos);gl.uniform3fv(u.uCamDir,norm(sub(cam.target,cam.pos)));gl.uniform1i(u.uOrtho,0);
   gl.uniform1f(u.uTexel,1/SS);gl.uniform1f(u.uAmb,L.amb);gl.uniform1f(u.uFog,L.fog||0);gl.uniform3fv(u.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(u.uGlow,L.glow||0);gl.uniform1f(u.uFogStart,L.fogStart||0);gl.uniform1f(u.uGlowBase,L.glowBase??1);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod,F.smallPx||0);gl.disable(gl.DEPTH_TEST);
   const pass=(p,f,w,h,srcs,set)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.useProgram(p.p);srcs.forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(p.u[n],i);});gl.uniform2f(p.u.uRes,w,h);set&&set(p.u);gl.drawArrays(gl.TRIANGLES,0,3);};
   if(F.ao)pass(this.P.ao,R.fAO,R.AW,R.AH,[['uPos',R.pos],['uNor',R.nor]],u=>{gl.uniform3fv(u.uK,this.K);gl.uniformMatrix4fv(u.uProj,false,proj);gl.uniform1f(u.uRad,F.aoRad);});
-  pass(this.P.comp,R.fComp,IW,IH,[['uCol',R.col],['uAO',F.ao?R.ao:this.white]],u=>gl.uniform1f(u.uAOStr,F.ao?(L.ao??0.85):0));
+  // (without ambient occlusion there is nothing to put on the colour: the passes after read it as it is)
+  if(F.ao)pass(this.P.comp,R.fComp,IW,IH,[['uCol',R.col],['uAO',R.ao]],u=>gl.uniform1f(u.uAOStr,L.ao??0.85));const src=F.ao?R.comp:R.col;
   const bloom=F.bloom!==false;
-  if(bloom){pass(this.P.bright,R.f1a,R.B1W,R.B1H,[['uSrc',R.comp]],u=>{gl.uniform2f(u.uSrcRes,IW,IH);gl.uniform1f(u.uThr,L.bloomThr??1.1);});
+  if(bloom){pass(this.P.bright,R.f1a,R.B1W,R.B1H,[['uSrc',src]],u=>{gl.uniform2f(u.uSrcRes,IW,IH);gl.uniform1f(u.uThr,L.bloomThr??1.1);});
   pass(this.P.blur,R.f1b,R.B1W,R.B1H,[['uSrc',R.b1a]],u=>gl.uniform2f(u.uDir,1.5/R.B1W,0));pass(this.P.blur,R.f1a,R.B1W,R.B1H,[['uSrc',R.b1b]],u=>gl.uniform2f(u.uDir,0,1.5/R.B1H));
   pass(this.P.bright,R.f2a,R.B2W,R.B2H,[['uSrc',R.b1a]],u=>{gl.uniform2f(u.uSrcRes,R.B1W,R.B1H);gl.uniform1f(u.uThr,0);});
   pass(this.P.blur,R.f2b,R.B2W,R.B2H,[['uSrc',R.b2a]],u=>gl.uniform2f(u.uDir,1.5/R.B2W,0));pass(this.P.blur,R.f2a,R.B2W,R.B2H,[['uSrc',R.b2b]],u=>gl.uniform2f(u.uDir,0,1.5/R.B2H));}
   const T=F.tilt,D=F.depth;
-  pass(this.P.fin,null,OW,OH,[['uComp',R.comp],['uB1',R.b1a],['uB2',R.b2a],['uPosT',R.pos]],u=>{gl.uniform1f(u.uFY,T.y);gl.uniform1f(u.uFW,T.w);gl.uniform1f(u.uTiltR,T.r);gl.uniform1f(u.uTiltAmt,T.amt);
+  pass(this.variant(VS_FS,FS_FINAL_RT,`#define TAPS ${F.taps??24}\n#define BLOOM ${bloom?1:0}\n`),null,OW,OH,[['uComp',src],['uB1',R.b1a],['uB2',R.b2a],['uPosT',thin?src:R.pos]],u=>{gl.uniform1f(u.uFY,T.y);gl.uniform1f(u.uFW,T.w);gl.uniform1f(u.uTiltR,T.r);gl.uniform1f(u.uTiltAmt,T.amt);
    gl.uniform1f(u.uFZ,D.z);gl.uniform1f(u.uFR,D.range);gl.uniform1f(u.uDepthR,D.r);gl.uniform1f(u.uDepthAmt,D.amt);gl.uniform1f(u.uBloom,bloom?(L.bloom??0.2):0);gl.uniform1f(u.uExp,L.exposure??0.85);gl.uniform1f(u.uSat,L.sat??1.12);
    gl.uniform1f(u.uCon,L.con??1.05);gl.uniform1f(u.uVig,L.vig??0.35);gl.uniform1f(u.uGrain,0.01);gl.uniform1f(u.uSpeed,F.speed||0);gl.uniform1f(u.uTime,F.time%100);gl.uniform1f(u.uFade,F.fade??1);gl.uniform3fv(u.uTint,L.tint||[1,1,1]);});
   return VP;}
@@ -952,9 +1003,9 @@ const LOOKSG={day:Object.assign({},LOOKS.day,{fogCol:lin(hex('#D3E3F0')),glowBas
 // budget, an effect level 0-8 (fieldkit's GPU steps: shadows finer to none, ambient occlusion, bloom, and a detail
 // bias that drops the meshes and studs sooner), and a CPU level 0-3 (how many guests ski, how detailed the far ones
 // are, how much snow falls). Everything else reads Q.
-const Q={scale:1,fx:0,cpu:0,shadowRes:2048,shadows:true,ao:true,bloom:true,lodBias:0,smallPx:1,figBias:0,crowd:180,snow:1,fxCap:900,desktop:true};
+const Q={scale:1,fx:0,cpu:0,shadowRes:2048,shadows:true,ao:true,bloom:true,lodBias:0,smallPx:1,pcf:2,taps:24,figBias:0,crowd:180,snow:1,fxCap:900,desktop:true};
 function setQuality(scale,fx,cpu,desktop=Q.desktop){Object.assign(Q,{scale,fx,cpu,desktop,
-  shadowRes:fx>=5?1024:fx>=1?(desktop?2048:1024):(desktop?4096:2048),shadows:fx<7,ao:fx<2,bloom:fx<4,lodBias:fx>=8?3:fx>=6?2:fx>=3?1:0,smallPx:fx>=8?2.5:fx>=6?2:fx>=3?1.5:1,
+  shadowRes:fx>=5?1024:fx>=1?(desktop?2048:1024):(desktop?4096:2048),shadows:fx<7,ao:fx<2,bloom:fx<4,lodBias:fx>=8?3:fx>=6?2:fx>=3?1:0,smallPx:fx>=8?2.5:fx>=6?2:fx>=3?1.5:1,pcf:fx>=5?0:fx>=3?1:2,taps:fx>=8?0:fx>=6?8:fx>=3?12:24,
   figBias:cpu>=3?2:cpu>=1?1:0,crowd:cpu>=3?80:cpu>=2?120:180,snow:cpu>=3?0.3:cpu>=1?0.6:1,fxCap:cpu>=2?400:900});}
 setQuality(1,2,0);
 const ease=t=>t*t*(3-2*t);
@@ -1336,7 +1387,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const IW=W2,IH=H2;G.renderH=IH;const k=G.k,e3=ease(smooth(0.3,1,k));
  const cam=camera();drawDynamic(cam);
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
- const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
+ const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,pcf:Q.pcf,taps:Q.taps,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
   tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5)};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
  if(HOOKS.after)HOOKS.after(raw,performance.now()-t0);}

@@ -53,8 +53,10 @@ The governor moves three dials, one at a time, by what is slowing the frame:
 
 - **Render scale** on the device's pixel budget (2560x1440 on a desktop, 1920x1080 on a tablet, 1280x720 on a phone,
   in the screen's own shape).
-- **Effect level** 0-8: finer to coarser shadows, ambient occlusion off, a detail bias, bloom off, shadows off, and the
-  lowest detail everywhere.
+- **Effect level** 0-8: finer to coarser shadows (a softer filter with fewer samples), ambient occlusion off, a
+  detail bias, bloom off, a lighter tilt-shift blur, shadows off, and the lowest detail everywhere with no blur. Each
+  level's shaders are compiled for it, so what it turns off costs nothing; without ambient occlusion the scene writes
+  colour alone. A tablet has two more steps below half resolution, for an old one like an iPad Air 2.
 - **CPU level** 0-3: 180, 120 or 80 guests on the slopes, simpler far guests, less snowfall and fewer particles.
 
 Detail follows size on screen. The static scene is cut into 32 m squares; each frame draws only the squares in view
