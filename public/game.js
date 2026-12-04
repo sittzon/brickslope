@@ -832,7 +832,7 @@ class RT{
    const be=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,be);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.I),gl.STATIC_DRAW);return{bp,bn,be,count:m.I.length};});
   this.chunks=[];this.terrs=[];this.hide=new Set();this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0,small:0,dyn:[0,0,0]};
   // moving things: per kind, one instance buffer for each level of detail (vaoSh: the next coarser mesh, for the shadow map)
-  for(const g of['cast','nocast'])for(const t of TYPES)for(const l of[0,1,2]){if(l===2&&t==='stud')continue;const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW,l);d.vaoSh=this.mkVAO(t,null,0,Math.min(2,l+1),d.bi).vao;
+  for(const g of['cast','nocast'])for(const t of TYPES)for(const l of[0,1,2]){if(l===2&&t==='stud')continue;const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW,l);const sv=this.mkVAO(t,null,0,Math.min(2,l+1),d.bi);d.vaoSh=sv.vao;d.countSh=sv.count;
    Object.assign(d,{cast:g==='cast',type:t,group:g,lod:l,inst:0,cap:0,f:new Float32Array(21*64)});this.dyn.push(d);}
   const K=[];const kr=mulberry32(3);for(let i=0;i<16;i++){const v=norm([kr()*2-1,kr()*2-1,kr()*0.9+0.1]);let s=i/16;s=0.15+0.85*s*s;K.push(...scl(v,s*(0.5+0.5*kr())));}this.K=new Float32Array(K);
   this.size=[0,0];this.shRes=0;}
@@ -901,7 +901,7 @@ class RT{
     let n=d.inst;if(min>0&&d.sz[n-1]<min){let a=0,b=n;while(a<b){const m=(a+b)>>1;if(d.sz[m]>=min)a=m+1;else b=m;}n=a;}
     if(!castOnly){S.inst+=n;S.small+=d.inst-n;}if(!n)continue;
     if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,n);}}
-  for(const d of this.dyn){if(!d.inst||(castOnly&&(!d.cast||d.type==='stud')))continue;if(!castOnly)S.inst+=d.inst;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(castOnly?d.vaoSh:d.vao);gl.drawElementsInstanced(gl.TRIANGLES,d.count,gl.UNSIGNED_SHORT,0,d.inst);}
+  for(const d of this.dyn){if(!d.inst||(castOnly&&(!d.cast||d.type==='stud')))continue;if(!castOnly)S.inst+=d.inst;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(castOnly?d.vaoSh:d.vao);gl.drawElementsInstanced(gl.TRIANGLES,castOnly?d.countSh:d.count,gl.UNSIGNED_SHORT,0,d.inst);}
   for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);gl.drawArrays(gl.TRIANGLES,0,t.count);}
   gl.bindVertexArray(null);}
  // cam:{pos,target,up,fov,near,far} L: look, F: fx {shadowRes,shCenter,shHalf,ao,aoRad,tilt:{y,w,r,amt},depth:{z,range,r,amt},speed,time,fade}
