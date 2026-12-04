@@ -830,7 +830,10 @@ class RT{
   for(const t of TYPES)this.M[t]=M[t].map(m=>{const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
    const bn=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.N),gl.STATIC_DRAW);
    const be=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,be);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.I),gl.STATIC_DRAW);return{bp,bn,be,count:m.I.length};});
-  this.chunks=[];this.terrs=[];this.hide=new Set();this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0,small:0};for(const g of['cast','nocast'])for(const t of TYPES){const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW);d.cast=g==='cast';d.type=t;d.group=g;d.inst=0;d.cap=0;this.dyn.push(d);}
+  this.chunks=[];this.terrs=[];this.hide=new Set();this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0,small:0,dyn:[0,0,0]};
+  // moving things: per kind, one instance buffer for each level of detail (vaoSh: the next coarser mesh, for the shadow map)
+  for(const g of['cast','nocast'])for(const t of TYPES)for(const l of[0,1,2]){if(l===2&&t==='stud')continue;const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW,l);d.vaoSh=this.mkVAO(t,null,0,Math.min(2,l+1),d.bi).vao;
+   Object.assign(d,{cast:g==='cast',type:t,group:g,lod:l,inst:0,cap:0,f:new Float32Array(21*64)});this.dyn.push(d);}
   const K=[];const kr=mulberry32(3);for(let i=0;i<16;i++){const v=norm([kr()*2-1,kr()*2-1,kr()*0.9+0.1]);let s=i/16;s=0.15+0.85*s*s;K.push(...scl(v,s*(0.5+0.5*kr())));}this.K=new Float32Array(K);
   this.size=[0,0];this.shRes=0;}
  // lod: which mesh; bi0: an instance buffer to share (a static square draws one buffer with any of its meshes)
@@ -855,8 +858,20 @@ class RT{
    this.chunks.push(ch);}
   if(mesh&&mesh.length){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
    for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:mesh.length/12,tag});}}
- setDynamic(store){const gl=this.gl;for(const d of this.dyn){const a=store[d.group][d.type];d.inst=a.length/21;if(!d.inst)continue;gl.bindBuffer(gl.ARRAY_BUFFER,d.bi);
-  const f=new Float32Array(a);if(f.length>d.cap){gl.bufferData(gl.ARRAY_BUFFER,f,gl.DYNAMIC_DRAW);d.cap=f.length;}else gl.bufferSubData(gl.ARRAY_BUFFER,0,f);}}
+ // this frame's moving things; frame() sorts them by detail once it knows the camera
+ setDynamic(store){this.dynStore=store;}
+ // each moving piece by the pixels a metre covers where it is (the same levels as the static squares): pieces too
+ // small to see are left out, far ones get the coarser meshes, the farthest lose their studs
+ sortDynamic(pos,kpx,bias,smallPx){const gl=this.gl,S=this.stats,store=this.dynStore,B={};S.dyn=[0,0,0];if(!store)return;
+  for(const d of this.dyn){d.inst=0;B[d.group+'|'+d.type+'|'+d.lod]=d;}
+  for(const g of['cast','nocast'])for(const t of TYPES){const a=store[g][t],bs=[0,1,2].map(l=>B[g+'|'+t+'|'+l]);
+   for(let o=0;o<a.length;o+=21){const ppm=kpx/Math.max(1,Math.hypot(a[o]-pos[0],a[o+1]-pos[1],a[o+2]-pos[2]));
+    if(Math.max(Math.abs(a[o+3]),Math.abs(a[o+4]),Math.abs(a[o+5]))*ppm<smallPx){S.small++;continue;}
+    const l=ppm>20*bias?0:ppm>6*bias?1:2,d=bs[l];if(!d){S.small++;continue;}
+    if((d.inst+1)*21>d.f.length){const f=new Float32Array(d.f.length*2);f.set(d.f);d.f=f;}
+    for(let j=0;j<21;j++)d.f[d.inst*21+j]=a[o+j];d.inst++;S.dyn[l]++;}}
+  for(const d of this.dyn){if(!d.inst)continue;const n=d.inst*21;gl.bindBuffer(gl.ARRAY_BUFFER,d.bi);
+   if(n>d.cap){gl.bufferData(gl.ARRAY_BUFFER,d.f.length*4,gl.DYNAMIC_DRAW);d.cap=d.f.length;}gl.bufferSubData(gl.ARRAY_BUFFER,0,d.f,0,n);}}
  tex(w,h,ifmt,fmt,type,filter){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,ifmt,w,h,0,fmt,type,null);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;}
  fbo(ts,depth){const gl=this.gl,f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);ts.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0));
@@ -886,7 +901,7 @@ class RT{
     let n=d.inst;if(min>0&&d.sz[n-1]<min){let a=0,b=n;while(a<b){const m=(a+b)>>1;if(d.sz[m]>=min)a=m+1;else b=m;}n=a;}
     if(!castOnly){S.inst+=n;S.small+=d.inst-n;}if(!n)continue;
     if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,n);}}
-  for(const d of this.dyn){if(!d.inst||(castOnly&&!d.cast))continue;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(d.vao);gl.drawElementsInstanced(gl.TRIANGLES,d.count,gl.UNSIGNED_SHORT,0,d.inst);}
+  for(const d of this.dyn){if(!d.inst||(castOnly&&(!d.cast||d.type==='stud')))continue;if(!castOnly)S.inst+=d.inst;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(castOnly?d.vaoSh:d.vao);gl.drawElementsInstanced(gl.TRIANGLES,d.count,gl.UNSIGNED_SHORT,0,d.inst);}
   for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);gl.drawArrays(gl.TRIANGLES,0,t.count);}
   gl.bindVertexArray(null);}
  // cam:{pos,target,up,fov,near,far} L: look, F: fx {shadowRes,shCenter,shHalf,ao,aoRad,tilt:{y,w,r,amt},depth:{z,range,r,amt},speed,time,fade}
@@ -896,6 +911,7 @@ class RT{
   // (ppm: the true pixels a metre covers, for leaving out pieces smaller than F.smallPx pixels; the quality raises that)
   planesOf(VP,this.Pc);const kpx=IH/(2*Math.tan(cam.fov*Math.PI/360)),bias=Math.pow(2,F.lodBias||0);this.stats.chunks=0;this.stats.inst=0;this.stats.small=0;
   for(const ch of this.chunks){const ppm=ch.ppm=kpx/Math.max(1,len(sub(ch.c,cam.pos))-ch.r);ch.lod=ppm>20*bias?0:ppm>6*bias?1:2;}
+  this.sortDynamic(cam.pos,kpx,bias,F.smallPx||0);
   // shadow
   this.shadow(F.shadowRes);const SS=this.shRes;const c=F.shCenter,h=F.shHalf;const lv0=lookAt(add(c,scl(L.sun,150)),c,[0,1,0]);
   const unit=2*h/SS;let q=m4p(lv0,c);const snap=[Math.round(q[0]/unit)*unit-q[0],Math.round(q[1]/unit)*unit-q[1]];

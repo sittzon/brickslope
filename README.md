@@ -60,8 +60,9 @@ The governor moves three dials, one at a time, by what is slowing the frame:
 Detail follows size on screen. The static scene is cut into 32 m squares; each frame draws only the squares in view
 (and only those in the light's box for the shadow map), each with 12-, 7- or 5-sided round shapes and, far away,
 without the studs. Each square keeps its pieces largest first, so a frame draws only those that cover at least a
-pixel on screen (1.5, 2 and 2.5 px at the lower effect levels; twice that in the shadow map). Guests out of view are
-skipped; far ones are a few boxes, very far ones two.
+pixel on screen (1.5, 2 and 2.5 px at the lower effect levels; twice that in the shadow map). Moving things (guests,
+chairs, gondolas, the train, toys) get the same three levels piece by piece each frame, from each piece's own distance.
+Guests out of view are skipped; far ones are a few boxes, very far ones two.
 
 ## Run
 
