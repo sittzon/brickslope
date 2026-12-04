@@ -541,7 +541,7 @@ function figure(p,yaw,o={}){const s=o.scale||1,k=v=>v.map(x=>x*s);const g=new Gr
   if(o.hat)hatOn(u,o.hat,k,o.jacket||J);}
  if(o.skis){const sc=o.skiCol||pick(SKIC);const y=pose==='sit'?.0:.015,zo=pose==='sit'?.3:.05;for(const sx of[-1,1]){g.box(k([sx*.1,y,zo]),k([.09,.03,1.3]),sc,MAT(.95));g.box(k([sx*.1,y+.04,zo+.68]),k([.09,.03,.14]),sc,MAT(.95),rX(-.5));}}
  if(o.board){g.box(k([0,.02,0]),k([1.2,.03,.3]),o.board,MAT(.95));}
- if(o.poles&&pose!=='sit'){hands.forEach((hd,i)=>{const sx=i?1:-1;wbeam(hd,g.at(k([sx*.32,0,-.3+(o.poleFwd||0)])),.035*s,C.dgrey,MAT(.9),'cyl');});}
+ if(o.poles&&pose!=='sit'){hands.forEach((hd,i)=>{const sx=i?1:-1;wbeam(hd,g.at(k([sx*.32,o.poleUp||0,-.3+(o.poleFwd||0)])),.035*s,C.dgrey,MAT(.9),'cyl');});}
  return{g,u,hands};}
 // silly hats (TOYS.hat puts them on): on top of whatever the guest already wears
 function hatOn(u,h,k,col){const y=1.0;
@@ -550,6 +550,12 @@ function hatOn(u,h,k,col){const y=1.0;
  else if(h==='top'){u.cyl(k([0,y-.02,0]),k([.52,.04,.52]),C.black,MAT(.7));u.cyl(k([0,y+.18,0]),k([.33,.4,.33]),C.black,MAT(.7));u.cyl(k([0,y+.04,0]),k([.34,.07,.34]),C.red,MAT(.6));}
  else if(h==='antlers'){for(const sx of[-1,1]){u.beam(k([sx*.12,y-.05,0]),k([sx*.32,y+.3,-.02]),.05*k([1])[0],C.wood,MAT(.6),'cyl');u.beam(k([sx*.24,y+.15,0]),k([sx*.14,y+.34,0]),.045*k([1])[0],C.wood,MAT(.6),'cyl');}u.sph(k([0,.74,.17]),k([.1,.1,.1]),C.red,MAT(.9,.9));}}
 const rider=(p,yaw,o={})=>{if(!o.R){const f=[Math.sin(yaw),0,Math.cos(yaw)];const dh=surfAt(p[0]+f[0]*.5,p[2]+f[2]*.5)-surfAt(p[0]-f[0]*.5,p[2]-f[2]*.5);o=Object.assign({R:rX(Math.atan2(-dh,1)*.85)},o);p=[p[0],p[1]+.04,p[2]];}return figure(p,yaw,Object.assign({pose:'ski',skis:true,poles:true},o));};
+// a double-pole push: arms swing forward with the poles lifted (first 40%), plant ahead and pull back past the hips.
+// s is 1 with the arms right forward, 0 right back; lift is how far the pole tips are off the snow
+function poleStroke(ph){const e=t=>t*t*(3-2*t);const s=ph<.4?e(ph/.4):1-e((ph-.4)/.6);return{s,lift:ph<.4?Math.sin(ph/.4*Math.PI)*.25:0,pull:ph<.4?0:Math.sin((ph-.4)/.6*Math.PI)};}
+// the skier's arms, poles and back for a push of strength k at phase ph, blended over the gliding pose
+function pushPose(k,ph){const S=poleStroke(ph),a=mix(.35,-1.35,S.s);
+ return{arms:[[mix(-.75,a,k),.18],[mix(-.75,a,k),.18]],poleFwd:k*mix(-.45,.75,S.s),poleUp:k*S.lift,lean:.32+k*.22*S.pull};}
 function ring(c,r,col,e=1.6,n=28,cast=false){for(let i=0;i<n;i++){const a=i/n*Math.PI*2;W.box([c[0]+Math.cos(a)*r,c[1],c[2]+Math.sin(a)*r],[.07,.035,2*Math.PI*r/n*1.02],col,MAT(.8,e),rY(-a),cast);}}
 function marker(p,col,e=1.4){const R=m3mul(rY(Math.PI/4),rX(Math.atan(Math.SQRT1_2)));W.box(p,[.32,.32,.32],col,MAT(.9,e),m3mul(rZ(Math.PI/4),rX(Math.PI/4)),false);}
 function bang(p,col){W.box(add(p,[0,.28,0]),[.14,.42,.14],col,MAT(.9,1.8),I3,false);W.box(add(p,[0,-.08,0]),[.14,.14,.14],col,MAT(.9,1.8),I3,false);}
@@ -1067,6 +1073,8 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;
  const steer=clamp((K.ArrowLeft||K.KeyA?1:0)-(K.ArrowRight||K.KeyD?1:0)+(P.joyX+(P.padX||0))*-1,-1,1);
  const jy=P.joyY+(P.padY||0);const brake=Math.max(K.ArrowDown||K.KeyS?1:0,jy>0.25?Math.min(1,jy):0,P.btnBrake?1:0,P.padBrake||0),push=Math.max(K.ArrowUp||K.KeyW?1:0,jy<-0.25?Math.min(1,-jy):0,P.btnPush?1:0);
  P.steer=mix(P.steer,steer,Math.min(1,dt*8));P.brake=brake;
+ // the arms and poles: a stroke about 1.4 times a second while pushing, finishing the stroke it is in when let go
+ const pk=P.crash>0?0:push;P.pushK=mix(P.pushK||0,pk,Math.min(1,dt*(pk>(P.pushK||0)?10:4)));if(P.pushK>0.02||pk)P.pushPh=((P.pushPh||0)+dt*1.4)%1;else P.pushPh=0;
  if(P.crash>0){P.crash-=dt;P.v=0;return;}
  // the slope over a couple of metres, not brick by brick, so speed changes smoothly
  const f=playerFwd(g);const slope=clamp((groundAvg(g.pos[0]-f[0],g.pos[2]-f[2])-groundAvg(g.pos[0]+f[0]*1.5,g.pos[2]+f[2]*1.5))/2.5,-1.2,1.4);P.slope=slope;
@@ -1262,6 +1270,8 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   const bob=walk?Math.abs(Math.sin(G.t*7+g.id))*0.05:0;const p=add(g.pos,[0,bob+(g.jy||0),0]),yw=g.yaw+(g.spinA||0);
   if(g.state==='toy'){figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:g.arms||undefined}));}
   else if(A.board)figure(p,yw-Math.PI/2,Object.assign({},A,{pose:'stand',spread:.08,arms:g.arms||[[-.2,.9],[-.2,.9]],lean:moving?.1:0,skis:false}));
+  else if(g.ctrl&&G.pl.pushK>0.02)rider(p,yw,Object.assign({},A,{board:null},pushPose(G.pl.pushK,G.pl.pushPh)));
+  else if(g.remote&&g.state==='player'&&g.push>0.02)rider(p,yw,Object.assign({},A,{board:null},pushPose(g.push,g.pushPh)));
   else rider(p,yw,Object.assign({},A,{board:null,lean:moving?.32:0.02,arms:g.arms||(moving?undefined:[[-.3,.15],[-.3,.15]])}));
   if(g===G.hover&&G.mode==='iso')ring([g.pos[0],g.pos[1]+.12,g.pos[2]],.9,C.azure,2.6,24);
   if(g===G.sel&&G.k>0&&G.k<0.9)ring([g.pos[0],g.pos[1]+.12,g.pos[2]],.9,C.azure,2.6,24);
@@ -1270,9 +1280,11 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
  // first-person rig
  if(G.sel&&G.k>0.92&&G.vk<0.02&&G.sel.state==='player'){const g=G.sel,E=eyeOf(g);const look=[Math.sin(E.yaw)*Math.cos(E.pitch),Math.sin(E.pitch),Math.cos(E.yaw)*Math.cos(E.pitch)];
   const right=norm(cross(look,[0,1,0])),down=norm(cross(look,right));const f=playerFwd(g),rr=norm(cross(f,[0,1,0]));const P=G.pl;const o=g.off||[0,0,0],foot=[g.pos[0]+o[0],(P.eyeY!=null?P.eyeY:g.pos[1])+(P.jy||0),g.pos[2]+o[2]];const sw=Math.sin(G.t*3)*Math.min(P.v/8,1)*0.008;
-  for(const sx of[-1,1]){const hand=add(E.eye,add(scl(look,.72),add(scl(right,sx*.36),scl(down,.36+sx*sw))));
+  // pushing: hands reach forward, plant the poles ahead and pull them back past the skis
+  const pk=P.pushK||0,S=poleStroke(P.pushPh||0),hf=pk*mix(-.2,.15,S.s),hd=pk*(.12*S.pull-.24*S.s),tf=pk*mix(-.5,1.1,S.s),tl=pk*S.lift,ts=.62+pk*.25*S.s;
+  for(const sx of[-1,1]){const hand=add(E.eye,add(scl(look,.72+hf),add(scl(right,sx*.36),scl(down,.36+hd+sx*sw))));
    wbeam(add(hand,scl(look,-.16)),add(hand,scl(look,-.34)),.13,g.app.jacket,MAT(.6));W.box(add(hand,scl(look,-.06)),[.12,.13,.17],g.app.glove,MAT(.6),rY(E.yaw));
-   const tip=add(foot,add(scl(rr,sx*.62),scl(f,-.2)));wbeam(add(hand,[0,.05,0]),[tip[0],foot[1],tip[2]],.04,C.dgrey,MAT(.95),'cyl');}
+   const tip=add(foot,add(scl(rr,sx*ts),scl(f,-.2+tf)));wbeam(add(hand,[0,.05,0]),[tip[0],foot[1]+tl,tip[2]],.04,C.dgrey,MAT(.95),'cyl');}
   // skis ride on the same smoothed ground and tilt as the eye, so they stay still in the view
   const pitch=P.tilt!=null?P.tilt/KID.tilt:0;
   for(const sx of[-1,1]){const gg=new Grp(add(foot,add(scl(rr,sx*.13),[0,.02,0])),m3mul(rY(g.yaw+P.steer*.06),rX(pitch)));gg.box([0,.015,.9],[.1,.03,2.5],g.app.skiCol,MAT(.95));gg.box([0,.06,2.2],[.1,.03,.16],g.app.skiCol,MAT(.95),rX(-.5));}

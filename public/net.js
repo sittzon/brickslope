@@ -88,13 +88,13 @@ export function startNet() {
     if (!riding) return { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, hat: -1, stars: G.stars };
     const pose = g.state === 'player' ? POSE.SKI : g.state === 'lift' ? POSE.LIFT | ((g.lift || 0) << 3) : g.state === 'train' ? POSE.TRAIN : POSE.STAND;
     const c = g.state === 'lift' && g.chair;
-    return { guest: g.id, x: g.pos[0], y: g.pos[1], z: g.pos[2], yaw: g.yaw, jy: G.pl.jy || 0, pose, hat: HATS.indexOf(g.app.hat), stars: G.stars,
+    return { guest: g.id, x: g.pos[0], y: g.pos[1], z: g.pos[2], yaw: g.yaw, jy: G.pl.jy || 0, push: g.state === 'player' ? G.pl.pushK || 0 : 0, pose, hat: HATS.indexOf(g.app.hat), stars: G.stars,
       chair: c ? c.ci : -1, seat: c ? c.riders.indexOf(g) : 0, seats: c ? c.riders.length : 0 };
   }
 
   // ---------- friends' skiers, in: each one takes over the guest it rides, drawn a little in the past ----------
   function release(keep = new Set()) {
-    for (const [id, g] of riders) if (!keep.has(id)) { g.remote = null; g.rv = 0; g.jy = 0; riders.delete(id); releaseToAI(g); }
+    for (const [id, g] of riders) if (!keep.has(id)) { g.remote = null; g.rv = 0; g.jy = 0; g.push = 0; riders.delete(id); releaseToAI(g); }
   }
   function frame(dt) {
     if (net.state !== 'open') return;
@@ -117,6 +117,8 @@ export function startNet() {
       const x = lerp(p.x, pb.x, k), z = lerp(p.z, pb.z, k);
       g.rv = Math.hypot(x - g.pos[0], z - g.pos[2]) / Math.max(dt, 1e-3);
       g.pos = [x, lerp(p.y, pb.y, k), z]; g.yaw = lerpAngle(p.yaw, pb.yaw, k); g.jy = lerp(p.jy, pb.jy, k);
+      // their poles: the strength comes from their device, the stroke itself runs here
+      g.push = lerp(p.push || 0, pb.push || 0, k); g.pushPh = g.push > 0.02 ? ((g.pushPh || 0) + dt * 1.4) % 1 : 0;
       const pose = pb.pose & 7;
       g.state = pose === POSE.LIFT ? 'lift' : pose === POSE.SKI ? 'player' : pose === POSE.TRAIN ? 'train' : 'queue'; g.ready = true;   // (on the train: in the seat their device reports, which is where the train is here too)
       if (pose === POSE.LIFT) {   // in the chair their device reports, which is in the same place here
