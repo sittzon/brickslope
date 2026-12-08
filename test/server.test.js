@@ -13,7 +13,7 @@ test('serves the game, the engine modules, the manifest and a generated service 
     assert.match(html, /rel="manifest"/);
     assert.match(html, /src="\/app\.js"/);
 
-    for (const p of ['/game.js', '/i18n.js', '/missions.js', '/map.js', '/toys.js', '/net.js', '/app.js', '/fieldkit/client/pwa.js', '/fieldkit/audio/core.js', '/fieldkit/input/devices.js', '/fieldkit/core/math.js', '/icon-192.png']) {
+    for (const p of ['/game.js', '/i18n.js', '/missions.js', '/map.js', '/toys.js', '/animals.js', '/net.js', '/app.js', '/fieldkit/client/pwa.js', '/fieldkit/audio/core.js', '/fieldkit/input/devices.js', '/fieldkit/core/math.js', '/icon-192.png']) {
       assert.equal((await fetch(url(p))).status, 200, p);
     }
     assert.equal((await fetch(url('/fieldkit/server/static.js'))).status, 404, 'server code is not served');

@@ -112,6 +112,15 @@ class SkiAudio extends AudioCore {
     const c = this._chain(null, 0.35); if (!c) return;
     [[0, 0.32], [0.42, 0.55]].forEach(([t, d]) => this._tone(c.out, c.when + t, d, 420, 360, 0.3, 'sine'));
   }
+  chirp(pos) {   // little birds taking off
+    const c = this._chain(pos, 0.25); if (!c) return;
+    for (let i = 0; i < 5; i++) { const f = 2800 + Math.random() * 900; this._tone(c.out, c.when + i * 0.07 + Math.random() * 0.03, 0.06, f, f * 1.3, 0.2, 'sine'); }
+  }
+  grunt(pos) {   // a reindeer's low snort
+    const c = this._chain(pos, 0.5); if (!c) return;
+    this._tone(c.out, c.when, 0.45, 130, 85, 0.45, 'sawtooth');
+    this._noise(c.out, c.when, 0.35, { type: 'lowpass', freq: 600, gain: 0.25 });
+  }
   dawn() {       // morning: a bright rising chime
     const c = this._chain(null, 0.3); if (!c) return;
     [392, 523, 659, 784].forEach((f, i) => this._tone(c.out, c.when + i * 0.14, 0.5, f, f, 0.22, 'triangle'));
@@ -164,6 +173,8 @@ HOOKS.event = (name, pos) => {
   else if (name === 'dig') { audio.dig(pos); audio.chime(pos); }
   else if (name === 'newmission') audio.ping();
   else if (name === 'night') audio.hoot();
+  else if (name === 'chirp') audio.chirp(pos);
+  else if (name === 'grunt') audio.grunt(pos);
   else if (name === 'morning') audio.dawn();
 };
 

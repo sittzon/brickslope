@@ -468,5 +468,5 @@ const TOYS = (() => {
     makeStars(); load();
     document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
   }
-  return { state: T, init, update, draw, player, bump, tap, setTool, wave, hat, give, show, placeAt, sync, visitNear, get tool() { return T.tool; }, get streak() { return T.streak; }, get items() { return T.items; } };
+  return { state: T, init, update, draw, player, bump, tap, setTool, wave, hat, give, show, placeAt, sync, visitNear, puff, get tool() { return T.tool; }, get streak() { return T.streak; }, get items() { return T.items; } };
 })();

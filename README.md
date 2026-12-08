@@ -11,6 +11,11 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   snow, at night or after a fall; tired skiers fall more). A bubble shows what they want (🥶 🍔 😴 🚻). At the bottom
   of a run they do something about it: a cup at a cocoa stand, or into the lodge or the nearest hut. They come out
   happy 😊. Tap a guest to see what they want.
+- **Animals**: reindeer graze at the edge of the forest, foxes trot across the runs (more at night), white snow
+  hares hop about and bolt from skiers, blue tits sit on the lift towers and fly up when your chair comes by, and at
+  night an owl with glowing eyes sits on a tree by the lodge. Guests wave at the animals they pass. Tap one and it
+  does its thing (a fox dives into the snow after a mouse); finding each kind, by tapping it or riding past it, gives
+  stars once (the kinds found are saved on the device).
 - **Toy box**: put snowmen, jump ramps, cocoa stands and fireworks on the snow with a tap, or change the weather. Guests wave at the
   snowmen, fly off the ramps (good skiers spin), walk over for a cup of cocoa and cheer at the fireworks. Tap a toy to
   wiggle it. Up to twelve toys stay out, saved on the device; a ramp put near a run lines up with it.
@@ -28,7 +33,7 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
   network). Everyone is an animal (🦊🐻🐼🐸🐧🐰🦁🐯) and sees the others ski, ride the same chairs and help:
   toys, fireworks, the weather, the time of day and the missions are shared (whoever digs out a skier gets the stars, and the others
-  see who helped). Up to eight players. Each device keeps its own background guests.
+  see who helped). Up to eight players. Each device keeps its own background guests and animals.
 - **English or Swedish**: Swedish on a device set to Swedish, in Sweden, or on Stockholm time; English otherwise.
   ⚙️ switches it.
 - **Slow devices welcome**: fieldkit's quality governor picks the frame rate, resolution, effects and detail for the
@@ -51,7 +56,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
 - **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars,
-  jumps and hats; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
+  jumps and hats; `public/animals.js` the animals; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail
