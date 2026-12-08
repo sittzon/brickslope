@@ -29,6 +29,8 @@ const I18N = (() => {
     '🌙 Going to bed': '🌙 Ska sova', '🥶 Going in to warm up': '🥶 Går in och värmer sig', '🍲 Going for lunch': '🍲 Ska äta lunch',
     '🦌 You found a reindeer!': '🦌 Du hittade en ren!', '🦊 You found a fox!': '🦊 Du hittade en räv!', '🐇 You found a snow hare!': '🐇 Du hittade en snöhare!',
     '🐦 You found the little birds!': '🐦 Du hittade småfåglarna!', '🦉 You found the night owl!': '🦉 Du hittade nattugglan!', '🏆 You found every animal!': '🏆 Du hittade alla djuren!',
+    '🚜 Off to groom {run}!': '🚜 Iväg och pista {run}!', '🚜 Every run is fresh already!': '🚜 Alla backar är redan nypistade!',
+    '🚜 Grooming {run}': '🚜 Pistar {run}', '🚜 Going home to rest': '🚜 Åker hem och vilar',
     '😴 Going for a rest': '😴 Ska vila', '🚻 Off to the loo': '🚻 Ska på toa', '🛏️ Sleeping': '🛏️ Sover',
     'Rotate left': 'Vrid åt vänster', 'Rotate right': 'Vrid åt höger', 'Zoom in': 'Zooma in', 'Zoom out': 'Zooma ut',
     '👆 Tap a skier to ride': '👆 Tryck på en åkare för att åka',

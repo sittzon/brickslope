@@ -121,6 +121,15 @@ class SkiAudio extends AudioCore {
     this._tone(c.out, c.when, 0.45, 130, 85, 0.45, 'sawtooth');
     this._noise(c.out, c.when, 0.35, { type: 'lowpass', freq: 600, gain: 0.25 });
   }
+  honk(pos) {    // a snowcat's horn: two notes at once
+    const c = this._chain(pos, 0.5); if (!c) return;
+    for (const f of [330, 415]) this._tone(c.out, c.when, 0.5, f, f, 0.22, 'square');
+  }
+  engine(pos) {  // a snowcat starting up and rumbling off
+    const c = this._chain(pos, 0.6); if (!c) return;
+    this._tone(c.out, c.when, 1.4, 45, 70, 0.5, 'sawtooth');
+    this._noise(c.out, c.when, 1.4, { type: 'lowpass', freq: 300, gain: 0.4, buffer: this.brown });
+  }
   dawn() {       // morning: a bright rising chime
     const c = this._chain(null, 0.3); if (!c) return;
     [392, 523, 659, 784].forEach((f, i) => this._tone(c.out, c.when + i * 0.14, 0.5, f, f, 0.22, 'triangle'));
@@ -174,6 +183,8 @@ HOOKS.event = (name, pos) => {
   else if (name === 'newmission') audio.ping();
   else if (name === 'night') audio.hoot();
   else if (name === 'chirp') audio.chirp(pos);
+  else if (name === 'honk') audio.honk(pos);
+  else if (name === 'engine') audio.engine(pos);
   else if (name === 'grunt') audio.grunt(pos);
   else if (name === 'morning') audio.dawn();
 };

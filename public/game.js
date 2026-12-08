@@ -1061,7 +1061,7 @@ function pickLamps(focus){const n=Q.lamps;if(!n)return null;if(!LAMPF||LAMPF.len
  if(sel){const f=[Math.sin(sel.yaw),0,Math.cos(sel.yaw)],p=add(sel.pos,scl(f,3.2));cand.push([p[0],sel.pos[1]+1.6,p[2],6.5,-1]);}
  for(const L of LAMPS){const d=d2(L);if(d<4900)cand.push([L[0],L[1],L[2],L[3],d]);}
  for(const g of G.guests){if(!g.lampOn||g===sel||g.state!=='ski')continue;const d=d2(g.pos);if(d>900)continue;const f=[Math.sin(g.yaw),0,Math.cos(g.yaw)],p=add(g.pos,scl(f,2.2));cand.push([p[0],g.pos[1]+1.3,p[2],3.6,d+40]);}
- cand.sort((a,b)=>a[4]-b[4]);for(let i=0;i<Math.min(n,cand.length);i++)for(let j=0;j<4;j++)LAMPF[i*4+j]=cand[i][j];return LAMPF;}
+ SNOW.lights(cand,d2);cand.sort((a,b)=>a[4]-b[4]);for(let i=0;i<Math.min(n,cand.length);i++)for(let j=0;j<4;j++)LAMPF[i*4+j]=cand[i][j];return LAMPF;}
 // Quality, set by the governor in app.js (fieldkit/quality) or by the ⚙️ choice: a render scale on the device's pixel
 // budget, an effect level 0-8 (fieldkit's GPU steps: shadows finer to none, ambient occlusion, bloom, and a detail
 // bias that drops the meshes and studs sooner), and a CPU level 0-3 (how many guests ski, how detailed the far ones
@@ -1185,10 +1185,10 @@ function simulate(dt){G.t+=dt;
   if(g.ctrl&&g.state==='player')continue;if(g.remote)continue;// (a friend rides it: net.js moves it)
   needStep(g,dt);
   switch(g.state){
-   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*(g.ctrl?1:1);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&!G.night&&topNeed(g).v<.7&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(g.ctrl)joinQueue(g,nextLift(g.pos));else afterRun(g,P);break;}
+   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*SNOW.speedK(g,P);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&!G.night&&topNeed(g).v<.7&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(g.ctrl)joinQueue(g,nextLift(g.pos));else afterRun(g,P);break;}
     const a=pathAt(P,g.d);const n=[-a.d[1],a.d[0]];const off=P.w*0.55*Math.sin(g.phase+g.d*g.freq);const x=a.p[0]+n[0]*off,z=a.p[1]+n[1]*off;
     g.pos=[x,hAt(x,z),z];const mv=[x-prevPos[0],z-prevPos[2]];if(Math.hypot(mv[0],mv[1])>1e-4)g.yaw=angLerp(g.yaw,Math.atan2(mv[0],mv[1]),Math.min(1,dt*10));
-    const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*(1+2*needsOf(g).tired)*dt){g.state='fallen';g.fallT=0;fallen++;}break;}
+    const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*(1+2*needsOf(g).tired)*SNOW.fallK(g,P)*dt){g.state='fallen';g.fallT=0;fallen++;}break;}
    case 'toQueue':case 'queue':{const lf=G.lifts[g.lift||0];if(!lf.queue.includes(g))lf.queue.push(g);g.state='queue';const s=slotPos(lf,lf.queue.indexOf(g));g.ready=stepTo(g,s,2.2,dt);if(g.ready)g.yaw=angLerp(g.yaw,lf.yawL,Math.min(1,dt*6));break;}
    case 'toLodge':{if(stepTo(g,g.door||G.door,2.0,dt)){g.state='inside';g.timer=gr(12,30);}break;}
    // (asleep through the night unless a night owl: out again in the morning, a few at a time)
@@ -1211,7 +1211,9 @@ function simulate(dt){G.t+=dt;
   }}
 }
 // a run from the top of lift li that suits the guest's skill
-function pickPath(g,li=0){const c=[],all=[];G.paths.forEach((P,i)=>{if(!P.lifts.includes(li)||P.closed>G.t)return;all.push(i);if(g.skill>=[0,0,.4,.6,.75][P.diff])c.push(i);});const from=c.length?c:all;return from[Math.floor(grng()*from.length)];}
+// (weighted by the snow: fresh corduroy, or powder for the good skiers)
+function pickPath(g,li=0){const c=[],all=[];G.paths.forEach((P,i)=>{if(!P.lifts.includes(li)||P.closed>G.t)return;all.push(i);if(g.skill>=[0,0,.4,.6,.75][P.diff])c.push(i);});const from=c.length?c:all;
+ let tot=0;const w=from.map(i=>{const v=SNOW.appeal(g,G.paths[i]);tot+=v;return v;});let r=grng()*tot;for(let k=0;k<from.length;k++){if((r-=w[k])<=0)return from[k];}return from[from.length-1];}
 // a rider in seat i of n on chair c (a friend's skier too: net.js seats it in the chair their device reports)
 function seatOn(g,c,i,nr){const cp=chairPos(c),kind=G.lifts[c.li].T.kind;g.yaw=cp.fy;
  if(kind==='gondola')g.pos=cp.g.at([(i%2-.5)*.6,-2.62,(Math.floor(i/2)-1)*.45]);
@@ -1444,7 +1446,7 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   const pitch=P.tilt!=null?P.tilt/KID.tilt:0;
   for(const sx of[-1,1]){const gg=new Grp(add(foot,add(scl(rr,sx*.13),[0,.02,0])),m3mul(rY(g.yaw+P.steer*.06),rX(pitch)));gg.box([0,.015,.9],[.1,.03,2.5],g.app.skiCol,MAT(.95));gg.box([0,.06,2.2],[.1,.03,.16],g.app.skiCol,MAT(.95),rX(-.5));}
   if(P.v>3){const sr=mulberry32(G.t*30|0);for(let i=0;i<Math.min(12,P.v);i++){const s=.03+sr()*.05;W.sph(add(foot,add(scl(f,1.0+sr()*2.0),add(scl(rr,(sr()-.5)*2.4),[0,.05+sr()*.35,0]))),[s,s,s],C.white,MAT(.1,.3),I3,false);}}}
- MISSIONS.draw();TOYS.draw();ANIMALS.draw(cam);
+ SNOW.draw(cam);MISSIONS.draw();TOYS.draw();ANIMALS.draw(cam);
  // snowfall around the camera focus
  const sn=Math.round((G.lookName==='snow'?1400:350)*Q.snow),c=cam.target,R=cam.k>0.5?18:Math.max(20,G.iso.halfH*1.6);const sr=mulberry32(77);const wind=G.lookName==='snow'?2.2:0.5;
  for(let i=0;i<sn;i++){const H=16,fx=sr(),fz=sr(),fy=sr(),sp=0.8+sr()*0.8;const x=c[0]+((fx*2*R+G.t*wind)%(2*R))-R,z=c[2]+((fz*2*R+G.t*wind*.4)%(2*R))-R;const y=c[1]-3+H-((fy*H+G.t*sp)%H);
@@ -1465,7 +1467,7 @@ function viewOf(cam){const VP=m4mul(persp(cam.fov*Math.PI/180,innerWidth/innerHe
  return{P:planesOf(VP,VWP),k:(G.renderH||innerHeight)/(2*Math.tan(cam.fov*Math.PI/360))};}
 // ---------- camera flights: every jump of the overview camera is a glide (eased in and out, a little zoom out on long ones) ----------
 function flyTo(p,half,then){const I=G.iso,b=[clamp(p[0],-40,108),p[1],clamp(p[2],-36,100)],d=Math.hypot(b[0]-I.target[0],b[2]-I.target[2]);
- I.fly={a:[...I.target],b,h0:I.halfH,h1:half??I.halfGoal,up:Math.min(22,d*0.22),t:0,d:clamp(0.55+d/70,0.6,1.6),then};}
+ I.follow=null;I.fly={a:[...I.target],b,h0:I.halfH,h1:half??I.halfGoal,up:Math.min(22,d*0.22),t:0,d:clamp(0.55+d/70,0.6,1.6),then};}
 function flight(dt){const I=G.iso,F=I.fly;if(!F)return;F.t+=dt;const u=Math.min(1,F.t/F.d),e=ease(u);
  I.target=vmix(F.a,F.b,e);I.halfGoal=I.halfH=mix(F.h0,F.h1,e)+Math.sin(Math.PI*u)*F.up;
  if(u>=1){I.fly=null;I.halfGoal=I.halfH=F.h1;if(F.then)F.then();}}
@@ -1491,11 +1493,11 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  if(G.mode==='leave'){G.k=Math.max(0,G.k-dt/1.6);if(G.sel)G.iso.target=vmix(G.iso.target,add(G.sel.pos,[0,0,0]),Math.min(1,dt*3));if(G.k<=0){G.mode='iso';G.sel=null;}}
  // iso controls
  const I=G.iso,K=G.keys;if(G.mode==='iso'){const r=[Math.cos(I.yaw),0,-Math.sin(I.yaw)],f=[-Math.sin(I.yaw),0,-Math.cos(I.yaw)];const sp=I.halfH*1.2*dt;
-  const mx=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),mz=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);if(mx||mz){I.fly=null;}if(mx||mz)I.target=add(I.target,add(scl(r,mx*sp),scl(f,mz*sp)));
+  const mx=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),mz=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);if(mx||mz){I.fly=null;I.follow=null;}if(mx||mz)I.target=add(I.target,add(scl(r,mx*sp),scl(f,mz*sp)));
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  flight(dt);I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
  G.snowK=mix(G.snowK,G.lookName==='snow'?1:0,Math.min(1,dt*1.2));lerpLook(G.look,dayLook(G.clock,G.snowK),Math.min(1,dt*3));
  // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
@@ -1523,11 +1525,11 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
   const dx=e.clientX-prev[0],dy=e.clientY-prev[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(down)down.moved+=Math.abs(dx)+Math.abs(dy);
   if(ptrs.size===2&&pinch){G.iso.fly=null;const a=[...ptrs.values()];const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);G.iso.halfGoal=clamp(pinch.h*pinch.d/d,4,62);const ang=Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);G.iso.yawGoal=pinch.yaw+(ang-pinch.ang);return;}
   if(G.mode==='iso'){const I=G.iso;if(down&&down.btn===2){I.yawGoal-=dx*0.006;return;}const s=2*I.halfH/innerHeight;const r=[Math.cos(I.yaw),0,-Math.sin(I.yaw)],f=[-Math.sin(I.yaw),0,-Math.cos(I.yaw)];
-   I.fly=null;I.target=add(I.target,add(scl(r,-dx*s),scl(f,dy*s/Math.sin(ISO_PITCH))));}
+   I.fly=null;I.follow=null;I.target=add(I.target,add(scl(r,-dx*s),scl(f,dy*s/Math.sin(ISO_PITCH))));}
   else if(G.mode==='fps'){G.pl.lookYaw=clamp(G.pl.lookYaw-dx*0.005,-2.2,2.2);G.pl.lookPitch=clamp(G.pl.lookPitch-dy*0.004,-0.8,0.8);}});
  const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;G.pl.dragging=ptrs.size>0&&G.mode==='fps';
   if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0&&TOYS.tool){TOYS.tap(e.clientX,e.clientY);$('card').hidden=true;}
-  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g&&(TOYS.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY))){$('card').hidden=true;down=null;return;}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
+  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g&&(TOYS.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY)||SNOW.tap(e.clientX,e.clientY))){$('card').hidden=true;down=null;return;}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();if(G.mode==='iso'){G.iso.fly=null;}if(G.mode==='iso')G.iso.halfGoal=clamp(G.iso.halfGoal*Math.exp(e.deltaY*0.0012),4,62);},{passive:false});
  addEventListener('keydown',e=>{G.keys[e.code]=true;if(e.code==='KeyM')MAP.toggle();if(e.code==='Escape'){if(MAP.isOpen())MAP.toggle(false);else if(G.mode==='fps'||G.mode==='enter')leave();else if(TOYS.tool)TOYS.setTool(null);else $('card').hidden=true;}
