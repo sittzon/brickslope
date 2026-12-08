@@ -130,6 +130,14 @@ class SkiAudio extends AudioCore {
     this._tone(c.out, c.when, 1.4, 45, 70, 0.5, 'sawtooth');
     this._noise(c.out, c.when, 1.4, { type: 'lowpass', freq: 300, gain: 0.4, buffer: this.brown });
   }
+  bark(pos) {    // the avalanche dog: woof woof
+    const c = this._chain(pos, 0.5); if (!c) return;
+    for (const t of [0, 0.22]) { this._tone(c.out, c.when + t, 0.12, 520, 260, 0.35, 'square'); this._noise(c.out, c.when + t, 0.1, { type: 'bandpass', freq: 900, gain: 0.3 }); }
+  }
+  rotor(pos) {   // a helicopter's blades: a run of thumps
+    const c = this._chain(pos, 0.6); if (!c) return;
+    for (let i = 0; i < 22; i++) this._noise(c.out, c.when + i * 0.085, 0.06, { type: 'lowpass', freq: 220, gain: 0.5 * Math.min(1, (22 - i) / 8), buffer: this.brown });
+  }
   dawn() {       // morning: a bright rising chime
     const c = this._chain(null, 0.3); if (!c) return;
     [392, 523, 659, 784].forEach((f, i) => this._tone(c.out, c.when + i * 0.14, 0.5, f, f, 0.22, 'triangle'));
@@ -184,6 +192,8 @@ HOOKS.event = (name, pos) => {
   else if (name === 'night') audio.hoot();
   else if (name === 'chirp') audio.chirp(pos);
   else if (name === 'honk') audio.honk(pos);
+  else if (name === 'bark') audio.bark(pos);
+  else if (name === 'rotor') audio.rotor(pos);
   else if (name === 'engine') audio.engine(pos);
   else if (name === 'grunt') audio.grunt(pos);
   else if (name === 'morning') audio.dawn();

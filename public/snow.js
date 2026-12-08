@@ -133,7 +133,7 @@ const SNOW = (() => {
     }
     for (const c of cats) cat(c, dt);
     // a camera following a snowcat (a tap) keeps it in the middle
-    const I = G.iso; if (I.follow && !I.fly && G.mode === 'iso') I.target = vmix(I.target, I.follow.p, Math.min(1, dt * 3));
+    const I = G.iso; if (I.follow && cats.includes(I.follow) && !I.fly && G.mode === 'iso') I.target = vmix(I.target, I.follow.p, Math.min(1, dt * 3));
   }
 
   // ---------- tapping a snowcat ----------
