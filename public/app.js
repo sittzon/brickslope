@@ -138,6 +138,13 @@ class SkiAudio extends AudioCore {
     const c = this._chain(pos, 0.6); if (!c) return;
     for (let i = 0; i < 22; i++) this._noise(c.out, c.when + i * 0.085, 0.06, { type: 'lowpass', freq: 220, gain: 0.5 * Math.min(1, (22 - i) / 8), buffer: this.brown });
   }
+  music(pos, bar) {   // the music speaker: one bar of a bouncy tune (C, G, Am, F round and round), 100 beats a minute
+    const c = this._chain(pos, 0.3); if (!c) return;
+    const chords = [[262, 330, 392], [196, 247, 294], [220, 262, 330], [175, 220, 262]], ch = chords[(bar || 0) % 4], b = 0.6;
+    [0, 1, 2, 1, 2, 1, 0, 2].forEach((n, i) => this._tone(c.out, c.when + i * b / 2, 0.22, ch[n] * 2, ch[n] * 2, 0.16, 'triangle'));
+    for (let i = 0; i < 4; i++) { this._tone(c.out, c.when + i * b, 0.16, 110, 45, 0.5, 'sine'); if (i % 2) this._noise(c.out, c.when + i * b, 0.08, { type: 'highpass', freq: 5000, gain: 0.12 }); }
+    for (const i of [0, 2]) this._tone(c.out, c.when + i * b, 0.5, ch[0] / 2, ch[0] / 2, 0.22, 'square');
+  }
   dawn() {       // morning: a bright rising chime
     const c = this._chain(null, 0.3); if (!c) return;
     [392, 523, 659, 784].forEach((f, i) => this._tone(c.out, c.when + i * 0.14, 0.5, f, f, 0.22, 'triangle'));
@@ -193,6 +200,7 @@ HOOKS.event = (name, pos) => {
   else if (name === 'chirp') audio.chirp(pos);
   else if (name === 'honk') audio.honk(pos);
   else if (name === 'bark') audio.bark(pos);
+  else if (name === 'music') audio.music(pos, pos && pos.bar);
   else if (name === 'rotor') audio.rotor(pos);
   else if (name === 'engine') audio.engine(pos);
   else if (name === 'grunt') audio.grunt(pos);

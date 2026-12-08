@@ -10,12 +10,12 @@
 // against what each device confirmed).
 import { Writer } from '../fieldkit/wire/codec.js';
 
-export const VERSION = 6;            // bump when a message changes: an old page is told to reload
+export const VERSION = 7;            // bump when a message changes: an old page is told to reload
 export const TICK_RATE = 20, TICK_MS = 1000 / TICK_RATE, SNAPSHOT_EVERY = 1;
 export const MAX_PLAYERS = 8, MAX_TOYS = 12, MAX_MISSIONS = 4;
 
 // device -> server
-export const C = { HELLO: 1, STATE: 2, TOY: 3, FIREWORKS: 4, WEATHER: 5, ACK: 6, PING: 7, MISSION: 8, MISSION_DO: 9, TIME: 16 };
+export const C = { HELLO: 1, STATE: 2, TOY: 3, FIREWORKS: 4, WEATHER: 5, ACK: 6, PING: 7, MISSION: 8, MISSION_DO: 9, TIME: 16, UNTOY: 17 };
 // server -> device (snapshot and delta are framed by fieldkit's SnapshotSession)
 export const S = { WELCOME: 10, SNAPSHOT: 11, DELTA: 12, EVENTS: 13, PONG: 14, KICK: 15 };
 // events
@@ -24,7 +24,7 @@ export const E = { FIREWORKS: 1, TAKEN: 2, JOINED: 3, LEFT: 4, MISSION_DO: 5 };
 // who a player is: an animal and a colour, so nobody has to read or type a name
 export const ANIMALS = ['🦊', '🐻', '🐼', '🐸', '🐧', '🐰', '🦁', '🐯'];
 export const COLORS = ['#F97316', '#3B82F6', '#22C55E', '#EAB308', '#EC4899', '#A855F7', '#14B8A6', '#EF4444'];
-export const TOY_KINDS = ['snowman', 'ramp', 'cocoa'];
+export const TOY_KINDS = ['snowman', 'ramp', 'cocoa', 'bonfire', 'speaker', 'rope', 'cannon'];
 export const WEATHERS = ['day', 'snow'];
 // the time of day: a loop of DAY_S seconds on the server's clock, plus an offset (the time button moves it), sent in
 // fiftieths of a second
@@ -55,6 +55,8 @@ export function writeToy(w, t) { w.u16(t.id).u8(t.kind).pos(t.x).pos(t.z).u16(an
 export function readToy(r) { return { id: r.u16(), kind: r.u8(), x: r.pos(), z: r.pos(), yaw: unangle(r.u16()), col: r.u8() }; }
 export const toyMessage = (t) => { const w = new Writer(16).u8(C.TOY).u8(t.kind).pos(t.x).pos(t.z).u16(angle(t.yaw)).u8(t.col); return w.bytes(); };
 export const readToyRequest = (r) => ({ kind: r.u8(), x: r.pos(), z: r.pos(), yaw: unangle(r.u16()), col: r.u8() });
+// taking a toy away (a rope, to open the run again), by its id
+export const untoyMessage = (id) => new Writer(3).u8(C.UNTOY).u16(id).bytes();
 
 export const fireworksMessage = (x, y, z, n) => new Writer(10).u8(C.FIREWORKS).pos(x).pos(y).pos(z).u8(n).bytes();
 export const weatherMessage = (w) => new Writer(2).u8(C.WEATHER).u8(w).bytes();

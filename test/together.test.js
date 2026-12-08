@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createGameServer } from '../server.js';
 import { Connection } from '../fieldkit/client/connection.js';
 import { Writer } from '../fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, MAX_TOYS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, MAX_TOYS, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
 
 class Device extends Connection {
   constructor(port) {
@@ -49,6 +49,12 @@ test('two devices share toys, weather, the time of day, fireworks and their skie
     a.send(toyMessage({ kind: 0, x: 20.5, z: 31.25, yaw: 1.2, col: 3 }));
     const toys = await until(() => b.last?.toys.length && b.last.toys);
     assert.equal(toys[0].kind, 0); assert.equal(toys[0].x, 20.5); assert.equal(toys[0].z, 31.25);
+
+    // a toy taken away (a rope, to open its run) goes for everyone
+    a.send(toyMessage({ kind: 5, x: 30, z: 30, yaw: 0, col: 0 }));
+    const rope = await until(() => b.last.toys.find((t) => t.kind === 5));
+    b.send(untoyMessage(rope.id));
+    await until(() => !a.last.toys.some((t) => t.kind === 5));
 
     // at most MAX_TOYS: the oldest goes
     for (let i = 0; i < MAX_TOYS + 3; i++) a.send(toyMessage({ kind: 1, x: i, z: 40, yaw: 0, col: 0 }));

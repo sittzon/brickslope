@@ -27,7 +27,11 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   night an owl with glowing eyes sits on a tree by the lodge. Guests wave at the animals they pass. Tap one and it
   does its thing (a fox dives into the snow after a mouse); finding each kind, by tapping it or riding past it, gives
   stars once (the kinds found are saved on the device).
-- **Toy box**: put snowmen, jump ramps, cocoa stands and fireworks on the snow with a tap, or change the weather. Guests wave at the
+- **Toy box**: put snowmen, jump ramps, cocoa stands and fireworks on the snow with a tap, or change the weather.
+  More toys (▶️) change what the resort does: a **bonfire** (cold guests gather round it; at night it lights the snow),
+  a **music speaker** (guests nearby dance, right there in the lift queue, and some come over), a **rope** across a
+  run (closed: guests pick other runs, and a snowcat comes out to groom it; tap the rope to open the run again) and a
+  **snow gun** (fresh snow on the run in front of it, which the good skiers go looking for). Guests wave at the
   snowmen, fly off the ramps (good skiers spin), walk over for a cup of cocoa and cheer at the fireworks. Tap a toy to
   wiggle it. Up to twelve toys stay out, saved on the device; a ramp put near a run lines up with it.
 - **Ride as anyone**: tap a guest, then *Ride!* (or *Wave*, or *Hat* for a party hat, crown, top hat or antlers).

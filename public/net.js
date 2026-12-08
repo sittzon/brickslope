@@ -10,7 +10,7 @@
 // offline) the page never connects and the game plays alone, as before.
 import { Connection } from '/fieldkit/client/connection.js';
 import { Writer } from '/fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, ANIMALS, COLORS, TOY_KINDS, WEATHERS, HATS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, timeMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, ANIMALS, COLORS, TOY_KINDS, WEATHERS, HATS, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, weatherMessage, timeMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
 
 const $ = (id) => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -72,6 +72,7 @@ export function startNet() {
 
   // ---------- what the game calls while connected ----------
   NET.toy = (t) => { if (!NET.online) return false; net.send(toyMessage({ kind: TOY_KINDS.indexOf(t.kind), x: t.x, z: t.z, yaw: t.yaw, col: Math.max(0, JACK.indexOf(t.col)) })); return true; };
+  NET.untoy = (id) => { if (!NET.online) return false; net.send(untoyMessage(id)); return true; };
   NET.fireworks = (p, n) => { if (!NET.online) return false; net.send(fireworksMessage(p[0], p[1], p[2], n)); return true; };
   NET.weather = (w) => { if (!NET.online) return; weatherHeld = performance.now() + 1500; net.send(weatherMessage(Math.max(0, WEATHERS.indexOf(w)))); };
   NET.time = (off) => { if (!NET.online) return; timeHeld = performance.now() + 1500; net.send(timeMessage(off)); };

@@ -2,7 +2,8 @@
 // SnapshotSession per device (snapshots as deltas against what it confirmed, events, backpressure) and a fixed 20 Hz
 // loop. The messages are in shared/protocol.js.
 //
-//   toys      put down by anyone; at most MAX_TOYS, the oldest melts first; kept in a file when one is given
+//   toys      put down by anyone, taken away by anyone (a rope); at most MAX_TOYS, the oldest melts first; kept in a
+//             file when one is given
 //   weather   changed by anyone, for everyone
 //   time      of day: the server's clock plus an offset anyone can move (the time button), for everyone
 //   players   up to MAX_PLAYERS, each an animal; a device reports its own skier and the server passes it on, and
@@ -110,6 +111,7 @@ export class Resort {
       if (s.guest >= 0 && [...this.players.values()].some((q) => q !== p && q.state.guest === s.guest)) { p.events.push().u8(E.TAKEN).u16(s.guest); s.guest = -1; s.pose = POSE.NONE; }
       p.state = s;
     } else if (type === C.TOY) this.addToy(readToyRequest(r));
+    else if (type === C.UNTOY) { const id = r.u16(), i = this.toys.findIndex((t) => t.id === id); if (i >= 0) { this.toys.splice(i, 1); this.save(); } }
     else if (type === C.FIREWORKS) { const x = r.pos(), y = r.pos(), z = r.pos(), n = Math.min(12, r.u8()); this.events.push().u8(E.FIREWORKS).pos(x).pos(y).pos(z).u8(n); }
     else if (type === C.MISSION) { const parts = r.u8(); this.addMission(r.str(), parts); }
     else if (type === C.MISSION_DO) { const id = r.u16(); this.missionDo(p, id, r.u8()); }

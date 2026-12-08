@@ -53,12 +53,14 @@ const SNOW = (() => {
   const working = () => G.clock >= 17 * 60 || G.clock < 6 * 60;
   const claimed = (P, me) => cats.some((c) => c !== me && c.P === P);
   // the run that most needs it, not too far, not someone else's
-  function chooseRun(c) {
+  // (roped: a run a player closed with the rope; it comes first, and only those when out by day)
+  const roped = (P) => P.roped > G.t;
+  function chooseRun(c, ropedOnly = false) {
     let best = null, bs = -1e9;
     for (const P of G.paths) {
-      if (P.off || !P.gs || claimed(P, c)) continue;
+      if (P.off || !P.gs || claimed(P, c) || (ropedOnly && !roped(P))) continue;
       const a = P.cc[0].p, b = P.cc[P.cc.length - 1].p, near = Math.min(flatD(c.p, a), flatD(c.p, b));
-      const s = (1 - P.gMean) + P.pMean * 0.8 - near / 300 + rnd() * 0.05;
+      const s = (1 - P.gMean) + P.pMean * 0.8 - near / 300 + rnd() * 0.05 + (roped(P) ? 0.5 : 0);
       if (s > bs) { bs = s; best = P; }
     }
     if (!best || bs < -0.1) return false;   // (everything is fresh)
@@ -82,7 +84,12 @@ const SNOW = (() => {
   }
   function cat(c, dt) {
     if (c.honkT > 0) c.honkT -= dt;
-    if (c.mode === 'park') { if ((working() || c.called) && chooseRun(c)) emit('engine', c.p); return; }
+    if (c.mode === 'park') {
+      if ((working() || c.called) && chooseRun(c)) emit('engine', c.p);
+      // by day: out for a run a player roped off, if it needs it
+      else if (!working() && G.paths.some((P) => roped(P) && !claimed(P, c) && P.gs && (P.gMean < 0.85 || P.pMean > 0.3))) { c.called = true; if (chooseRun(c, true)) emit('engine', c.p); else c.called = false; }
+      return;
+    }
     if (c.mode === 'drive') { if (driveTo(c, c.to, 5, dt)) c.mode = 'groom'; return; }
     if (c.mode === 'home') {
       const pk = PARK[c.id];

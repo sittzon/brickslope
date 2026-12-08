@@ -45,7 +45,9 @@ body.fps #missions{display:none}
 /* toys at the bottom */
 #toybar{position:fixed;left:50%;bottom:var(--sb);transform:translateX(-50%);display:flex;gap:4px;padding:5px;z-index:2}body.fps #toybar{display:none}
 #toybar button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:var(--toy);height:var(--toyh);padding:2px;font-size:12px;font-weight:700;gap:2px;border-radius:12px;white-space:nowrap;overflow:hidden}
-#toybar .ti{font-size:30px;line-height:32px;height:32px}#toybar button[aria-pressed=true]{background:#F97316;color:#0F172A;transform:translateY(-4px)}
+#toybar .ti{font-size:30px;line-height:32px;height:32px}
+/* two pages of toys: the second (.p2) instead of the first while body.toys2 */
+#toybar .p2,body.toys2 #toybar button:not(.p2){display:none}body.toys2 #toybar .p2{display:flex}#toybar .pg .ti{font-size:24px}#toybar button[aria-pressed=true]{background:#F97316;color:#0F172A;transform:translateY(-4px)}
 #hint,#toolHint{position:fixed;left:50%;bottom:calc(var(--sb) + var(--toyh) + 18px);transform:translateX(-50%);padding:9px 16px;font-weight:700;white-space:nowrap;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis;pointer-events:none;transition:opacity .6s}
 #hint{font-size:14px;color:#E2E8F0}#hint.gone{opacity:0}#toolHint{font-size:18px}body.fps #hint,body.fps #toolHint,body:has(#toolHint:not([hidden])) #hint{display:none}
 #isoCtl{display:none;position:fixed;right:var(--sr);bottom:var(--sb);flex-direction:column;gap:4px;padding:4px}#isoCtl button{width:42px;min-height:40px;padding:0;font-size:18px}
@@ -134,9 +136,15 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
  <button data-tool="snowman" aria-pressed="false" data-t-aria="Snowman"><span class="ti">⛄</span><span data-t="Snowman">Snowman</span></button>
  <button data-tool="ramp" aria-pressed="false" data-t-aria="Jump"><span class="ti"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M3 27 L29 27 L29 11 Z" fill="#F97316" stroke="#FACC15" stroke-width="2" stroke-linejoin="round"/><path d="M27 11 V3 l-7 2.5 7 2.5" fill="#EF4444" stroke="#fff" stroke-width="1.2"/></svg></span><span data-t="Jump">Jump</span></button>
  <button data-tool="cocoa" aria-pressed="false" data-t-aria="Cocoa"><span class="ti">☕</span><span data-t="Cocoa">Cocoa</span></button>
+ <button data-tool="bonfire" aria-pressed="false" data-t-aria="Bonfire"><span class="ti">🔥</span><span data-t="Bonfire">Bonfire</span></button>
  <button data-tool="fireworks" aria-pressed="false" data-t-aria="Fireworks"><span class="ti">🎆</span><span data-t="Fireworks">Fireworks</span></button>
- <button id="weather" data-t-aria="Weather"><span class="ti" id="weatherI">☀️</span><span data-t="Weather">Weather</span></button>
- <button id="time" data-t-aria="Time of day"><span class="ti" id="timeI">🌅</span><span id="timeL">Evening</span></button>
+ <button id="toysMore" class="pg" data-t-aria="More toys"><span class="ti">▶️</span><span data-t="More">More</span></button>
+ <button id="toysBack" class="p2 pg" data-t-aria="Back"><span class="ti">◀️</span><span data-t="Back">Back</span></button>
+ <button data-tool="speaker" class="p2" aria-pressed="false" data-t-aria="Music"><span class="ti">🎵</span><span data-t="Music">Music</span></button>
+ <button data-tool="rope" class="p2" aria-pressed="false" data-t-aria="Close a run"><span class="ti">🚧</span><span data-t="Rope">Rope</span></button>
+ <button data-tool="cannon" class="p2" aria-pressed="false" data-t-aria="Snow cannon"><span class="ti">🌨️</span><span data-t="Snow gun">Snow gun</span></button>
+ <button id="weather" class="p2" data-t-aria="Weather"><span class="ti" id="weatherI">☀️</span><span data-t="Weather">Weather</span></button>
+ <button id="time" class="p2" data-t-aria="Time of day"><span class="ti" id="timeI">🌅</span><span id="timeL">Evening</span></button>
 </div>
 
 <div id="card" class="glass" hidden><button id="cardX" data-t-aria="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardWant"></span><span id="cardSkill"></span>

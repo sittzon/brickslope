@@ -1,5 +1,9 @@
 // Brickslope toys: the playful side of the resort, for young players.
 //   toy box     snowmen, jump ramps, cocoa stands and fireworks, put on the snow with a tap; guests react to them
+//   steering    toys that change what the resort does: a bonfire (cold guests gather round it; it lights the snow at
+//               night), a music speaker (guests nearby dance, some come over to), a rope across a run (closed: guests
+//               pick other runs, and a snowcat comes to groom it; tap the rope to open the run again) and a snow
+//               gun (fresh snow on the run in front of it, which the good skiers go looking for)
 //   stars       trails of gold stars along the runs, collected while riding
 //   jumps       ramps launch the rider (and passing guests) into the air
 //   silly stuff wave at a guest, give them a hat; trees and rock steps are soft bumps, not crashes
@@ -8,10 +12,13 @@
 'use strict';
 const TOYS = (() => {
   const SAVE_KEY = 'brickslope.toys', MAX_TOYS = 12;
-  const TOOLS = ['snowman', 'ramp', 'cocoa', 'fireworks'];
+  const TOOLS = ['snowman', 'ramp', 'cocoa', 'fireworks', 'bonfire', 'speaker', 'rope', 'cannon'];
+  // the toys guests go to and stay at a while: how many at once, how long, what it does for them, how they feel after
+  const STAY = { cocoa: { n: 6, t: [6, 11], e: '😋' }, bonfire: { n: 8, t: [8, 14], e: '😊' }, speaker: { n: 10, t: [10, 18], e: '🥳' } };
   const HATS = ['party', 'crown', 'top', 'antlers', null];
   const SPARK = ['#FF4D6D', '#FFD60A', '#4CC9F0', '#B5F44A', '#C77DFF', '#FF9F1C'].map(hex);
-  const MUG = hex('#6B3E26'), FOAM = hex('#F3E3C3');
+  const MUG = hex('#6B3E26'), FOAM = hex('#F3E3C3'), FLAME = [hex('#FF6A00'), hex('#FFB000'), hex('#FFE066')], STONE = hex('#7C838B'), LOG = hex('#6B4226');
+  const DISCO = ['#FF4D6D', '#FFD60A', '#4CC9F0', '#B5F44A', '#C77DFF'].map(hex);
 
   const T = {
     items: [],      // placed toys: {kind, p, yaw, col, age, ...}
@@ -145,6 +152,15 @@ const TOYS = (() => {
     if (kept.length > MAX_TOYS) remove(kept[0]);
     return t;
   }
+  // the run a rope is across (worked out once)
+  function ropeRun(t) { if (t.run === undefined) { const r = nearRun(t.p[0], t.p[2], 1); t.run = r ? r.P : null; } return t.run; }
+  // taking a toy away (a tap on a rope): for everyone when playing together
+  function takeAway(t) {
+    if (t.kind === 'rope' && ropeRun(t)) toast(tr('🟢 {run} is open again', { run: tr(ropeRun(t).name) }));
+    emit('place', t.p);
+    if (t.id != null && NET.untoy(t.id)) { puff(add(t.p, [0, .6, 0]), 12, 2, 2); return; }
+    remove(t); save();
+  }
   function remove(t) {
     T.items.splice(T.items.indexOf(t), 1); t.melt = 0.5; melting.push(t);
     puff(add(t.p, [0, .6, 0]), 20, 2, 3);
@@ -155,8 +171,22 @@ const TOYS = (() => {
     if (!p) return false;
     let [x, , z] = p;
     // fireworks go off anywhere; the toys that stay need open snow
-    if (kind !== 'fireworks' && !okGround(x, z)) { toast(tr('🙅 Not there. Try the snow!')); return false; }
+    if (kind !== 'fireworks' && kind !== 'rope' && !okGround(x, z)) { toast(tr('🙅 Not there. Try the snow!')); return false; }
     let yaw = G.iso.yaw;   // face the camera
+    if (kind === 'rope') {
+      // across a run, from edge to edge
+      const r = nearRun(x, z, 4);
+      if (!r) { toast(tr('🚧 Put the rope across a run!')); return false; }
+      x = r.c[0]; z = r.c[1]; yaw = Math.atan2(r.dir[0], r.dir[1]);
+      if (T.items.some((o) => o.kind === 'rope' && ropeRun(o) === r.P)) { toast(tr('🚧 {run} is closed already', { run: tr(r.P.name) })); return false; }
+      toast(tr('🚧 {run} is closed', { run: tr(r.P.name) }));
+    }
+    if (kind === 'cannon') {
+      // beside a run, blowing snow down it
+      const r = nearRun(x, z, 8);
+      if (r) { const n = [-r.dir[1], r.dir[0]], sd = (x - r.c[0]) * n[0] + (z - r.c[1]) * n[1] >= 0 ? 1 : -1, ex = r.P.w + 1.2; if (Math.abs((x - r.c[0]) * n[0] + (z - r.c[1]) * n[1]) < ex) { x = r.c[0] + n[0] * sd * ex; z = r.c[1] + n[1] * sd * ex; } yaw = Math.atan2(r.dir[0] - n[0] * sd * .5, r.dir[1] - n[1] * sd * .5); if (!okGround(x, z)) { toast(tr('🙅 Not there. Try the snow!')); return false; } }
+      else yaw = downhill(x, z);
+    }
     if (kind === 'ramp') {
       // a ramp near a run sits on it, pointing down it, so the skiers find it
       const r = nearRun(x, z, 6);
@@ -216,24 +246,31 @@ const TOYS = (() => {
   }
 
   // ---------- guests and the toys ----------
-  function cocoaSlot(t, j) { const f = fwdOf(t.yaw), r = [f[2], 0, -f[0]]; return add(t.p, add(scl(f, 1.9 + Math.floor(j / 3) * 0.9), scl(r, (j % 3 - 1) * 0.9))); }
-  function leaveToy(g) { const drank = g.toy && g.toy.phase === 'drink'; g.toy = null; g.arms = null; g.goal = null; if (drank) feel(g, '😋'); joinQueue(g, nextLift(g.pos)); }
+  // where guest number j stands: in rows in front of the cocoa stand, in a ring round the fire or the speaker
+  function slotOf(t, j) {
+    if (t.kind === 'cocoa') { const f = fwdOf(t.yaw), r = [f[2], 0, -f[0]]; return add(t.p, add(scl(f, 1.9 + Math.floor(j / 3) * 0.9), scl(r, (j % 3 - 1) * 0.9))); }
+    const n = STAY[t.kind].n, a = t.yaw + (j + 0.5) / n * Math.PI * 2, r = t.kind === 'bonfire' ? 2.0 : 2.8;
+    const x = t.p[0] + Math.sin(a) * r, z = t.p[2] + Math.cos(a) * r; return [x, hAt(x, z), z];
+  }
+  function leaveToy(g) { const o = g.toy, stayed = o && o.phase === 'drink'; g.toy = null; g.arms = null; g.goal = null; g.jy = 0; if (stayed) feel(g, STAY[o.t.kind] ? STAY[o.t.kind].e : '😊'); joinQueue(g, nextLift(g.pos)); }
   // a guest goes to stand t for a cup, in the first free place in front of it (at most six at a time)
   function visit(g, t) {
-    const at = G.guests.filter((o) => o.state === 'toy' && o.toy && o.toy.t === t);
-    if (at.length >= 6) return false;
+    const S = STAY[t.kind], at = G.guests.filter((o) => o.state === 'toy' && o.toy && o.toy.t === t);
+    if (!S || at.length >= S.n) return false;
     const used = new Set(at.map((o) => o.toy.slot));
     let slot = 0; while (used.has(slot)) slot++;
-    unqueue(g); g.state = 'toy'; g.toy = { t, phase: 'walk', slot, timer: 6 + rnd() * 5 };
+    unqueue(g); g.state = 'toy'; g.toy = { t, phase: 'walk', slot, timer: S.t[0] + rnd() * (S.t[1] - S.t[0]) };
     return true;
   }
-  // a cold or hungry guest at the bottom of a run: the nearest stand within reach (game.js afterRun)
-  function visitNear(g, maxD) {
-    const near = T.items.filter((t) => t.kind === 'cocoa' && flat(g.pos, t.p) < maxD).sort((a, b) => flat(g.pos, a.p) - flat(g.pos, b.p));
+  // a guest at the bottom of a run who wants something: the nearest toy for it within reach (game.js afterRun):
+  // cold, a fire or a cup of cocoa; hungry, cocoa
+  function visitNear(g, maxD, need = 'cold') {
+    const kinds = need === 'cold' ? ['bonfire', 'cocoa'] : ['cocoa'];
+    const near = T.items.filter((t) => kinds.includes(t.kind) && flat(g.pos, t.p) < maxD).sort((a, b) => flat(g.pos, a.p) - flat(g.pos, b.p));
     return near.some((t) => visit(g, t));
   }
   function guests(dt) {
-    const snowmen = T.items.filter((t) => t.kind === 'snowman'), ramps = T.items.filter((t) => t.kind === 'ramp');
+    const snowmen = T.items.filter((t) => t.kind === 'snowman'), ramps = T.items.filter((t) => t.kind === 'ramp'), speakers = T.items.filter((t) => t.kind === 'speaker');
     for (const g of G.guests) {
       if (g.ctrl) { g.jy = 0; continue; }
       if (g.remote) { g.arms = g.cheerT > 0 ? [[-2.8, .35], [-2.8, .35]] : null; if (g.cheerT > 0) g.cheerT -= dt; continue; }   // (a friend's skier: their device moves it)
@@ -257,36 +294,89 @@ const TOYS = (() => {
       if (!(g.waveT > 0) && G.t > (g.waveCd || 0) && ['ski', 'toQueue', 'queue', 'toLodge', 'toPiste'].includes(g.state)) {
         for (const t of snowmen) if (flat(g.pos, t.p) < 5) { g.waveT = 2; g.waveCd = G.t + 25; t.waveT = 2; break; }
       }
-      // cocoa
+      // at a cocoa stand, a fire or the music
+      let dancing = false;
       if (g.state === 'toy' && g.toy) {
-        const o = g.toy;
+        const o = g.toy, k = o.t.kind;
         if (!T.items.includes(o.t)) { leaveToy(g); continue; }
-        if (o.phase === 'walk') { if (stepTo(g, cocoaSlot(o.t, o.slot), 2.4, dt)) o.phase = 'drink'; }
+        if (o.phase === 'walk') { if (stepTo(g, slotOf(o.t, o.slot), 2.4, dt)) o.phase = 'drink'; }
         else {
-          g.yaw = angLerp(g.yaw, o.t.yaw + Math.PI, Math.min(1, dt * 4));
-          // a hot cup: warm again, less hungry, a little rest
-          const N = needsOf(g); N.cold = Math.max(0, N.cold - dt * 0.12); N.hungry = Math.max(0, N.hungry - dt * 0.06); N.tired = Math.max(0, N.tired - dt * 0.02);
+          g.yaw = angLerp(g.yaw, k === 'cocoa' ? o.t.yaw + Math.PI : Math.atan2(o.t.p[0] - g.pos[0], o.t.p[2] - g.pos[2]), Math.min(1, dt * 4));
+          const N = needsOf(g);
+          // a hot cup: warm again, less hungry, a little rest; the fire: warm; dancing: warm, a bit tired, happy
+          if (k === 'cocoa') { N.cold = Math.max(0, N.cold - dt * 0.12); N.hungry = Math.max(0, N.hungry - dt * 0.06); N.tired = Math.max(0, N.tired - dt * 0.02); }
+          else if (k === 'bonfire') { N.cold = Math.max(0, N.cold - dt * 0.15); N.tired = Math.max(0, N.tired - dt * 0.02); }
+          else { N.cold = Math.max(0, N.cold - dt * 0.04); N.tired = Math.min(1, N.tired + dt * 0.004); dancing = true; }
           if ((o.timer -= dt) <= 0) leaveToy(g);
         }
       }
+      // standing near the music: a dance, right there in the queue
+      if (!dancing && speakers.length && ['queue', 'toQueue', 'toPiste', 'toLodge', 'ski', 'platform'].includes(g.state)) for (const t of speakers) if (flat(g.pos, t.p) < (g.state === 'ski' ? 8 : 14)) { dancing = true; break; }
+      if (dancing && g.state !== 'ski') g.jy = Math.abs(Math.sin(G.t * 6 + g.id)) * 0.18; else if (g.dance && !(g.jt > 0)) g.jy = 0;
+      g.dance = dancing;
       // what the arms are doing
       if (g.cheerT > 0) { g.cheerT -= dt; const w = Math.sin(G.t * 9 + g.id) * 0.25; g.arms = [[-2.8 + w, 0.35], [-2.8 - w, 0.35]]; }
       else if (g.waveT > 0) { g.waveT -= dt; g.arms = [[-0.4, 0.15], [-2.7 + Math.sin(G.t * 10) * 0.5, 0.35]]; }
+      else if (g.dance) { const w = Math.sin(G.t * 6 + g.id); g.arms = [[-2.6 + w * .5, .4 + w * .2], [-2.6 - w * .5, .4 - w * .2]]; }
+      else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink' && g.toy.t.kind === 'bonfire') g.arms = [[-1.4, .25], [-1.4, .25]];   // (hands to the fire)
       else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink') g.arms = [[-1.5 + Math.max(0, Math.sin(G.t * 1.5 + g.id)) * 0.5, 0.1], [0.05, 0.08]];
       else if (g.state !== 'hidden') g.arms = null;   // (a hiding guest peeks out: missions.js)
     }
-    // the cocoa stands call skiers over now and then
+    // the cocoa stands, the fires and the music call skiers over now and then: the cold and hungry first (to a
+    // fire, the cold; after dark, anyone nearby), from further away; else anyone skiing by
     for (const t of T.items) {
-      if (t.kind !== 'cocoa' || (t.callT = (t.callT || 2) - dt) > 0) continue;
-      t.callT = 2.5 + rnd() * 2;
-      // the cold and hungry first, from further away; else anyone skiing by
+      if (!STAY[t.kind] || (t.callT = (t.callT || 2) - dt) > 0) continue;
+      t.callT = (t.kind === 'speaker' ? 3.5 : 2.5) + rnd() * 2;
       const free = (g) => !g.ctrl && !g.remote && !g.hiding && g.state === 'ski';
-      const needy = G.guests.filter((g) => free(g) && flat(g.pos, t.p) < 40 && (needsOf(g).cold > 0.45 || needsOf(g).hungry > 0.45));
-      const pool = needy.length ? needy : G.guests.filter((g) => free(g) && flat(g.pos, t.p) < 22);
+      const wants = (g) => t.kind === 'cocoa' ? needsOf(g).cold > 0.45 || needsOf(g).hungry > 0.45 : t.kind === 'bonfire' ? needsOf(g).cold > 0.4 : false;
+      const needy = G.guests.filter((g) => free(g) && flat(g.pos, t.p) < 40 && wants(g));
+      const pool = needy.length ? needy : G.guests.filter((g) => free(g) && flat(g.pos, t.p) < (t.kind === 'bonfire' && G.night ? 30 : 22));
       const g = pool[Math.floor(rnd() * pool.length)];
       if (!g) continue;
-      if (visit(g, t) && needy.length) g.goal = needsOf(g).cold > needsOf(g).hungry ? 'cold' : 'hungry';
+      if (visit(g, t) && needy.length) g.goal = t.kind === 'bonfire' || needsOf(g).cold > needsOf(g).hungry ? 'cold' : 'hungry';
     }
+    steer(dt);
+  }
+
+  // ---------- what the steering toys do ----------
+  let musicT = 0, bar = 0;
+  const nearCam = (p, r) => flat(p, G.iso.target) < r || (G.sel && G.mode === 'fps' && flat(p, G.sel.pos) < r);
+  // the run cells a snow gun's spray lands on: 4 to 15 m in front of it (worked out once)
+  function sprayCells(t) {
+    if (t.cells) return t.cells;
+    t.cells = [];
+    const f = fwdOf(t.yaw);
+    for (const P of G.paths) {
+      if (P.off || !P.cc) continue;
+      P.cc.forEach((c, i) => { const d = [c.p[0] - t.p[0], c.p[2] - t.p[2]], along = d[0] * f[0] + d[1] * f[2], side = Math.abs(d[0] * f[2] - d[1] * f[0]); if (along > 3 && along < 16 && side < 5) t.cells.push([P, i]); });
+    }
+    return t.cells;
+  }
+  function steer(dt) {
+    let music = null;
+    for (const t of T.items) {
+      // a rope: nobody picks that run (game.js pickPath) while it is up
+      if (t.kind === 'rope') { const P = ropeRun(t); if (P) { P.closed = G.t + 1; P.roped = G.t + 1; } }
+      // a snow gun: fresh snow piling up on the run in front of it, and a plume to show it
+      else if (t.kind === 'cannon') {
+        for (const [P, i] of sprayCells(t)) { if (P.pw) P.pw[i] = Math.min(1, P.pw[i] + dt * 0.03); }
+        if (nearCam(t.p, 60)) {
+          const f = fwdOf(t.yaw), m = add(t.p, add(scl(f, 1.1), [0, 2.75, 0]));
+          for (let k = 0; k < 3; k++) spawn(m, [f[0] * (7 + rnd() * 3) + (rnd() - .5) * 2, 2.5 + rnd() * 2, f[2] * (7 + rnd() * 3) + (rnd() - .5) * 2], 1.4 + rnd() * .6, .1 + rnd() * .08, C.white, .3, 5, 1.2);
+        }
+      }
+      // a fire: sparks going up
+      else if (t.kind === 'bonfire' && nearCam(t.p, 40) && rnd() < dt * 8) spawn(add(t.p, [(rnd() - .5) * .4, .9, (rnd() - .5) * .4]), [(rnd() - .5) * .6, 2 + rnd() * 1.5, (rnd() - .5) * .6], .8 + rnd() * .6, .07, FLAME[1 + Math.floor(rnd() * 2)], 2.5, -0.4, 1);
+      else if (t.kind === 'speaker' && nearCam(t.p, 26) && (!music || flat(t.p, G.iso.target) < flat(music.p, G.iso.target))) music = t;
+    }
+    // the music: a bar at a time, from the speaker nearest the camera
+    if (music && (musicT -= dt) <= 0) { musicT = 2.4; emit('music', Object.assign([...music.p], { bar: bar++ })); }
+    if (!music) musicT = 0;
+  }
+  // the fires light the snow round them after dark (game.js pickLamps): [x, y, z, reach, distance²]
+  function lights(cand, d2) {
+    if (!G.night) return;
+    for (const t of T.items) if (t.kind === 'bonfire') { const d = d2(t.p); if (d < 4900) cand.push([t.p[0], t.p[1] + 1.2, t.p[2], 6.5 + Math.sin(G.t * 9 + t.p[0]) * .4 + Math.sin(G.t * 23) * .3, d - 25]); }
   }
 
   // ---------- the player: stars, ramps, landing ----------
@@ -414,9 +504,61 @@ const TOYS = (() => {
     g.box([0, .2, 0], [.8, .4, .8], C.dgrey, MAT(.7));
     for (const [x, z] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) g.cyl([x, .55, z], [.14, .4, .14], C.red, MAT(.8));
   }
+  function drawBonfire(t) {
+    const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; g.sph(S([Math.sin(a) * .85, .12, Math.cos(a) * .85]), S([.36, .26, .32]), STONE, MAT(.4)); }
+    for (let i = 0; i < 4; i++) g.cyl(S([0, .32, 0]), S([.16, 1.3, .16]), LOG, MAT(.5), m3mul(rY(i * Math.PI / 4), rZ(1.25)));
+    // the flames: three cones, flickering, the hottest inside
+    const f = (i) => 1 + Math.sin(G.t * 11 + i * 2.1) * .12 + Math.sin(G.t * 23 + i) * .06;
+    g.cone(S([0, .75 * f(0), 0]), S([.95, 1.1 * f(0), .95]), FLAME[0], MAT(.3, 2.2), I3, false);
+    g.cone(S([.05, .85 * f(1), 0]), S([.6, 1.1 * f(1), .6]), FLAME[1], MAT(.3, 2.8), rY(G.t), false);
+    g.cone(S([-.03, .9 * f(2), .03]), S([.3, .9 * f(2), .3]), FLAME[2], MAT(.3, 3.4), I3, false);
+    // two logs to sit on
+    for (const sx of [-1, 1]) g.cyl(S([sx * 2.6, .18, 0]), S([.36, 1.6, .36]), LOG, MAT(.5), rX(Math.PI / 2));
+  }
+  function drawSpeaker(t) {
+    const k = sizeOf(t), w = Math.sin(G.t * 16) * t.wob * 0.18, g = new Grp(t.p, m3mul(rY(t.yaw), rZ(w))), S = (v) => v.map((x) => x * k);
+    const beat = Math.pow(Math.abs(Math.sin(G.t * Math.PI / 0.6)), 6);   // (100 beats a minute)
+    g.box(S([0, .15, 0]), S([1.3, .3, 1.0]), C.dgrey, MAT(.5));
+    g.box(S([0, 1.35, 0]), S([1.2, 2.1, .9]), hex('#23272E'), MAT(.6));
+    for (const [y, r] of [[.85, .78], [1.75, .5]]) { const p = 1 + beat * .12; g.cyl(S([0, y, .46]), S([r * p, .06, r * p]), C.black, MAT(.4), rX(Math.PI / 2)); g.cyl(S([0, y, .5]), S([r * .35, .04, r * .35]), C.metal, MAT(.9), rX(Math.PI / 2)); }
+    // a disco light on top, changing colour on the beat
+    const col = DISCO[Math.floor(G.t / 0.6) % DISCO.length];
+    g.sph(S([0, 2.6, 0]), S([.5, .5, .5]), col, MAT(.9, 1.4 + beat * 2), rY(G.t * 2), false);
+    // notes floating up
+    for (let i = 0; i < 3; i++) { const u = (G.t * .4 + i / 3) % 1, x = Math.sin(u * 9 + i * 2) * .6, y = 2.7 + u * 2.2, c = DISCO[i + 1]; if (u > .9) continue; g.sph(S([x, y, .3]), S([.22, .17, .17]), c, MAT(.8, 1), I3, false); g.box(S([x + .09, y + .25, .3]), S([.04, .5, .04]), c, MAT(.8, 1), I3, false); }
+  }
+  function drawRope(t) {
+    const P = ropeRun(t), k = sizeOf(t), half = (P ? P.w : 2.4) + 0.4, f = fwdOf(t.yaw), n = [f[2], 0, -f[0]];
+    const end = (s) => { const x = t.p[0] + n[0] * s * half, z = t.p[2] + n[2] * s * half; return [x, hAt(x, z), z]; };
+    const A = end(-1), B = end(1);
+    for (const e of [A, B]) { W.cyl(add(e, [0, .6 * k, 0]), [.1, 1.2 * k, .1], C.orange, MAT(.6)); W.sph(add(e, [0, 1.25 * k, 0]), [.16, .16, .16], C.white, MAT(.6)); }
+    // red and white rope, sagging a little
+    const N = 12;
+    for (let i = 0; i < N; i++) {
+      const u0 = i / N, u1 = (i + 1) / N, sag = (u) => -Math.sin(u * Math.PI) * .25;
+      const a = add(vmix(A, B, u0), [0, (1.05 + sag(u0)) * k, 0]), b = add(vmix(A, B, u1), [0, (1.05 + sag(u1)) * k, 0]);
+      wbeam(a, b, .07, i % 2 ? C.white : C.red, MAT(.5), 'box');
+    }
+    // the sign in the middle: a red disc with a white bar
+    const m = add(vmix(A, B, .5), [0, .55 * k, 0]), sg = new Grp(m, rY(t.yaw));
+    sg.cyl([0, 0, 0], [.7 * k, .06, .7 * k], C.red, MAT(.6), rX(Math.PI / 2)); sg.box([0, 0, .04], [.46 * k, .12 * k, .02], C.white, MAT(.6));
+  }
+  function drawCannon(t) {
+    const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k);
+    for (const a of [0, 2.1, 4.2]) g.beam(S([Math.sin(a) * .7, 0, Math.cos(a) * .7]), S([0, 1.9, 0]), .08 * k, C.dgrey, MAT(.8), 'cyl');
+    g.cyl(S([0, 2.0, 0]), S([.2, .3, .2]), C.dgrey, MAT(.8));
+    const b = g.sub(S([0, 2.35, .3]), rX(-1.2));
+    b.cyl([0, 0, 0], S([.95, 1.3, .95]), C.yellow, MAT(.8)); b.cyl(S([0, .66, 0]), S([.8, .04, .8]), C.dgrey, MAT(.8));
+    b.sub(S([0, .2, 0]), rY(G.t * 25)).box([0, 0, 0], S([.7, .04, .12]), C.dgrey, MAT(.8), I3, false);
+  }
   function draw() {
     for (const t of [...T.items, ...melting]) {
-      if (t.kind === 'snowman') drawSnowman(t);
+      if (t.kind === 'bonfire') drawBonfire(t);
+      else if (t.kind === 'speaker') drawSpeaker(t);
+      else if (t.kind === 'rope') drawRope(t);
+      else if (t.kind === 'cannon') drawCannon(t);
+      else if (t.kind === 'snowman') drawSnowman(t);
       else if (t.kind === 'ramp') drawRamp(t);
       else if (t.kind === 'cocoa') drawCocoa(t);
       else if (t.kind === 'fireworks') drawLauncher(t);
@@ -432,7 +574,7 @@ const TOYS = (() => {
     // cups in the hands of the cocoa drinkers
     for (const g of G.guests) if (g.state === 'toy' && g.toy && g.toy.phase === 'drink') {
       const f = fwdOf(g.yaw), r = [f[2], 0, -f[0]];
-      W.cyl(add(g.pos, add(add(scl(f, .3), scl(r, .22)), [0, 1.05 + Math.max(0, Math.sin(G.t * 1.5 + g.id)) * .2, 0])), [.12, .15, .12], C.white, MAT(.7));
+      if (g.toy.t.kind === 'cocoa') W.cyl(add(g.pos, add(add(scl(f, .3), scl(r, .22)), [0, 1.05 + Math.max(0, Math.sin(G.t * 1.5 + g.id)) * .2, 0])), [.12, .15, .12], C.white, MAT(.7));
     }
   }
 
@@ -443,12 +585,14 @@ const TOYS = (() => {
     let best = null, bd = 46;
     for (const t of T.items) { const s = project(add(t.p, [0, 1, 0])); const d = Math.hypot(s[0] - x, s[1] - y); if (s[2] < 1 && d < bd) { bd = d; best = t; } }
     if (!best) return false;
+    if (best.kind === 'rope') { takeAway(best); return true; }
     best.wob = 1; best.waveT = 2.5; emit('boing', best.p); puff(add(best.p, [0, 1.6, 0]), 10, 2, 2);
     if (best.kind === 'cocoa') sparkle(add(best.p, [0, 3, 0]), C.warm);
     return true;
   }
   function setTool(tool) {
     T.tool = T.tool === tool ? null : tool;
+    document.getElementById('toolHint').textContent = tr(T.tool === 'rope' ? '👆 Tap a run!' : '👆 Tap the snow!');
     document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === T.tool)));
     document.getElementById('toolHint').hidden = !T.tool;
     document.getElementById('c').style.cursor = T.tool ? 'crosshair' : 'grab';
@@ -467,6 +611,10 @@ const TOYS = (() => {
   function init() {
     makeStars(); load();
     document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
+    // the second page of toys, and back
+    const page = (two) => { document.body.classList.toggle('toys2', two); if (T.tool) setTool(T.tool); emit('place', null); };
+    document.getElementById('toysMore').onclick = () => page(true);
+    document.getElementById('toysBack').onclick = () => page(false);
   }
-  return { state: T, init, update, draw, player, bump, tap, setTool, wave, hat, give, show, placeAt, sync, visitNear, puff, get tool() { return T.tool; }, get streak() { return T.streak; }, get items() { return T.items; } };
+  return { state: T, init, update, draw, player, bump, tap, setTool, wave, hat, give, show, placeAt, sync, visitNear, puff, lights, get tool() { return T.tool; }, get streak() { return T.streak; }, get items() { return T.items; } };
 })();

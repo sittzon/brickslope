@@ -3,7 +3,7 @@
 // app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
 const HOOKS={frame:null,event:null};
 // playing together: app.js replaces these with the network's when a server answers (net.js); alone they do nothing
-const NET={online:false,toy:()=>false,fireworks:()=>false,weather:()=>{},time:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
+const NET={online:false,toy:()=>false,untoy:()=>false,fireworks:()=>false,weather:()=>{},time:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
 // ---------- math ----------
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -1061,7 +1061,7 @@ function pickLamps(focus){const n=Q.lamps;if(!n)return null;if(!LAMPF||LAMPF.len
  if(sel){const f=[Math.sin(sel.yaw),0,Math.cos(sel.yaw)],p=add(sel.pos,scl(f,3.2));cand.push([p[0],sel.pos[1]+1.6,p[2],6.5,-1]);}
  for(const L of LAMPS){const d=d2(L);if(d<4900)cand.push([L[0],L[1],L[2],L[3],d]);}
  for(const g of G.guests){if(!g.lampOn||g===sel||g.state!=='ski')continue;const d=d2(g.pos);if(d>900)continue;const f=[Math.sin(g.yaw),0,Math.cos(g.yaw)],p=add(g.pos,scl(f,2.2));cand.push([p[0],g.pos[1]+1.3,p[2],3.6,d+40]);}
- SNOW.lights(cand,d2);PATROL.lights(cand,d2);cand.sort((a,b)=>a[4]-b[4]);for(let i=0;i<Math.min(n,cand.length);i++)for(let j=0;j<4;j++)LAMPF[i*4+j]=cand[i][j];return LAMPF;}
+ SNOW.lights(cand,d2);PATROL.lights(cand,d2);TOYS.lights(cand,d2);cand.sort((a,b)=>a[4]-b[4]);for(let i=0;i<Math.min(n,cand.length);i++)for(let j=0;j<4;j++)LAMPF[i*4+j]=cand[i][j];return LAMPF;}
 // Quality, set by the governor in app.js (fieldkit/quality) or by the ⚙️ choice: a render scale on the device's pixel
 // budget, an effect level 0-8 (fieldkit's GPU steps: shadows finer to none, ambient occlusion, bloom, and a detail
 // bias that drops the meshes and studs sooner), and a CPU level 0-3 (how many guests ski, how detailed the far ones
@@ -1146,7 +1146,7 @@ function goInside(g,why,maxD=60){let best=null,bd=G.night?1e9:maxD;for(const d o
 // the bottom of a run: bed, something wanted badly, now and then a break anyway, else the next lift
 function afterRun(g,P){const t=topNeed(g);
  if(G.night&&!g.owl&&goInside(g,'bed'))return;
- if(t.v>.7){if((t.k==='cold'||t.k==='hungry')&&TOYS.visitNear&&TOYS.visitNear(g,45)){g.goal=t.k;return;}if(goInside(g,t.k))return;}
+ if(t.v>.7){if((t.k==='cold'||t.k==='hungry')&&TOYS.visitNear&&TOYS.visitNear(g,45,t.k)){g.goal=t.k;return;}if(goInside(g,t.k))return;}
  if(grng()<(P.toLift<2?0.1:0.04)&&goInside(g,null,40))return;
  joinQueue(g,nextLift(g.pos));}
 function leaveInside(g){const d=g.door||G.door,main=d===G.door;g.pos=[d[0]+.6,hAt(d[0]+.6,d[2]),d[2]];g.door=null;g.goal=null;feel(g,'😊');
@@ -1156,7 +1156,7 @@ function nightfall(on){if(G.t<2)return;toast(on?tr('🌙 Good night! The lamps a
 // what to say about what a guest wants (the card)
 function wantsText(g){if(g.ctrl||g.remote)return'';const N=needsOf(g),w=NEEDS.filter(n=>N[n]>=.5).sort((a,b)=>N[b]-N[a]).slice(0,2);return w.length?w.map(n=>tr(NEED_W[n])).join(' · '):tr('😊 Happy');}
 // the bubble over a guest: a feeling just had, where they are going, or what they want badly
-function bubbleOf(g){if(g.mood)return g.mood.e;if(g.ctrl||g.remote||g.hiding)return null;if(g.state==='toLodge'&&g.goal)return NEED_E[g.goal];if(g.state==='toy'&&g.toy&&g.toy.phase==='walk')return'☕';
+function bubbleOf(g){if(g.mood)return g.mood.e;if(g.ctrl||g.remote||g.hiding)return null;if(g.state==='toLodge'&&g.goal)return NEED_E[g.goal];if(g.state==='toy'&&g.toy&&g.toy.phase==='walk')return{cocoa:'☕',bonfire:'🔥',speaker:'🎶'}[g.toy.t.kind]||'☕';
  if(['ski','queue','toQueue','lift','toPiste','fallen'].includes(g.state)){const t=topNeed(g);if(t.v>=.75)return NEED_E[t.k];}return null;}
 
 // ---------- simulation ----------
@@ -1213,7 +1213,9 @@ function simulate(dt){G.t+=dt;
 }
 // a run from the top of lift li that suits the guest's skill
 // (weighted by the snow: fresh corduroy, or powder for the good skiers)
-function pickPath(g,li=0){const c=[],all=[];G.paths.forEach((P,i)=>{if(!P.lifts.includes(li)||P.closed>G.t)return;all.push(i);if(g.skill>=[0,0,.4,.6,.75][P.diff])c.push(i);});const from=c.length?c:all;
+function pickPath(g,li=0){const c=[],all=[];G.paths.forEach((P,i)=>{if(!P.lifts.includes(li)||P.closed>G.t)return;all.push(i);if(g.skill>=[0,0,.4,.6,.75][P.diff])c.push(i);});let from=c.length?c:all;
+ // (every run from here roped off: one anyway, so nobody is stuck at the top)
+ if(!from.length)G.paths.forEach((P,i)=>{if(P.lifts.includes(li))from.push(i);});
  let tot=0;const w=from.map(i=>{const v=SNOW.appeal(g,G.paths[i]);tot+=v;return v;});let r=grng()*tot;for(let k=0;k<from.length;k++){if((r-=w[k])<=0)return from[k];}return from[from.length-1];}
 // a rider in seat i of n on chair c (a friend's skier too: net.js seats it in the chair their device reports)
 function seatOn(g,c,i,nr){const cp=chairPos(c),kind=G.lifts[c.li].T.kind;g.yaw=cp.fy;
@@ -1550,7 +1552,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
  $('zin').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal/1.4,4,62));$('zout').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal*1.4,4,62));
  $('help').onclick=()=>{const f=G.guests.find(g=>g.state==='fallen');if(f&&G.mode==='iso'){flyTo(f.pos,8,()=>showCard(f,innerWidth/2,innerHeight/2));}};}
-function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr({bed:'🌙 Going to bed',cold:'🥶 Going in to warm up',hungry:'🍲 Going for lunch',tired:'😴 Going for a rest',loo:'🚻 Off to the loo'}[g.goal]||'🏠 Going inside');case 'inside':return G.night&&!g.owl?tr('🛏️ Sleeping'):tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return g.patrolBy?tr('🚑 The ski patrol is coming'):tr('🆘 Fell over!');case 'carried':return tr('🚑 With the ski patrol');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr('☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');default:return'';}}
+function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr({bed:'🌙 Going to bed',cold:'🥶 Going in to warm up',hungry:'🍲 Going for lunch',tired:'😴 Going for a rest',loo:'🚻 Off to the loo'}[g.goal]||'🏠 Going inside');case 'inside':return G.night&&!g.owl?tr('🛏️ Sleeping'):tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return g.patrolBy?tr('🚑 The ski patrol is coming'):tr('🆘 Fell over!');case 'carried':return tr('🚑 With the ski patrol');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr({bonfire:'🔥 Warming up by the fire',speaker:'🎶 Dancing'}[g.toy&&g.toy.t.kind]||'☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');default:return'';}}
 // the weather: everyone playing together shares it (NET sends a change made here)
 const WEATHER=['day','snow'],WEATHER_ICON={day:'☀️',snow:'❄️'};
 function setWeather(w,mine){if(!WEATHER.includes(w))return;G.lookName=w;$('weatherI').textContent=WEATHER_ICON[w];if(mine){NET.weather(w);emit('place',null);}}
