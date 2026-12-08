@@ -1188,7 +1188,8 @@ function simulate(dt){G.t+=dt;
    case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*SNOW.speedK(g,P);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&!G.night&&topNeed(g).v<.7&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(g.ctrl)joinQueue(g,nextLift(g.pos));else afterRun(g,P);break;}
     const a=pathAt(P,g.d);const n=[-a.d[1],a.d[0]];const off=P.w*0.55*Math.sin(g.phase+g.d*g.freq);const x=a.p[0]+n[0]*off,z=a.p[1]+n[1]*off;
     g.pos=[x,hAt(x,z),z];const mv=[x-prevPos[0],z-prevPos[2]];if(Math.hypot(mv[0],mv[1])>1e-4)g.yaw=angLerp(g.yaw,Math.atan2(mv[0],mv[1]),Math.min(1,dt*10));
-    const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*(1+2*needsOf(g).tired)*SNOW.fallK(g,P)*dt){g.state='fallen';g.fallT=0;fallen++;}break;}
+    const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*Math.min(3,(1+2*needsOf(g).tired)*SNOW.fallK(g,P))*dt){// (tired, bumps, powder: at most three times as likely)
+g.state='fallen';g.fallT=0;fallen++;}break;}
    case 'toQueue':case 'queue':{const lf=G.lifts[g.lift||0];if(!lf.queue.includes(g))lf.queue.push(g);g.state='queue';const s=slotPos(lf,lf.queue.indexOf(g));g.ready=stepTo(g,s,2.2,dt);if(g.ready)g.yaw=angLerp(g.yaw,lf.yawL,Math.min(1,dt*6));break;}
    case 'toLodge':{if(stepTo(g,g.door||G.door,2.0,dt)){g.state='inside';g.timer=gr(12,30);}break;}
    // (asleep through the night unless a night owl: out again in the morning, a few at a time)
@@ -1236,7 +1237,9 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;
  if(P.crash>0){P.crash-=dt;P.v=0;return;}
  // the slope over a couple of metres, not brick by brick, so speed changes smoothly
  const f=playerFwd(g);const slope=clamp((groundAvg(g.pos[0]-f[0],g.pos[2]-f[2])-groundAvg(g.pos[0]+f[0]*1.5,g.pos[2]+f[2]*1.5))/2.5,-1.2,1.4);P.slope=slope;
- let a=9.8*0.5*slope-0.5-brake*8-0.011*P.v*P.v;if(push)a+=4.5*push*clamp((6-P.v)/2.5,0,1);// pushing fades out toward 6 m/s instead of switching off (no speed flutter)
+ let a=9.8*0.5*slope-0.5-brake*8-0.011*P.v*P.v;if(push)a+=4.5*push*clamp((6-P.v)/2.5,0,1);
+ // at the bottom of a lift (not pushing): the skier glides to a stop there, so its button stays to be pressed
+ else if(nearLiftBase(g.pos,10)!=null)a=Math.min(a,-2.5-P.v*0.4);// pushing fades out toward 6 m/s instead of switching off (no speed flutter)
  P.v=clamp(P.v+a*dt,0,KID.vmax);
  g.yaw+=P.steer*(2.1-Math.min(P.v,16)*0.06)*dt;
  // hands off the steering: the skis gently follow the run
@@ -1274,9 +1277,13 @@ function runAhead(p,f){let best=null;for(const P of G.paths){if(P.off)continue;f
 function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
  if(best)return{type:'help',who:best,label:tr('🤝 Help {name}',{name:best.name})};
- for(const lf of G.lifts)if(Math.hypot(g.pos[0]-lf.L.A[0],g.pos[2]-lf.L.A[2])<6)return{type:'lift',li:lf.li,label:tr('🚡 Ride the lift')};
+ {const li=nearLiftBase(g.pos,9);if(li!=null)return{type:'lift',li,label:tr('🚡 Ride the lift')};}
  {const j=nearStation(g.pos,7);if(j>=0)return{type:'train',st:j,label:tr('🚂 Take the train')};}return null;}
-function doAction(){const g=G.sel;const a=nearbyAction(g);if(!a)return;if(a.type==='mission'){a.run();return;}
+// the lift nearest p whose bottom station is within r metres, or null
+function nearLiftBase(p,r){let best=null,bd=r;for(const lf of G.lifts){const d=Math.hypot(p[0]-lf.L.A[0],p[2]-lf.L.A[2]);if(d<bd){bd=d;best=lf.li;}}return best;}
+// what the button does: what is nearby, or what it showed a moment ago (a tap that lands just after the skier slid
+// out of reach still counts)
+function doAction(){const g=G.sel;let a=nearbyAction(g);if(!a&&G.lastAct&&G.t-G.lastAct.t<2&&(G.lastAct.a.type==='lift'||G.lastAct.a.type==='train'))a=G.lastAct.a;if(!a)return;G.lastAct=null;if(a.type==='mission'){a.run();return;}
  if(a.type==='help'){a.who.state='ski';G.assists++;emit('help',a.who.pos);TOYS.give(3,tr('{name} is up again!',{name:a.who.name}),a.who.pos);a.who.waveT=2.5;}
  if(a.type==='lift'){const lf=G.lifts[a.li];unqueue(g);g.lift=a.li;g.state='queue';g.ready=true;lf.queue.unshift(g);g.pos=slotPos(lf,0);g.yaw=lf.yawL;G.pl.v=0;toast(tr('🚡 Wait for the chair…'));emit('queue',g.pos);}
  if(a.type==='train'){goTrain(g,a.st);g.dest=(a.st+1)%STATIONS.length;g.pos=[...g.spot];g.state='platform';G.pl.v=0;toast(tr('🚉 Wait for the train…'));emit('queue',g.pos);}}
@@ -1585,7 +1592,8 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
  if(G.hover&&G.mode==='iso'){const s=project(add(G.hover.pos,[0,2.2,0]));html+=`<div class="lab tip" style="left:${s[0]}px;top:${s[1]}px">${G.hover.name} · ${activity(G.hover)}</div>`;}
  box.innerHTML=html;
  if(G.mode==='fps'||G.mode==='leave'||G.mode==='enter'){const g=G.sel;
-  const a=nearbyAction(g);$('bAct').hidden=!a;$('actLbl').textContent=a?a.label:'';}
+  let a=nearbyAction(g);if(a)G.lastAct={a,t:G.t};else if(G.lastAct&&G.t-G.lastAct.t<2&&g&&g.state==='player'&&(G.lastAct.a.type==='lift'||G.lastAct.a.type==='train'))a=G.lastAct.a;
+  $('bAct').hidden=!a;if($('actLbl').textContent!==(a?a.label:''))$('actLbl').textContent=a?a.label:'';}
  MISSIONS.hud();MAP.update(performance.now());
  const tt=G.toastT-G.t;$('toast').style.opacity=tt>0?Math.min(1,tt):0;$('toybar').hidden=G.mode!=='iso';}
 const flat2=(a,b)=>(a[0]-b[0])**2+(a[2]-b[2])**2;

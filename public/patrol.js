@@ -25,6 +25,12 @@ const PATROL = (() => {
   const slideSeen = new Map();   // (a slide's id: when it was first seen here)
 
   function init() {
+    // (a fresh patrol, for the other world: nobody is left waiting for the old one, or riding with it)
+    for (const g of G.guests) {
+      if (g.patrolBy) g.patrolBy = null;
+      if (g.state === 'carried') { g.door = [HUT[0] - .2, 0, HUT[1]]; g.pos = at(HUT[0], HUT[1]); g.state = 'inside'; g.timer = 5; }
+    }
+    tow.clear();
     world = G.world; crew.length = 0;
     for (let i = 0; i < 3; i++) {
       // (in a row behind the hut, between it and the next hut: the lodge hides its door side from the camera)
@@ -60,7 +66,7 @@ const PATROL = (() => {
     g.patrolBy = c; emit('engine', c.p);
   }
   function crewStep(c, dt) {
-    const g = c.who, waiting = g && g.state === 'fallen' && g.patrolBy === c;
+    const g = c.who, waiting = g && g.state === 'fallen' && g.patrolBy === c && !g.ctrl && !g.remote;   // (a player who took the guest over: not ours any more)
     if (c.mode === 'home') { c.yaw = angLerp(c.yaw, Math.PI / 2, Math.min(1, dt * 3)); return; }
     if (c.mode === 'toRun') { if (!waiting) return back(c); if (drive(c, runEnd(c.P), 7, dt)) { c.mode = 'up'; c.d = c.P.len; } return; }
     if (c.mode === 'up') { if (!waiting) return back(c); if (alongRun(c, Math.min(c.P.len, g.d + 1.5), 8, dt)) { c.mode = 'help'; c.t = 2.6; } return; }
@@ -131,7 +137,7 @@ const PATROL = (() => {
     const H = heli; H.t += dt;
     if (H.job === 'guest') {
       const g = H.who;
-      if (!g || (g.state !== 'fallen' && g.state !== 'carried')) { H.who = null; return fly([PAD[0], 0, PAD[1]], 'home'); }
+      if (!g || (g.state !== 'fallen' && g.state !== 'carried') || g.ctrl || g.remote) { H.who = null; return fly([PAD[0], 0, PAD[1]], 'home'); }
       if (H.t > 2.5 && g.state === 'fallen') { g.state = 'carried'; g.patrolBy = null; g.fallT = 0; tow.set(g, 'heli'); toastNear(H.p, tr('🚁 {name} flies home in the helicopter', { name: g.name })); }
       if (H.t > 4) fly([PAD[0], 0, PAD[1]], 'home');
       return;
@@ -178,7 +184,8 @@ const PATROL = (() => {
 
   // ---------- update ----------
   const nearCam = (p, r) => flat(p, G.iso.target) < r || (G.sel && G.mode === 'fps' && flat(p, G.sel.pos) < r);
-  function toastNear(p, msg) { if (nearCam(p, 30) || followed(p)) toast(msg); }
+  // (only for whoever is watching: following one of them, or riding close by; else the messages pile up)
+  function toastNear(p, msg) { if (followed() || (G.mode === 'fps' && G.sel && flat(p, G.sel.pos) < 25)) toast(msg); }
   const followed = () => G.iso.follow && (crew.includes(G.iso.follow) || G.iso.follow === heli || G.iso.follow === dog);
   function update(dt) {
     if (!ready || world !== G.world) init();
@@ -188,7 +195,8 @@ const PATROL = (() => {
       for (const g of G.guests) {
         if (g.state !== 'fallen' || g.ctrl || g.remote || g.patrolBy || g.fallT < 16) continue;
         const P = G.paths[g.path];
-        if (P && P.off) { if (heli.mode === 'pad' && heli.spin < 0.05) { heli.who = g; g.patrolBy = 'heli'; fly(landingNear(g.pos), 'guest'); } continue; }
+        // (off piste: the helicopter if it is free, else a snowmobile like anywhere else)
+        if (P && P.off && heli.mode === 'pad' && heli.spin < 0.05) { heli.who = g; g.patrolBy = 'heli'; fly(landingNear(g.pos), 'guest'); continue; }
         const free = crew.filter((c) => c.mode === 'home');
         if (free.length) dispatch(free[Math.floor(rnd() * free.length)], g);
       }
