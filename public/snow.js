@@ -169,13 +169,14 @@ const SNOW = (() => {
         const cc = P.cc[i];
         if (!sphereIn(VW.P, cc.p, CELL)) continue;
         const ppm = VW.k / Math.max(1, len(sub(cc.p, cam.pos)));
-        if (ppm < 7) continue;   // (too small to see the stripes)
+        if (ppm < (Q.fx >= 5 ? 10 : 7)) continue;   // (too small to see the stripes; a lower quality level: sooner)
         const gs = P.gs[i], cover = 1 - Math.min(1, P.pw[i] * 1.4), R = m3mul(rY(cc.yaw), rX(-Math.atan2(cc.dh, cc.l)));
         const g = new Grp(add(cc.p, [0, 0.03, 0]), R);
         // corduroy: lines along the run, as strong as it is fresh
         const k = clamp((gs - 0.5) / 0.5, 0, 1) * cover;
         if (k > 0.05 && !P.off) {
-          const col = vmix(C.piste, STRIPE, k), n = 9, w = P.w * 0.9;
+          // (fewer stripes at the lower quality levels, none at the lowest: the bumps still show the wear)
+          const col = vmix(C.piste, STRIPE, k), n = Q.fx >= 8 ? 0 : Q.fx >= 5 ? 4 : 9, w = P.w * 0.9;
           for (let j = 0; j < n; j++) g.box([-w + (j + 0.5) * 2 * w / n, 0, 0], [0.16, 0.03, cc.l * 0.98], col, MAT(.25), I3, false);
         }
         // bumps where it is worn (and not snowed over)

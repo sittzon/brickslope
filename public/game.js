@@ -49,14 +49,22 @@ const MAT=(g=0.55,e=0,s=0)=>[g,e,s];
 // the lamps that light the snow at night: where each light is and how far it reaches (game.js picks the nearest each frame)
 const LAMPS=[];const lit=(p,r=7)=>LAMPS.push([p[0],p[1],p[2],r]);
 function put(type,p,s,R,col,mat,cast=true){(cast?TGT.cast:TGT.nocast)[type].push(p[0],p[1],p[2],s[0],s[1],s[2],R[0],R[1],R[2],R[3],R[4],R[5],R[6],R[7],R[8],col[0],col[1],col[2],mat[0],mat[1],mat[2]);}
+// a piece of a group straight into the store: where it is and how it turns worked out here, without the arrays that
+// at() and m3mul() would make for every piece of every figure, every frame (garbage an old tablet stops to collect)
+const MAT0=MAT();
+function gput(type,g,l,s,lR,c,m,cast){const R=g.R,p=g.p,a=(cast?TGT.cast:TGT.nocast)[type],l0=l[0],l1=l[1],l2=l[2];
+ a.push(p[0]+R[0]*l0+R[3]*l1+R[6]*l2,p[1]+R[1]*l0+R[4]*l1+R[7]*l2,p[2]+R[2]*l0+R[5]*l1+R[8]*l2,s[0],s[1],s[2]);
+ if(lR===I3)a.push(R[0],R[1],R[2],R[3],R[4],R[5],R[6],R[7],R[8]);
+ else for(let k=0;k<9;k+=3){const b0=lR[k],b1=lR[k+1],b2=lR[k+2];a.push(R[0]*b0+R[3]*b1+R[6]*b2,R[1]*b0+R[4]*b1+R[7]*b2,R[2]*b0+R[5]*b1+R[8]*b2);}
+ a.push(c[0],c[1],c[2],m[0],m[1],m[2]);}
 class Grp{constructor(p=[0,0,0],R=I3){this.p=p;this.R=R;}
  at(l){return add(this.p,m3v(this.R,l));}
  sub(l,lR=I3){return new Grp(this.at(l),m3mul(this.R,lR));}
- box(l,s,c,m=MAT(),lR=I3,cast=true){put('box',this.at(l),s,m3mul(this.R,lR),c,m,cast);}
- cyl(l,s,c,m=MAT(),lR=I3,cast=true){put('cyl',this.at(l),s,m3mul(this.R,lR),c,m,cast);}
- cone(l,s,c,m=MAT(),lR=I3,cast=true){put('cone',this.at(l),s,m3mul(this.R,lR),c,m,cast);}
- sph(l,s,c,m=MAT(),lR=I3,cast=true){put('sph',this.at(l),s,m3mul(this.R,lR),c,m,cast);}
- stud(l,s,c,m=MAT(),lR=I3,cast=true){put('stud',this.at(l),s,m3mul(this.R,lR),c,m,cast);}
+ box(l,s,c,m=MAT0,lR=I3,cast=true){gput('box',this,l,s,lR,c,m,cast);}
+ cyl(l,s,c,m=MAT0,lR=I3,cast=true){gput('cyl',this,l,s,lR,c,m,cast);}
+ cone(l,s,c,m=MAT0,lR=I3,cast=true){gput('cone',this,l,s,lR,c,m,cast);}
+ sph(l,s,c,m=MAT0,lR=I3,cast=true){gput('sph',this,l,s,lR,c,m,cast);}
+ stud(l,s,c,m=MAT0,lR=I3,cast=true){gput('stud',this,l,s,lR,c,m,cast);}
  beam(a,b,t,c,m=MAT(),type='box',cast=true){wbeam(this.at(a),this.at(b),t,c,m,type,cast);}
 }
 const W=new Grp();
@@ -897,6 +905,18 @@ class RT{
   this.P={depth:prog(VS_SCENE,FS_DEPTH),ao:prog(VS_FS,FS_SSAO),comp:prog(VS_FS,mp(FS_COMP)),bright:prog(VS_FS,mp(FS_BRIGHT)),blur:prog(VS_FS,mp(FS_BLUR))};
   // shader variants by #defines, compiled the first time a quality level needs one: what a level turns off costs nothing
   const vars=new Map();this.variant=(v,f,defs)=>{const k=f+'\n'+defs;if(!vars.has(k))vars.set(k,prog(v,f.replace('#version 300 es\n','#version 300 es\n'+defs)));return vars.get(k);};
+  // a variant compiled in the background (KHR_parallel_shader_compile), for one that will be wanted soon: null until
+  // it is ready, so the frame never waits for the compiler (a big shader takes a good part of a second on an old
+  // tablet). Without the extension: compiled there and then, as variant() does.
+  const par=gl.getExtension('KHR_parallel_shader_compile'),pend=new Map();
+  this.soon=(v,f,defs)=>{const k=f+'\n'+defs;if(vars.has(k))return vars.get(k);if(!par)return this.variant(v,f,defs);
+   const q=pend.get(k);
+   if(!q){const p=gl.createProgram();for(const[t,src]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f.replace('#version 300 es\n','#version 300 es\n'+defs)]]){const o=gl.createShader(t);gl.shaderSource(o,src);gl.compileShader(o);gl.attachShader(p,o);}
+    gl.linkProgram(p);pend.set(k,p);return null;}
+   if(!gl.getProgramParameter(q,par.COMPLETION_STATUS_KHR))return null;
+   pend.delete(k);if(!gl.getProgramParameter(q,gl.LINK_STATUS)){console.error(gl.getProgramInfoLog(q));return this.variant(v,f,defs);}
+   const u={};const n=gl.getProgramParameter(q,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(q,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(q,a.name);}
+   vars.set(k,{p:q,u});return vars.get(k);};
   // three levels of detail for the round shapes (a box is a box): near, middle distance, far
   const M={box:[meshBox()],cyl:[meshCyl(12),meshCyl(7),meshCyl(5)],cone:[meshCyl(10,true),meshCyl(6,true),meshCyl(4,true)],sph:[meshSph(12,8),meshSph(7,5),meshSph(5,3)],stud:[meshCyl(8),meshCyl(6),meshCyl(4)]};this.M={};
   for(const t of TYPES)this.M[t]=M[t].map(m=>{const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
@@ -997,8 +1017,11 @@ class RT{
   const setSky=u=>{gl.uniform3fv(u.uSkyTop,L.skyTop);gl.uniform3fv(u.uSkyHor,L.skyHor);gl.uniform3fv(u.uGround,L.ground);gl.uniform3fv(u.uSun,L.sun);gl.uniform3fv(u.uSunCol,L.sunCol);};
   gl.disable(gl.DEPTH_TEST);let p=this.variant(VS_FS,FS_SKY,gb);gl.useProgram(p.p);setSky(p.u);gl.uniformMatrix4fv(p.u.uInvVP,false,inv);gl.uniform2f(p.u.uRes,IW,IH);gl.uniform1i(p.u.uOrtho,0);gl.uniform3fv(p.u.uBgTop,L.bgTop);gl.uniform3fv(p.u.uBgBot,L.bgBot);gl.uniform1f(p.u.uStars,L.stars||0);gl.drawArrays(gl.TRIANGLES,0,3);
   // the lamps' light only at night (and only on levels that can afford it): by day the variant without it
-  const nl=F.lamps&&(L.lampK||0)>0.01?F.lamps.length/4:0;
-  gl.enable(gl.DEPTH_TEST);p=this.variant(VS_SCENE,FS_SCENE,gb+`#define PCF ${F.shadows===false?-1:F.pcf??2}\n#define LAMPS ${nl}\n`);const u=p.u;gl.useProgram(p.p);setSky(u);
+  // (the variant with the lamps' light: compiled in the background while it is still day, and used once it is ready)
+  const sd=gb+`#define PCF ${F.shadows===false?-1:F.pcf??2}\n`,lampDefs=F.lampN?sd+`#define LAMPS ${F.lampN}\n`:null;
+  let nl=F.lamps&&(L.lampK||0)>0.01?F.lamps.length/4:0;
+  const pl=lampDefs?this.soon(VS_SCENE,FS_SCENE,lampDefs):null;if(!pl)nl=0;
+  gl.enable(gl.DEPTH_TEST);p=nl?pl:this.variant(VS_SCENE,FS_SCENE,sd+`#define LAMPS 0\n`);const u=p.u;gl.useProgram(p.p);setSky(u);
   if(nl){gl.uniform4fv(u.uLamp,F.lamps);gl.uniform1f(u.uLampK,L.lampK*1.1);}
   gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uLightVP,false,LVP);gl.uniform3fv(u.uCamPos,cam.pos);gl.uniform3fv(u.uCamDir,norm(sub(cam.target,cam.pos)));gl.uniform1i(u.uOrtho,0);
   gl.uniform1f(u.uTexel,1/SS);gl.uniform1f(u.uAmb,L.amb);gl.uniform1f(u.uFog,L.fog||0);gl.uniform3fv(u.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(u.uGlow,L.glow||0);gl.uniform1f(u.uFogStart,L.fogStart||0);gl.uniform1f(u.uGlowBase,L.glowBase??1);
@@ -1457,7 +1480,7 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   const pitch=P.tilt!=null?P.tilt/KID.tilt:0;
   for(const sx of[-1,1]){const gg=new Grp(add(foot,add(scl(rr,sx*.13),[0,.02,0])),m3mul(rY(g.yaw+P.steer*.06),rX(pitch)));gg.box([0,.015,.9],[.1,.03,2.5],g.app.skiCol,MAT(.95));gg.box([0,.06,2.2],[.1,.03,.16],g.app.skiCol,MAT(.95),rX(-.5));}
   if(P.v>3){const sr=mulberry32(G.t*30|0);for(let i=0;i<Math.min(12,P.v);i++){const s=.03+sr()*.05;W.sph(add(foot,add(scl(f,1.0+sr()*2.0),add(scl(rr,(sr()-.5)*2.4),[0,.05+sr()*.35,0]))),[s,s,s],C.white,MAT(.1,.3),I3,false);}}}
- SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw();ANIMALS.draw(cam);
+ SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw(cam);ANIMALS.draw(cam);
  // snowfall around the camera focus
  const sn=Math.round((G.lookName==='snow'?1400:350)*Q.snow),c=cam.target,R=cam.k>0.5?18:Math.max(20,G.iso.halfH*1.6);const sr=mulberry32(77);const wind=G.lookName==='snow'?2.2:0.5;
  for(let i=0;i<sn;i++){const H=16,fx=sr(),fz=sr(),fy=sr(),sp=0.8+sr()*0.8;const x=c[0]+((fx*2*R+G.t*wind)%(2*R))-R,z=c[2]+((fz*2*R+G.t*wind*.4)%(2*R))-R;const y=c[1]-3+H-((fy*H+G.t*sp)%H);
@@ -1474,7 +1497,10 @@ function simpleGuest(g,lod){const A=g.app,fall=g.state==='fallen',sit=g.state===
  if(!sit&&!fall){if(A.board)gg.box([0,.03,0],[.3,.03,1.2],A.board,MAT(.95),rY(Math.PI/2));else gg.box([0,.03,.05],[.3,.03,1.3],A.skiCol,MAT(.95));}}
 // the camera's frustum planes and pixels per metre at one metre, before the renderer has the frame's matrices
 const VWP=new Float32Array(24);
-function viewOf(cam){const VP=m4mul(persp(cam.fov*Math.PI/180,innerWidth/innerHeight,cam.near,cam.far),lookAt(cam.pos,cam.target,cam.up||[0,1,0]));
+// (once a frame: the parts that draw each ask for it with the same camera)
+let VWC=null;
+function viewOf(cam){if(VWC&&VWC.cam===cam&&VWC.w===innerWidth&&VWC.h===innerHeight)return VWC.v;const v=viewOf0(cam);VWC={cam,w:innerWidth,h:innerHeight,v};return v;}
+function viewOf0(cam){const VP=m4mul(persp(cam.fov*Math.PI/180,innerWidth/innerHeight,cam.near,cam.far),lookAt(cam.pos,cam.target,cam.up||[0,1,0]));
  return{P:planesOf(VP,VWP),k:(G.renderH||innerHeight)/(2*Math.tan(cam.fov*Math.PI/360))};}
 // ---------- camera flights: every jump of the overview camera is a glide (eased in and out, a little zoom out on long ones) ----------
 function flyTo(p,half,then){const I=G.iso,b=[clamp(p[0],-40,108),p[1],clamp(p[2],-36,100)],d=Math.hypot(b[0]-I.target[0],b[2]-I.target[2]);
@@ -1518,7 +1544,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
  const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,pcf:Q.pcf,taps:Q.taps,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
   tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5),
-  lamps:(G.look.lampK||0)>0.01?pickLamps(cam.k>0.5?cam.pos:cam.target):null};
+  lamps:(G.look.lampK||0)>0.01?pickLamps(cam.k>0.5?cam.pos:cam.target):null,lampN:Q.lamps};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
  if(HOOKS.after)HOOKS.after(raw,performance.now()-t0);}
 
@@ -1577,20 +1603,29 @@ function showCard(g,x,y){G.cardG=g;const c=$('card');$('cardName').textContent=g
  const w=c.offsetWidth,h=c.offsetHeight,lx=x+16+w<innerWidth-8?x+16:x-16-w;c.style.left=clamp(lx,8,innerWidth-w-8)+'px';c.style.top=clamp(y-h/2,58,Math.max(58,innerHeight-h-8))+'px';}
 // ---------- HUD ----------
 let hudT=0;
+// the labels over guests (🆘, friends, bubbles, the name under the mouse): a pool of elements, each moved and changed
+// only where it differs from last frame (new HTML every frame is a lot of work for an old tablet)
+const LABS=[];let labN=0;
+function lab(cls,text,s,col=''){let el=LABS[labN++];
+ if(!el){el=document.createElement('div');$('labels').appendChild(el);LABS.push(el);el._c=el._t=el._p=el._col=null;}
+ if(el._c!==cls){el.className=cls;el._c=cls;}if(el._t!==text){el.textContent=text;el._t=text;}if(el._col!==col){el.style.setProperty('--c',col);el._col=col;}
+ const p=Math.round(s[0])+','+Math.round(s[1]);if(el._p!==p){el.style.transform=`translate(${p.replace(',','px,')}px) translate(-50%,-100%)`;el._p=p;}
+ if(el.hidden)el.hidden=false;}
+function labsDone(){for(let i=labN;i<LABS.length;i++)if(!LABS[i].hidden)LABS[i].hidden=true;labN=0;}
 function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(G.clock%60);
  if(hudT%10===0){const cnt={ski:0,lift:0,lodge:0,queue:0,fallen:0};for(const g of G.guests){if(g.state==='ski'||g.state==='player')cnt.ski++;else if(g.state==='lift')cnt.lift++;else if(g.state==='inside'||g.state==='toLodge')cnt.lodge++;else if(g.state==='queue')cnt.queue++;else if(g.state==='fallen')cnt.fallen++;}
   $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k −${Math.round(rt.stats.small/1000)}k`;
   if(G.cardG&&!$('card').hidden){$('cardAct').textContent=activity(G.cardG);$('cardWant').textContent=wantsText(G.cardG);}timeButton();}
  // fallen labels
- const box=$('labels');let html='';if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;html+=`<div class="lab" style="left:${s[0]}px;top:${s[1]}px">🆘 ${g.name}</div>`;}}
- for(const g of G.guests){if(!g.remote)continue;const s=project(add(g.pos,[0,2.4+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;html+=`<div class="lab friend" style="left:${s[0]}px;top:${s[1]}px;--c:${g.remote.color}">${g.remote.animal}</div>`;}
+ if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab',`🆘 ${g.name}`,s);}}
+ for(const g of G.guests){if(!g.remote)continue;const s=project(add(g.pos,[0,2.4+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab friend',g.remote.animal,s,g.remote.color);}
  // what guests want, over their heads: the ones nearest the middle of the screen, when close enough to see
  if(G.mode!=='enter'&&(G.mode!=='iso'||G.iso.halfH<40)){const B=[],cx=innerWidth/2,cy=innerHeight/2,me=G.mode==='iso'?null:G.sel;
   for(const g of G.guests){if(g.state==='inside'||g.state==='buried'||g.state==='fallen'||g===G.hover)continue;if(me&&flat2(g.pos,me.pos)>900)continue;const e=bubbleOf(g);if(!e)continue;
    const s=project(add(g.pos,[0,2.35+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;B.push([Math.hypot(s[0]-cx,s[1]-cy),s,e,g.mood?' happy':'']);}
-  B.sort((a,b)=>a[0]-b[0]);for(const[,s,e,c]of B.slice(0,14))html+=`<div class="lab bub${c}" style="left:${s[0]}px;top:${s[1]}px">${e}</div>`;}
- if(G.hover&&G.mode==='iso'){const s=project(add(G.hover.pos,[0,2.2,0]));html+=`<div class="lab tip" style="left:${s[0]}px;top:${s[1]}px">${G.hover.name} · ${activity(G.hover)}</div>`;}
- box.innerHTML=html;
+  B.sort((a,b)=>a[0]-b[0]);for(const[,s,e,c]of B.slice(0,14))lab('lab bub'+c,e,s);}
+ if(G.hover&&G.mode==='iso'){const s=project(add(G.hover.pos,[0,2.2,0]));lab('lab tip',`${G.hover.name} · ${activity(G.hover)}`,s);}
+ labsDone();
  if(G.mode==='fps'||G.mode==='leave'||G.mode==='enter'){const g=G.sel;
   let a=nearbyAction(g);if(a)G.lastAct={a,t:G.t};else if(G.lastAct&&G.t-G.lastAct.t<2&&g&&g.state==='player'&&(G.lastAct.a.type==='lift'||G.lastAct.a.type==='train'))a=G.lastAct.a;
   $('bAct').hidden=!a;if($('actLbl').textContent!==(a?a.label:''))$('actLbl').textContent=a?a.label:'';}

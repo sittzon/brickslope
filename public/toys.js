@@ -552,8 +552,11 @@ const TOYS = (() => {
     b.cyl([0, 0, 0], S([.95, 1.3, .95]), C.yellow, MAT(.8)); b.cyl(S([0, .66, 0]), S([.8, .04, .8]), C.dgrey, MAT(.8));
     b.sub(S([0, .2, 0]), rY(G.t * 25)).box([0, 0, 0], S([.7, .04, .12]), C.dgrey, MAT(.8), I3, false);
   }
-  function draw() {
+  function draw(cam) {
+    // (only what is in view: the stars line every run, and the toys can be anywhere)
+    const VW = cam ? viewOf(cam) : null, inView = (p, r) => !VW || sphereIn(VW.P, p, r), ppm = (p) => VW ? VW.k / Math.max(1, len(sub(p, cam.pos))) : 99;
     for (const t of [...T.items, ...melting]) {
+      if (t.kind !== 'fireworks' && !inView(add(t.p, [0, 1.5, 0]), 4)) continue;
       if (t.kind === 'bonfire') drawBonfire(t);
       else if (t.kind === 'speaker') drawSpeaker(t);
       else if (t.kind === 'rope') drawRope(t);
@@ -566,11 +569,13 @@ const TOYS = (() => {
     // stars: only the near ones while riding
     const near = G.mode === 'fps' && G.sel ? G.sel.pos : null;
     for (const s of T.stars) {
-      if (s.taken >= 0 || (near && flat(s.p, near) > 70)) continue;
+      if (s.taken >= 0 || (near && flat(s.p, near) > 70) || !inView(s.p, 0.6)) continue;
+      // (far away: one piece, not five)
+      if (ppm(s.p) < 8) { W.box(s.p, [.3, .3, .1], C.yellow, MAT(0.9, 1.7), rY(G.t * 2 + s.ph), false); continue; }
       drawStar(add(s.p, [0, Math.sin(G.t * 2 + s.ph) * .12, 0]), G.t * 2 + s.ph);
     }
     for (const r of T.rockets) W.box(r.p, [.14, .4, .14], C.warm, MAT(.9, 2), I3, false);
-    for (const p of T.fx) { const s = p.s * Math.min(1, p.life / Math.min(.5, p.max)); W.box(p.p, [s, s, s], p.col, MAT(.6, p.em), I3, false); }
+    for (const p of T.fx) { if (!inView(p.p, 0.5)) continue; const s = p.s * Math.min(1, p.life / Math.min(.5, p.max)); W.box(p.p, [s, s, s], p.col, MAT(.6, p.em), I3, false); }
     // cups in the hands of the cocoa drinkers
     for (const g of G.guests) if (g.state === 'toy' && g.toy && g.toy.phase === 'drink') {
       const f = fwdOf(g.yaw), r = [f[2], 0, -f[0]];

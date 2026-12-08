@@ -85,7 +85,9 @@ The governor moves three dials, one at a time, by what is slowing the frame:
   level's shaders are compiled for it, so what it turns off costs nothing; without ambient occlusion the scene writes
   colour alone. A tablet has two more steps below half resolution, for an old one like an iPad Air 2. At night the
   twelve lamps nearest the camera (and headlamps) light the snow: six from level 4, none from level 7; by day the
-  shaders without them run.
+  shaders without them run. The night version is compiled in the background during the day
+  (`KHR_parallel_shader_compile`), so nightfall doesn't freeze the game while it compiles. The snow's corduroy
+  stripes thin out from level 5 and go at level 8.
 - **CPU level** 0-3: 180, 120 or 80 guests on the slopes, simpler far guests, less snowfall and fewer particles.
 
 Detail follows size on screen. The static scene is cut into 32 m squares; each frame draws only the squares in view
@@ -93,7 +95,9 @@ Detail follows size on screen. The static scene is cut into 32 m squares; each f
 without the studs. Each square keeps its pieces largest first, so a frame draws only those that cover at least a
 pixel on screen (1.5, 2 and 2.5 px at the lower effect levels; twice that in the shadow map). Moving things (guests,
 chairs, gondolas, the train, toys) get the same three levels piece by piece each frame, from each piece's own distance.
-Guests out of view are skipped; far ones are a few boxes, very far ones two.
+Guests out of view are skipped; far ones are a few boxes, very far ones two. So are the toys, the star trails, the
+animals and the ski patrol out of view; far stars and patrollers are one or two pieces. The labels over the guests
+are a pool of elements moved each frame, not new HTML.
 
 ## Run
 

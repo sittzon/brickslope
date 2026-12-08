@@ -245,8 +245,10 @@ const PATROL = (() => {
 
   // ---------- drawing ----------
   const patroller = (p, yaw, c, pose, arms) => figure(p, yaw, { pose, jacket: C.red, pants: COL.pants, skin: c.skin, helmet: COL.helmet, head: 'helmet', goggle: COL.goggle, glove: COL.glove, cross: true, arms, skis: pose === 'stand', skiCol: C.yellow });
-  function drawCrew(c) {
+  function drawCrew(c, far) {
     const out = c.mode !== 'home';
+    // (far away: a red snowmobile with a red rider on it, two pieces)
+    if (far) { const g = new Grp(c.p, rY(c.yaw)); g.box([0, .35, 0], [.75, .5, 1.5], C.red, MAT(.8)); g.box([0, 1.0, -.15], [.45, .8, .35], C.red, MAT(.6)); return; }
     if (c.mode === 'help') {
       const g = c.who, f = fwd(c.yaw), side = [f[2], 0, -f[0]];
       snowmobile(add(c.p, scl(side, 1.8)), c.yaw + 0.4);
@@ -304,7 +306,7 @@ const PATROL = (() => {
     if (!ready) return;
     const VW = viewOf(cam), vis = (p, r) => sphereIn(VW.P, p, r);
     if (vis([PAD[0], hAt(PAD[0], PAD[1]), PAD[1]], 4)) drawPad();
-    for (const c of crew) if (vis(add(c.p, [0, 1, 0]), 4)) drawCrew(c);
+    for (const c of crew) if (vis(add(c.p, [0, 1, 0]), 4)) drawCrew(c, VW.k / Math.max(1, len(sub(c.p, cam.pos))) < 6);
     if (vis(add(heli.p, [0, 1.5, 0]), 6)) drawHeli();
     if (dog.mode !== 'heli' && dog.mode !== 'aboard' && vis(dog.p, 1)) drawDog();
   }
