@@ -3,7 +3,7 @@
 // app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
 const HOOKS={frame:null,event:null};
 // playing together: app.js replaces these with the network's when a server answers (net.js); alone they do nothing
-const NET={online:false,toy:()=>false,fireworks:()=>false,weather:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
+const NET={online:false,toy:()=>false,fireworks:()=>false,weather:()=>{},time:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
 // ---------- math ----------
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -46,6 +46,8 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 // ---------- scene store ----------
 const SC={cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]},tags:[]};let TGT=SC;
 const MAT=(g=0.55,e=0,s=0)=>[g,e,s];
+// the lamps that light the snow at night: where each light is and how far it reaches (game.js picks the nearest each frame)
+const LAMPS=[];const lit=(p,r=7)=>LAMPS.push([p[0],p[1],p[2],r]);
 function put(type,p,s,R,col,mat,cast=true){(cast?TGT.cast:TGT.nocast)[type].push(p[0],p[1],p[2],s[0],s[1],s[2],R[0],R[1],R[2],R[3],R[4],R[5],R[6],R[7],R[8],col[0],col[1],col[2],mat[0],mat[1],mat[2]);}
 class Grp{constructor(p=[0,0,0],R=I3){this.p=p;this.R=R;}
  at(l){return add(this.p,m3v(this.R,l));}
@@ -100,12 +102,18 @@ const FS_SCENE=`#version 300 es
 #ifndef GBUF
 #define GBUF 3
 #endif
+#ifndef LAMPS
+#define LAMPS 0
+#endif
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW,vN,vL,vH,vC,vM,vR0,vR1,vR2,vV;
 uniform vec3 uCamPos,uCamDir;uniform int uOrtho,uBox;uniform mat4 uLightVP;uniform sampler2DShadow uShadow;uniform float uTexel,uAmb,uFog,uGlow,uFogStart,uGlowBase;uniform vec3 uFogCol;uniform mat4 uView;
 layout(location=0) out vec4 oCol;
 #if GBUF==3
 layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
+#endif
+#if LAMPS>0
+uniform vec4 uLamp[LAMPS];uniform float uLampK;
 #endif
 ${SKYFN}
 float shadowF(vec3 w,vec3 n){
@@ -137,6 +145,10 @@ void main(){
  if(sp==1||sp==2){float g=hash3(floor(vW*34.)+0.37);if(g>0.988)col+=uSunCol*sh*pow(max(dot(N,H),0.),6.)*2.2;}
  if(sp==3){col=mix(col,sky(Rf)*1.05+uSunCol*pow(max(dot(N,H),0.),900.)*6.*sh,0.55);}
  col+=alb*emit*(3.0*uGlow+0.6*uGlowBase);
+#if LAMPS>0
+ // warm pools of light round the lamps at night (xyz: the light, w: how far it reaches)
+ for(int i=0;i<LAMPS;i++){vec4 Lp=uLamp[i];vec3 dl=Lp.xyz-vW;float d2=dot(dl,dl),r2=Lp.w*Lp.w;if(d2<r2){float a=1.-d2/r2;a*=a;col+=alb*vec3(1.,.6,.28)*uLampK*a*(.25+.75*max(dot(N,dl*inversesqrt(d2+1e-4)),0.));}}
+#endif
  if(uFog>0.){float d=uOrtho==1?max(dot(vW-uCamPos,uCamDir)-uFogStart,0.):max(length(vW-uCamPos)-uFogStart,0.);float f=1.-exp(-d*uFog);col=mix(col,uFogCol,f);}
  oCol=vec4(col,1.);
 #if GBUF==3
@@ -149,7 +161,7 @@ const FS_SKY=`#version 300 es
 #ifndef GBUF
 #define GBUF 3
 #endif
-precision highp float;uniform mat4 uInvVP;uniform vec2 uRes;uniform int uOrtho;uniform vec3 uBgTop,uBgBot;
+precision highp float;uniform mat4 uInvVP;uniform vec2 uRes;uniform int uOrtho;uniform vec3 uBgTop,uBgBot;uniform float uStars;
 layout(location=0) out vec4 oCol;
 #if GBUF==3
 layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
@@ -157,7 +169,8 @@ layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
 ${SKYFN}
 void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 c;
  if(uOrtho==1){c=mix(uBgBot,uBgTop,smoothstep(0.,1.,uv.y));float r=length((uv-vec2(.5,.55))*vec2(uRes.x/uRes.y,1.));c*=1.-0.18*r*r;}
- else{vec4 a=uInvVP*vec4(uv*2.-1.,-1.,1.),b=uInvVP*vec4(uv*2.-1.,1.,1.);vec3 d=normalize(b.xyz/b.w-a.xyz/a.w);c=sky(d);float sd=max(dot(d,uSun),0.);c+=uSunCol*(pow(sd,1400.)*30.+pow(sd,10.)*0.22);}
+ else{vec4 a=uInvVP*vec4(uv*2.-1.,-1.,1.),b=uInvVP*vec4(uv*2.-1.,1.,1.);vec3 d=normalize(b.xyz/b.w-a.xyz/a.w);c=sky(d);float sd=max(dot(d,uSun),0.);c+=uSunCol*(pow(sd,1400.)*30.+pow(sd,10.)*0.22);
+  if(uStars>0.&&d.y>0.){vec3 q=floor(d*360.);float h=hash3(q);c+=step(.9975,h)*uStars*(1.+2.*fract(h*91.7))*smoothstep(0.,.3,d.y);}}
  oCol=vec4(c,1.);
 #if GBUF==3
  oPos=vec4(0.);oNor=vec4(0.);
@@ -637,7 +650,7 @@ function buildRailway(o){const T=TRACK;
  STATIONS.forEach((st,si)=>{const g=new Grp([st.mid[0],st.y,st.mid[1]],rY(st.yaw)),lx=sub(g.at([1,0,0]),g.p),sx=Math.sign(lx[0]*st.side[0]+lx[2]*st.side[1]),L=st.L,py=.35;
   g.box([sx*1.6,py/2,0],[1.6,py,L-1],C.concrete,MAT(.3));g.box([sx*.9,py+.01,0],[.15,.02,L-1],C.yellow,MAT(.5));
   for(const bz of[-3.4,3.4]){g.box([sx*2.0,py+.25,bz],[.4,.08,1.4],C.wood2,MAT(.4));g.box([sx*2.22,py+.5,bz],[.08,.4,1.4],C.wood2,MAT(.4));for(const sz of[-.6,.6])g.box([sx*2.0,py+.12,bz+sz],[.36,.24,.08],C.dgrey,MAT(.8));}
-  for(const lz of[-5.2,5.2]){g.cyl([sx*2.2,py+1.2,lz],[.1,2.4,.1],C.dgrey,MAT(.8));g.sph([sx*2.2,py+2.45,lz],[.34,.34,.34],C.warm,MAT(.5,o.golden?3:1.2),I3,false);}
+  for(const lz of[-5.2,5.2]){g.cyl([sx*2.2,py+1.2,lz],[.1,2.4,.1],C.dgrey,MAT(.8));g.sph([sx*2.2,py+2.45,lz],[.34,.34,.34],C.warm,MAT(.5,o.golden?3:1.2),I3,false);if(o.game)lit(g.at([sx*2.2,py+2.2,lz]),6);}
   // the sign: a yellow board with a little red engine on both faces
   for(const sz of[-1.1,1.1])g.box([sx*1.9,py+1.3,sz],[.1,2.6,.1],C.dgrey,MAT(.8));g.box([sx*1.9,py+2.5,0],[.12,.7,2.6],C.yellow,MAT(.6));
   for(const f of[-1,1]){g.box([sx*1.9+f*.07,py+2.45,-.3],[.04,.3,.8],C.red,MAT(.6));g.box([sx*1.9+f*.07,py+2.55,.25],[.04,.45,.3],C.red,MAT(.6));}
@@ -681,7 +694,7 @@ function buildVillage(o){
  rider([40.2,hAt(40.2,58)+.0,58],Math.PI*.85,{scale:.68,lean:.15});rider([39,hAt(39,60.5),60.5],Math.PI*1.1,{scale:.68,lean:.1});
  figure([41.4,hAt(41.4,59.4),59.4],-Math.PI*.6,{jacket:C.red,pants:C.black,skis:true,head:'beanie',beanie:C.red,arms:[[-1.3,.2],[.05,.08]]});
  // lamp posts
- for(const[lx,lz]of[[50,52],[51,61],[44,55],[58,52.5]]){W.cyl([lx,y+1.1,lz],[.1,2.2,.1],C.dgrey,MAT(.8));W.sph([lx,y+2.3,lz],[.32,.32,.32],C.warm,MAT(.6,o.golden?3:0.3),I3,false);}
+ for(const[lx,lz]of[[50,52],[51,61],[44,55],[58,52.5]]){W.cyl([lx,y+1.1,lz],[.1,2.2,.1],C.dgrey,MAT(.8));W.sph([lx,y+2.3,lz],[.32,.32,.32],C.warm,MAT(.6,o.golden?3:0.3),I3,false);if(o.game)lit([lx,y+2.1,lz]);}
  // flags
  for(const[fx,fz,fc]of[[50.5,54,C.red],[50.5,55.4,C.yellow],[50.5,56.8,C.azure]]){W.cyl([fx,y+1.6,fz],[.07,3.2,.07],C.metal,MAT(.8));W.box([fx+.45,y+2.85,fz],[.9,.55,.03],fc,MAT(.6),rY(Math.PI/2));}
  // pond skaters + benches
@@ -701,8 +714,12 @@ function buildExtras(o){
  // a lamp and a flag in the lift's colour at each new base station
  LIFTS.forEach((l,i)=>{if(!i)return;const p=add([l.A[0],0,l.A[1]],scl(LIFTL[i].perp,2.6)),y=hAt(p[0],p[2]);
   W.cyl([p[0],y+1.6,p[2]],[.07,3.2,.07],C.metal,MAT(.8));W.box([p[0]+.45,y+2.85,p[2]],[.9,.55,.03],l.col,MAT(.6),rY(Math.PI/2));
-  const q=add(p,scl(LIFTL[i].dir,-2)),yq=hAt(q[0],q[2]);W.cyl([q[0],yq+1.1,q[2]],[.1,2.2,.1],C.dgrey,MAT(.8));W.sph([q[0],yq+2.3,q[2]],[.32,.32,.32],C.warm,MAT(.6,o.golden?3:0.3),I3,false);});
- for(const[lx,lz]of[[45,66],[55,68],[62,62],[68,58],[42,52]]){const y=hAt(lx,lz);W.cyl([lx,y+1.1,lz],[.1,2.2,.1],C.dgrey,MAT(.8));W.sph([lx,y+2.3,lz],[.32,.32,.32],C.warm,MAT(.6,o.golden?3:0.3),I3,false);}
+  const q=add(p,scl(LIFTL[i].dir,-2)),yq=hAt(q[0],q[2]);W.cyl([q[0],yq+1.1,q[2]],[.1,2.2,.1],C.dgrey,MAT(.8));W.sph([q[0],yq+2.3,q[2]],[.32,.32,.32],C.warm,MAT(.6,o.golden?3:0.3),I3,false);lit([q[0],yq+2.1,q[2]]);});
+ for(const[lx,lz]of[[45,66],[55,68],[62,62],[68,58],[42,52]]){const y=hAt(lx,lz);W.cyl([lx,y+1.1,lz],[.1,2.2,.1],C.dgrey,MAT(.8));W.sph([lx,y+2.3,lz],[.32,.32,.32],C.warm,MAT(.6,o.golden?3:0.3),I3,false);lit([lx,y+2.1,lz]);}
+ // lamp posts along the runs, every ~22 m and on alternate sides, for skiing at night
+ PISTES.forEach((P,pi)=>{let acc=11+pi*3,side=pi%2?1:-1;for(let k=0;k<P.s.length-1;k++){const a=P.s[k],b=P.s[k+1],sl=Math.hypot(b[0]-a[0],b[1]-a[1]);acc+=sl;if(acc<22||k<1)continue;acc=0;side=-side;
+  const d=[(b[0]-a[0])/sl,0,(b[1]-a[1])/sl],n=[d[2],0,-d[0]],x=a[0]+n[0]*side*(P.w+1.5),z=a[1]+n[2]*side*(P.w+1.5);if(!inFine(Math.floor(x),Math.floor(z)))continue;
+  const y=hAt(x,z),g=new Grp([x,y,z],rY(Math.atan2(-n[0]*side,-n[2]*side)));g.cyl([0,1.5,0],[.09,3,.09],C.dgrey,MAT(.8));g.box([0,2.95,.35],[.08,.08,.8],C.dgrey,MAT(.8));g.box([0,2.85,.75],[.3,.14,.3],C.warm,MAT(.6,o.golden?3:0.3),I3,false);lit(g.at([0,2.4,1.4]),6);}});
  // trail-map boards beside each base station: a title bar in the lift's colour, a stripe per run from its top
  LIFTS.forEach((l,li)=>{const L=LIFTL[li];const p=add(add([l.A[0],0,l.A[1]],scl(L.perp,-3.2)),scl(L.dir,-1.5)),y=hAt(p[0],p[2]);const g=new Grp([p[0],y,p[2]],rY(Math.atan2(L.dir[0],L.dir[2])+Math.PI));
   for(const sx of[-1,1])g.box([sx*1.05,.9,0],[.12,1.8,.12],C.wood,MAT(.5));g.box([0,1.75,0],[2.4,1.5,.1],hex('#F8FAFC'),MAT(.5));g.box([0,2.38,.06],[2.4,.26,.04],l.col,MAT(.7));
@@ -978,8 +995,11 @@ class RT{
   const thin=!F.ao&&!(F.depth&&F.depth.amt>0),gb=`#define GBUF ${thin?1:3}\n`;
   gl.bindFramebuffer(gl.FRAMEBUFFER,thin?R.fScene1:R.fScene);gl.viewport(0,0,IW,IH);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const setSky=u=>{gl.uniform3fv(u.uSkyTop,L.skyTop);gl.uniform3fv(u.uSkyHor,L.skyHor);gl.uniform3fv(u.uGround,L.ground);gl.uniform3fv(u.uSun,L.sun);gl.uniform3fv(u.uSunCol,L.sunCol);};
-  gl.disable(gl.DEPTH_TEST);let p=this.variant(VS_FS,FS_SKY,gb);gl.useProgram(p.p);setSky(p.u);gl.uniformMatrix4fv(p.u.uInvVP,false,inv);gl.uniform2f(p.u.uRes,IW,IH);gl.uniform1i(p.u.uOrtho,0);gl.uniform3fv(p.u.uBgTop,L.bgTop);gl.uniform3fv(p.u.uBgBot,L.bgBot);gl.drawArrays(gl.TRIANGLES,0,3);
-  gl.enable(gl.DEPTH_TEST);p=this.variant(VS_SCENE,FS_SCENE,gb+`#define PCF ${F.shadows===false?-1:F.pcf??2}\n`);const u=p.u;gl.useProgram(p.p);setSky(u);
+  gl.disable(gl.DEPTH_TEST);let p=this.variant(VS_FS,FS_SKY,gb);gl.useProgram(p.p);setSky(p.u);gl.uniformMatrix4fv(p.u.uInvVP,false,inv);gl.uniform2f(p.u.uRes,IW,IH);gl.uniform1i(p.u.uOrtho,0);gl.uniform3fv(p.u.uBgTop,L.bgTop);gl.uniform3fv(p.u.uBgBot,L.bgBot);gl.uniform1f(p.u.uStars,L.stars||0);gl.drawArrays(gl.TRIANGLES,0,3);
+  // the lamps' light only at night (and only on levels that can afford it): by day the variant without it
+  const nl=F.lamps&&(L.lampK||0)>0.01?F.lamps.length/4:0;
+  gl.enable(gl.DEPTH_TEST);p=this.variant(VS_SCENE,FS_SCENE,gb+`#define PCF ${F.shadows===false?-1:F.pcf??2}\n#define LAMPS ${nl}\n`);const u=p.u;gl.useProgram(p.p);setSky(u);
+  if(nl){gl.uniform4fv(u.uLamp,F.lamps);gl.uniform1f(u.uLampK,L.lampK*1.1);}
   gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uLightVP,false,LVP);gl.uniform3fv(u.uCamPos,cam.pos);gl.uniform3fv(u.uCamDir,norm(sub(cam.target,cam.pos)));gl.uniform1i(u.uOrtho,0);
   gl.uniform1f(u.uTexel,1/SS);gl.uniform1f(u.uAmb,L.amb);gl.uniform1f(u.uFog,L.fog||0);gl.uniform3fv(u.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(u.uGlow,L.glow||0);gl.uniform1f(u.uFogStart,L.fogStart||0);gl.uniform1f(u.uGlowBase,L.glowBase??1);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod,F.smallPx||0);gl.disable(gl.DEPTH_TEST);
@@ -1005,13 +1025,50 @@ const $=id=>document.getElementById(id);
 const grng=mulberry32(2024),gr=(a,b)=>a+(b-a)*grng(),gpick=a=>a[Math.floor(grng()*a.length)];
 const NAMES=['Lina','Mika','Jo','Sami','Noor','Theo','Ines','Kai','Ava','Luca','Maya','Elias','Zoe','Finn','Lea','Omar','Nora','Ivo','Rosa','Tariq','Yuki','Emil','Ada','Hugo','Saga','Leon','Mira','Aron','Juno','Pia','Malik','Iris','Oskar','Lumi','Dario','Vera','Kofi','Alma','Niko','Ella'];
 const LOOKSG={day:Object.assign({},LOOKS.day,{fogCol:lin(hex('#D3E3F0')),glowBase:0.12,glow:0}),golden:Object.assign({},LOOKS.golden,{fogCol:lin(hex('#E7B8A6'))}),snow:Object.assign({},LOOKS.storm,{fogCol:lin(hex('#D5DCE3')),glowBase:0.4})};
+// ---------- the day: a 12-minute loop shared by everyone playing together ----------
+// CYC seconds a day: seven minutes of daylight, a long golden evening, two and a half minutes of night under the stars
+// with the lamps lit, and a quick dawn. DAYK maps a second of the loop to the clock (minutes; past 1440 is tomorrow).
+const CYC=720,DAYK=[[0,420],[420,1020],[510,1200],[660,1770],[720,1860]];
+function clockAt(s){s=((s%CYC)+CYC)%CYC;for(let i=1;i<DAYK.length;i++)if(s<=DAYK[i][0]){const a=DAYK[i-1],b=DAYK[i];return mix(a[1],b[1],(s-a[0])/(b[0]-a[0]))%1440;}return 420;}
+// what the time button skips to next (a second of the loop), by what time it is now
+const TIMES={evening:{s:440,icon:'🌅',label:'Evening'},night:{s:522,icon:'🌙',label:'Night'},morning:{s:8,icon:'🌄',label:'Morning'}};
+function nextTime(s){return s<400||s>=700?'evening':s<505?'night':'morning';}
+const LK0={glow:0,glowBase:1,tint:[1,1,1],stars:0,lampK:0,fog:0,fogStart:0};
+const full=L=>Object.assign({},LK0,L);
+const LBLUE=full({sun:[0,1,0],sunCol:[0.2,0.17,0.3],skyTop:lin(hex('#2A3170')),skyHor:lin(hex('#C9867E')),ground:lin(hex('#8C8FB0')),amb:1.05,bgTop:lin(hex('#2A3170')),bgBot:lin(hex('#C9867E')),
+  exposure:1.05,sat:1.08,con:1.05,bloomThr:0.7,bloom:0.45,ao:0.9,vig:0.45,glow:1.1,glowBase:1,fogCol:lin(hex('#7A6E92')),stars:0.25,lampK:0.75,tint:[0.98,0.98,1.04]});
+const LNIGHT=full({sun:[0,1,0],sunCol:[0.1,0.14,0.28],skyTop:lin(hex('#0B1433')),skyHor:lin(hex('#2B3D6E')),ground:lin(hex('#4A5A86')),amb:0.8,bgTop:lin(hex('#0B1433')),bgBot:lin(hex('#2B3D6E')),
+  exposure:0.95,sat:1.0,con:1.06,bloomThr:0.6,bloom:0.55,ao:0.9,vig:0.55,glow:1.3,glowBase:1,fogCol:lin(hex('#1C2A52')),stars:1,lampK:1,tint:[0.95,0.98,1.08]});
+const DAYLOOK={clear:{D:full(LOOKSG.day),G:full(LOOKSG.golden),B:LBLUE,N:LNIGHT},
+ snow:{D:full(LOOKSG.snow),G:full(Object.assign({},LOOKSG.golden,{sunCol:[1.3,0.95,0.7],skyTop:lin(hex('#8C8FAA')),skyHor:lin(hex('#DDBCB0')),ground:lin(hex('#D2C6C4')),amb:0.95,fogCol:lin(hex('#CDB9B4')),glow:0.8,bloom:0.35})),
+  B:full(Object.assign({},LBLUE,{sunCol:[0.22,0.22,0.32],skyTop:lin(hex('#3A4266')),skyHor:lin(hex('#7C7E9C')),ground:lin(hex('#6E7494')),amb:1.1,fogCol:lin(hex('#6E7392')),stars:0})),
+  N:full(Object.assign({},LNIGHT,{sunCol:[0.08,0.1,0.18],skyTop:lin(hex('#151B33')),skyHor:lin(hex('#3A4566')),ground:lin(hex('#4A5478')),amb:0.85,fogCol:lin(hex('#2C3654')),stars:0}))}};
+// the look through the day: night, the blue hour, golden light, full day (clock minutes)
+const DAYKEYS=[[0,'N'],[330,'N'],[375,'B'],[420,'G'],[510,'D'],[960,'D'],[1050,'G'],[1125,'B'],[1185,'N'],[1440,'N']];
+function blendLook(a,b,t){const o={};for(const k in a){const x=a[k],y=b[k]??x;o[k]=Array.isArray(x)?x.map((v,i)=>mix(v,y[i],t)):typeof x==='number'?mix(x,y,t):x;}return o;}
+function lookAtClock(m,set){for(let i=1;i<DAYKEYS.length;i++)if(m<=DAYKEYS[i][0]){const a=DAYKEYS[i-1],b=DAYKEYS[i];return blendLook(set[a[1]],set[b[1]],ease(clamp((m-a[0])/(b[0]-a[0]),0,1)));}return set.N;}
+// the sun from the east in the morning to the west in the evening; the moon across the night sky
+function sunAt(m){const h=m/60;if(h>=6&&h<19){const u=(h-6)/13,el=0.06+Math.pow(Math.sin(Math.PI*u),0.7)*0.7,th=mix(40,-60,u)*Math.PI/180;return norm([Math.sin(th)*Math.cos(el),Math.sin(el),Math.cos(th)*Math.cos(el)]);}
+ const v=((h+5)%24)/11,el=0.35+Math.sin(Math.PI*clamp(v,0,1))*0.5,th=mix(60,-60,v)*Math.PI/180;return norm([Math.sin(th)*Math.cos(el),Math.sin(el),Math.cos(th)*Math.cos(el)]);}
+function dayLook(m,snowK){const a=lookAtClock(m,DAYLOOK.clear),L=snowK>0.001?blendLook(a,lookAtClock(m,DAYLOOK.snow),snowK):a;L.sun=sunAt(m);return L;}
+// night: guests head for bed, the lamps and headlamps come on (19:30 to 6:30)
+const isNightAt=m=>m>=1170||m<390;
+// the nearest lamps to where the camera looks, and the headlamps of whoever is skiing in the dark
+let LAMPF=null;
+function pickLamps(focus){const n=Q.lamps;if(!n)return null;if(!LAMPF||LAMPF.length!==n*4)LAMPF=new Float32Array(n*4);LAMPF.fill(0);
+ const cand=[];const d2=p=>(p[0]-focus[0])**2+(p[2]-focus[2])**2;
+ const sel=G.sel&&G.sel.ctrl&&G.k>0.5?G.sel:null;
+ if(sel){const f=[Math.sin(sel.yaw),0,Math.cos(sel.yaw)],p=add(sel.pos,scl(f,3.2));cand.push([p[0],sel.pos[1]+1.6,p[2],6.5,-1]);}
+ for(const L of LAMPS){const d=d2(L);if(d<4900)cand.push([L[0],L[1],L[2],L[3],d]);}
+ for(const g of G.guests){if(!g.lampOn||g===sel||g.state!=='ski')continue;const d=d2(g.pos);if(d>900)continue;const f=[Math.sin(g.yaw),0,Math.cos(g.yaw)],p=add(g.pos,scl(f,2.2));cand.push([p[0],g.pos[1]+1.3,p[2],3.6,d+40]);}
+ cand.sort((a,b)=>a[4]-b[4]);for(let i=0;i<Math.min(n,cand.length);i++)for(let j=0;j<4;j++)LAMPF[i*4+j]=cand[i][j];return LAMPF;}
 // Quality, set by the governor in app.js (fieldkit/quality) or by the ⚙️ choice: a render scale on the device's pixel
 // budget, an effect level 0-8 (fieldkit's GPU steps: shadows finer to none, ambient occlusion, bloom, and a detail
 // bias that drops the meshes and studs sooner), and a CPU level 0-3 (how many guests ski, how detailed the far ones
 // are, how much snow falls). Everything else reads Q.
-const Q={scale:1,fx:0,cpu:0,shadowRes:2048,shadows:true,ao:true,bloom:true,lodBias:0,smallPx:1,pcf:2,taps:24,figBias:0,crowd:180,snow:1,fxCap:900,desktop:true};
+const Q={lamps:12,scale:1,fx:0,cpu:0,shadowRes:2048,shadows:true,ao:true,bloom:true,lodBias:0,smallPx:1,pcf:2,taps:24,figBias:0,crowd:180,snow:1,fxCap:900,desktop:true};
 function setQuality(scale,fx,cpu,desktop=Q.desktop){Object.assign(Q,{scale,fx,cpu,desktop,
-  shadowRes:fx>=5?1024:fx>=1?(desktop?2048:1024):(desktop?4096:2048),shadows:fx<7,ao:fx<2,bloom:fx<4,lodBias:fx>=8?3:fx>=6?2:fx>=3?1:0,smallPx:fx>=8?2.5:fx>=6?2:fx>=3?1.5:1,pcf:fx>=5?0:fx>=3?1:2,taps:fx>=8?0:fx>=6?8:fx>=3?12:24,
+  lamps:fx>=7?0:fx>=4?6:12,shadowRes:fx>=5?1024:fx>=1?(desktop?2048:1024):(desktop?4096:2048),shadows:fx<7,ao:fx<2,bloom:fx<4,lodBias:fx>=8?3:fx>=6?2:fx>=3?1:0,smallPx:fx>=8?2.5:fx>=6?2:fx>=3?1.5:1,pcf:fx>=5?0:fx>=3?1:2,taps:fx>=8?0:fx>=6?8:fx>=3?12:24,
   figBias:cpu>=3?2:cpu>=1?1:0,crowd:cpu>=3?80:cpu>=2?120:180,snow:cpu>=3?0.3:cpu>=1?0.6:1,fxCap:cpu>=2?400:900});}
 setQuality(1,2,0);
 const ease=t=>t*t*(3-2*t);
@@ -1038,7 +1095,7 @@ function setup(){
  for(const P of paths){const e=P.s[P.s.length-1];let bd=1e9;LIFTS.forEach((l,i)=>{const d=Math.hypot(l.A[0]-e[0],l.A[1]-e[1]);if(d<bd){bd=d;P.toLift=i;}});}
  // tree spatial hash for collisions
  const TH=new Map();for(const t of TREES){const k=Math.floor(t[0])+','+Math.floor(t[1]);if(!TH.has(k))TH.set(k,[]);TH.get(k).push(t);}
- G={world:(()=>{try{return localStorage.getItem('brickslope.world')==='land'?'land':'isle';}catch{return'isle';}})(),view:(()=>{try{return localStorage.getItem('brickslope.view')==='first'?'first':'third';}catch{return'third';}})(),vk:1,t:0,clock:9*60+40,lifts,paths,guests:[],TH,mode:'iso',k:0,sel:null,hover:null,
+ G={world:(()=>{try{return localStorage.getItem('brickslope.world')==='land'?'land':'isle';}catch{return'isle';}})(),view:(()=>{try{return localStorage.getItem('brickslope.view')==='first'?'first':'third';}catch{return'third';}})(),vk:1,t:0,clock:9*60+40,dayOff:112,dayS:null,snowK:0,night:false,lifts,paths,guests:[],TH,mode:'iso',k:0,sel:null,hover:null,
   iso:{target:[34,hAt(34,36),36],yaw:Math.PI/4,yawGoal:Math.PI/4,halfH:30,halfGoal:22},look:JSON.parse(JSON.stringify(LOOKSG.day)),lookName:'day',
   pl:{v:0,lookYaw:0,lookPitch:0,crash:0,steer:0,brake:0,push:0,roll:0},assists:0,stars:0,crowd:Q.crowd,toastT:0,keys:{},fps:60};
  G.door=[59.4,2.4,57];
@@ -1063,11 +1120,54 @@ function stepTo(g,t,speed,dt){const d=[t[0]-g.pos[0],0,t[2]-g.pos[2]];const l=Ma
  g.pos=[g.pos[0]+d[0]/l*s,0,g.pos[2]+d[2]/l*s];g.pos[1]=hAt(g.pos[0],g.pos[2]);const ty=Math.atan2(d[0],d[2]);g.yaw=angLerp(g.yaw,ty,Math.min(1,dt*8));return l<0.3;}
 const angLerp=(a,b,t)=>{let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+d*t;};
 
+// ---------- what guests want ----------
+// Every guest gets cold, hungry, tired and needs the loo, a little at a time (faster on a windy chair, in falling
+// snow, at night or lying in the snow after a fall). At the bottom of a run a guest who wants something badly goes
+// to do something about it: a cocoa stand for cold and hunger, else the lodge or the nearest hut. At night most go to
+// bed; the night owls ski on under the lamps with headlamps. A bubble over a guest shows what they want.
+const NEEDS=['cold','hungry','tired','loo'],NEED_E={cold:'🥶',hungry:'🍔',tired:'😴',loo:'🚻',bed:'🌙'};
+const NEED_W={cold:'🥶 Cold',hungry:'🍔 Hungry',tired:'😴 Tired',loo:'🚻 Needs the loo'};
+// (from the guest's own number, not the shared random stream, so every device builds the same 180 guests as before)
+function needsOf(g){if(!g.need){const r=mulberry32(g.id*977+5);g.need={cold:r()*.75,hungry:r()*.75,tired:r()*.5,loo:r()*.7};g.owl=r()<.3;}return g.need;}
+function topNeed(g){const N=needsOf(g);let k=null,v=0;for(const n of NEEDS)if(N[n]>v){v=N[n];k=n;}return{k,v};}
+function feel(g,e){g.mood={e,t:2.6};}
+function needStep(g,dt){const N=needsOf(g),st=g.state,inn=st==='inside';g.lampOn=G.night&&!inn&&st!=='train';
+ if(g.mood&&(g.mood.t-=dt)<=0)g.mood=null;
+ if(inn){N.cold-=dt*.05;N.hungry-=dt*.05;N.tired-=dt*.035;N.loo-=dt*.2;}
+ else if(st!=='toy'){// (at the cocoa stand toys.js warms them up)
+  N.cold+=dt*.0022*(st==='lift'?2:1)*(G.lookName==='snow'?1.8:1)*(G.night?1.5:1)*(st==='fallen'?3:1);
+  N.hungry+=dt*.0014;N.loo+=dt*.0011;
+  if(st==='ski'){const P=G.paths[g.path];N.tired+=dt*(.002*(1+(P?P.diff:0)*.4)+(G.night?.002:0));}else if(st==='lift'||st==='train')N.tired-=dt*.001;else N.tired+=dt*.0006;}
+ for(const n of NEEDS)N[n]=clamp(N[n],0,1);}
+// the lodge's door and each hut's
+function doorsOf(){if(!G.doors){G.doors=[G.door,...HUTS.map(([x0,z0,w,d],i)=>{const x=x0+w+.5,z=z0+(i%2+.5)*d/2;return[x,hAt(x,z),z];})];}return G.doors;}
+function goInside(g,why,maxD=60){let best=null,bd=G.night?1e9:maxD;for(const d of doorsOf()){const k=Math.hypot(d[0]-g.pos[0],d[2]-g.pos[2]);if(k<bd){bd=k;best=d;}}
+ if(!best)return false;unqueue(g);g.door=best;g.goal=why;g.state='toLodge';return true;}
+// the bottom of a run: bed, something wanted badly, now and then a break anyway, else the next lift
+function afterRun(g,P){const t=topNeed(g);
+ if(G.night&&!g.owl&&goInside(g,'bed'))return;
+ if(t.v>.7){if((t.k==='cold'||t.k==='hungry')&&TOYS.visitNear&&TOYS.visitNear(g,45)){g.goal=t.k;return;}if(goInside(g,t.k))return;}
+ if(grng()<(P.toLift<2?0.1:0.04)&&goInside(g,null,40))return;
+ joinQueue(g,nextLift(g.pos));}
+function leaveInside(g){const d=g.door||G.door,main=d===G.door;g.pos=[d[0]+.6,hAt(d[0]+.6,d[2]),d[2]];g.door=null;g.goal=null;feel(g,'😊');
+ if(main){joinQueue(g,grng()<0.6?0:1);if(grng()<0.12&&roomAt(0))goTrain(g,0);}else joinQueue(g,nextLift(g.pos));}
+// dusk and dawn: a word for the player; the lodge's sleepers come out in their own time in the morning
+function nightfall(on){if(G.t<2)return;toast(on?tr('🌙 Good night! The lamps are on.'):tr('🌄 Good morning!'));emit(on?'night':'morning',null);}
+// what to say about what a guest wants (the card)
+function wantsText(g){if(g.ctrl||g.remote)return'';const N=needsOf(g),w=NEEDS.filter(n=>N[n]>=.5).sort((a,b)=>N[b]-N[a]).slice(0,2);return w.length?w.map(n=>tr(NEED_W[n])).join(' · '):tr('😊 Happy');}
+// the bubble over a guest: a feeling just had, where they are going, or what they want badly
+function bubbleOf(g){if(g.mood)return g.mood.e;if(g.ctrl||g.remote||g.hiding)return null;if(g.state==='toLodge'&&g.goal)return NEED_E[g.goal];if(g.state==='toy'&&g.toy&&g.toy.phase==='walk')return'☕';
+ if(['ski','queue','toQueue','lift','toPiste','fallen'].includes(g.state)){const t=topNeed(g);if(t.v>=.75)return NEED_E[t.k];}return null;}
+
 // ---------- simulation ----------
-function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
+function simulate(dt){G.t+=dt;
  // the lifts run on a clock: the server's when playing together (so every device has its chairs in the same places
  // and a friend's skier sits in a real chair), else this device's own
  const shared=NET.clock();G.liftT=shared!=null?shared:(G.liftT||0)+dt;
+ // the time of day runs on the same clock (plus the shared offset the time button moves); a jump plays as a quick
+ // time-lapse, the sun racing across the sky, rather than a cut
+ const tgt=((((G.liftT+G.dayOff)%CYC)+CYC)%CYC);if(G.dayS==null)G.dayS=tgt;else{const d=((tgt-G.dayS)%CYC+CYC)%CYC;G.dayS=d>CYC-4?tgt:(G.dayS+Math.min(d,dt*(1+Math.min(110,d*3))))%CYC;}
+ G.clock=clockAt(G.dayS);const wasNight=G.night;G.night=isNightAt(G.clock);if(G.night!==wasNight)nightfall(G.night);
  // lift
  for(const lf of G.lifts){const up=lf.up.len,speed=lf.T.speed;for(const c of lf.chairs){const prev=c.s;c.s=(c.base+speed*G.liftT)%lf.loop;
   if(prev<up&&c.s>=up){for(const g of c.riders){g.chair=null;g.pos=add(lf.topOut,scl(lf.L.perp,(grng()-.5)*1.6));g.pos[1]=hAt(g.pos[0],g.pos[2]);g.yaw=lf.yawL;
@@ -1083,14 +1183,16 @@ function simulate(dt){G.t+=dt;G.clock+=dt*1.5;
  for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle','toTrain','platform','boarding'].includes(g.state)){unqueue(g);leaveTrain(g);g.toy=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
   if(g.ctrl&&G.mode==='fps'&&['ski','toPiste','toQueue','toLodge','idle','toy'].includes(g.state)){unqueue(g);g.toy=null;G.pl.v=g.state==='ski'?g.v:0;g.state='player';}
   if(g.ctrl&&g.state==='player')continue;if(g.remote)continue;// (a friend rides it: net.js moves it)
+  needStep(g,dt);
   switch(g.state){
-   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*(g.ctrl?1:1);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(grng()<(P.toLift<2?0.3:0.12))g.state='toLodge';else joinQueue(g,nextLift(g.pos));break;}
+   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*(g.ctrl?1:1);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&!G.night&&topNeed(g).v<.7&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(g.ctrl)joinQueue(g,nextLift(g.pos));else afterRun(g,P);break;}
     const a=pathAt(P,g.d);const n=[-a.d[1],a.d[0]];const off=P.w*0.55*Math.sin(g.phase+g.d*g.freq);const x=a.p[0]+n[0]*off,z=a.p[1]+n[1]*off;
     g.pos=[x,hAt(x,z),z];const mv=[x-prevPos[0],z-prevPos[2]];if(Math.hypot(mv[0],mv[1])>1e-4)g.yaw=angLerp(g.yaw,Math.atan2(mv[0],mv[1]),Math.min(1,dt*10));
-    const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*dt){g.state='fallen';g.fallT=0;fallen++;}break;}
+    const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*(1+2*needsOf(g).tired)*dt){g.state='fallen';g.fallT=0;fallen++;}break;}
    case 'toQueue':case 'queue':{const lf=G.lifts[g.lift||0];if(!lf.queue.includes(g))lf.queue.push(g);g.state='queue';const s=slotPos(lf,lf.queue.indexOf(g));g.ready=stepTo(g,s,2.2,dt);if(g.ready)g.yaw=angLerp(g.yaw,lf.yawL,Math.min(1,dt*6));break;}
-   case 'toLodge':{if(stepTo(g,G.door,2.0,dt)){g.state='inside';g.timer=gr(18,45);}break;}
-   case 'inside':{if(g.id>=G.crowd)break;g.timer-=dt;if(g.timer<=0){joinQueue(g,grng()<0.6?0:1);g.pos=[G.door[0]+.6,hAt(G.door[0]+.6,G.door[2]),G.door[2]];if(grng()<0.12&&roomAt(0))goTrain(g,0);}break;}
+   case 'toLodge':{if(stepTo(g,g.door||G.door,2.0,dt)){g.state='inside';g.timer=gr(12,30);}break;}
+   // (asleep through the night unless a night owl: out again in the morning, a few at a time)
+   case 'inside':{if(g.id>=G.crowd)break;if(G.night&&!g.owl){g.timer=Math.max(g.timer,2+g.id%40);break;}g.timer-=dt;if(g.timer<=0&&topNeed(g).v<.3)leaveInside(g);break;}
    case 'lift':{if(!g.chair){g.state='toQueue';break;}const c=g.chair,fr=c.friends&&c.friends.size?c.friends:null;
     if(!fr){seatOn(g,c,c.riders.indexOf(g),c.riders.length);break;}
     // friends sit where their devices put them; this device's riders take the seats left over
@@ -1311,6 +1413,8 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
  swapDrawn();for(const g of G.guests){if(g.state==='inside'||g.state==='buried')continue;if(hideSel&&g===G.sel)continue;const A=g.app;
   if(!sphereIn(VW.P,[g.pos[0],g.pos[1]+.9,g.pos[2]],1.8))continue;
   const ppm=VW.k/Math.max(1,len(sub(g.pos,cam.pos)))/fb,lod=g.remote||g===G.hover||g===G.sel?0:ppm<5?2:ppm<13?1:0;
+  // a headlamp after dark (the player's own and friends' too)
+  if(G.night&&g.state!=='fallen'&&g.state!=='lift'&&g.state!=='train'&&(g.lampOn||g.ctrl||g.remote)){const f=[Math.sin(g.yaw),0,Math.cos(g.yaw)];W.box(add(g.pos,add(scl(f,.2),[0,1.3+(g.jy||0),0])),[.16,.1,.08],C.warm,MAT(.6,2.4),rY(g.yaw),false);}
   if(lod){if(g.state==='lift'&&G.lifts[g.lift||0].T.kind==='gondola')continue;simpleGuest(g,lod);if(g.state==='fallen'){const b=.5+.5*Math.sin(G.t*4);bang(add(g.pos,[0,2.4+b*.15,0]),C.orange);}continue;}
   if(g.state==='train'){figure(g.pos,g.yaw,Object.assign({},A,{pose:'sit',skis:false,board:null,arms:g.arms||undefined}));continue;}
   if(g.state==='lift'){const kind=G.lifts[g.lift||0].T.kind;if(kind==='gondola')continue;if(kind==='tbar'){rider(g.pos,g.yaw,Object.assign({},A,{board:null,lean:.12,arms:[[-.9,.2],[-.9,.2]]}));continue;}figure(g.pos,g.yaw,Object.assign({},A,{pose:'sit',skis:!g.board,board:null,arms:g.arms||undefined}));continue;}
@@ -1392,7 +1496,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  flight(dt);I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
  if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
- lerpLook(G.look,LOOKSG[G.lookName],Math.min(1,dt*1.5));
+ G.snowK=mix(G.snowK,G.lookName==='snow'?1:0,Math.min(1,dt*1.2));lerpLook(G.look,dayLook(G.clock,G.snowK),Math.min(1,dt*3));
  // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
  const[W2,H2]=HOOKS.renderSize?HOOKS.renderSize(cw,chh,Q.scale):[Math.round(cw*Q.scale),Math.round(chh*Q.scale)];if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
@@ -1400,7 +1504,8 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const cam=camera();drawDynamic(cam);
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
  const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,pcf:Q.pcf,taps:Q.taps,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
-  tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5)};
+  tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5),
+  lamps:(G.look.lampK||0)>0.01?pickLamps(cam.k>0.5?cam.pos:cam.target):null};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
  if(HOOKS.after)HOOKS.after(raw,performance.now()-t0);}
 
@@ -1437,19 +1542,24 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  const hold=(id,key)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();G.pl[key]=true;});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{G.pl[key]=false;});};
  hold('bPush','btnPush');hold('bBrake','btnBrake');$('bAct').onclick=doAction;$('bLeave').onclick=leave;$('bView').onclick=()=>setView(G.view==='third'?'first':'third');setView(G.view);document.querySelectorAll('[data-world]').forEach(b=>{b.onclick=()=>setWorld(b.dataset.world);});setWorld(G.world);
  $('cardGo').onclick=()=>{if(G.cardG)enter(G.cardG);};$('cardWave').onclick=()=>TOYS.wave(G.cardG);$('cardHat').onclick=()=>TOYS.hat(G.cardG);$('cardX').onclick=()=>$('card').hidden=true;
- $('weather').onclick=()=>setWeather(WEATHER[(WEATHER.indexOf(G.lookName)+1)%WEATHER.length],true);
+ $('weather').onclick=()=>setWeather(WEATHER[(WEATHER.indexOf(G.lookName)+1)%WEATHER.length],true);$('time').onclick=skipTime;addEventListener('langchange',()=>{timeShown='';timeButton();});
  $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
  $('zin').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal/1.4,4,62));$('zout').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal*1.4,4,62));
  $('help').onclick=()=>{const f=G.guests.find(g=>g.state==='fallen');if(f&&G.mode==='iso'){flyTo(f.pos,8,()=>showCard(f,innerWidth/2,innerHeight/2));}};}
-function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr('🏠 Going inside');case 'inside':return tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return tr('🆘 Fell over!');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr('☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');default:return'';}}
+function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr({bed:'🌙 Going to bed',cold:'🥶 Going in to warm up',hungry:'🍲 Going for lunch',tired:'😴 Going for a rest',loo:'🚻 Off to the loo'}[g.goal]||'🏠 Going inside');case 'inside':return G.night&&!g.owl?tr('🛏️ Sleeping'):tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return tr('🆘 Fell over!');case 'player':return tr('⭐ You');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr('☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');default:return'';}}
 // the weather: everyone playing together shares it (NET sends a change made here)
-const WEATHER=['day','golden','snow'],WEATHER_ICON={day:'☀️',golden:'🌅',snow:'❄️'};
+const WEATHER=['day','snow'],WEATHER_ICON={day:'☀️',snow:'❄️'};
 function setWeather(w,mine){if(!WEATHER.includes(w))return;G.lookName=w;$('weatherI').textContent=WEATHER_ICON[w];if(mine){NET.weather(w);emit('place',null);}}
+// the time: the button skips on to the evening, the night or the morning, for everyone playing together (an offset
+// on the shared clock); off: a second of the day loop to show from now on
+function setDayOff(off,mine){if(!Number.isFinite(off))return;G.dayOff=((off%CYC)+CYC)%CYC;if(mine){NET.time(G.dayOff);emit('place',null);}}
+function skipTime(){const k=nextTime(G.dayS??0);setDayOff(TIMES[k].s-(G.liftT||0),true);timeButton(k);}
+let timeShown='';function timeButton(k=nextTime(((G.liftT+G.dayOff)%CYC+CYC)%CYC)){if(k===timeShown)return;timeShown=k;$('timeI').textContent=TIMES[k].icon;$('timeL').textContent=tr(TIMES[k].label);}
 function showSettings(on){$('settings').hidden=!on;$('gear').setAttribute('aria-pressed',String(on));}
 // hints: gone after the first tap, or after a while; the riding keys after a few seconds
 function fadeHint(){$('hint').classList.add('gone');}
 setTimeout(fadeHint,14000);
-function showCard(g,x,y){G.cardG=g;const c=$('card');$('cardName').textContent=g.name;$('cardAct').textContent=activity(g);$('cardSkill').textContent=(g.board?'🏂 ':'⛷️ ')+(g.skill>0.7?'★★★':g.skill>0.35?'★★☆':'★☆☆');
+function showCard(g,x,y){G.cardG=g;const c=$('card');$('cardName').textContent=g.name;$('cardAct').textContent=activity(g);$('cardWant').textContent=wantsText(g);$('cardSkill').textContent=(g.board?'🏂 ':'⛷️ ')+(g.skill>0.7?'★★★':g.skill>0.35?'★★☆':'★☆☆');
  c.hidden=false;// beside the guest, on whichever side has room, never under the top row or off the screen
  const w=c.offsetWidth,h=c.offsetHeight,lx=x+16+w<innerWidth-8?x+16:x-16-w;c.style.left=clamp(lx,8,innerWidth-w-8)+'px';c.style.top=clamp(y-h/2,58,Math.max(58,innerHeight-h-8))+'px';}
 // ---------- HUD ----------
@@ -1457,16 +1567,22 @@ let hudT=0;
 function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(G.clock%60);
  if(hudT%10===0){const cnt={ski:0,lift:0,lodge:0,queue:0,fallen:0};for(const g of G.guests){if(g.state==='ski'||g.state==='player')cnt.ski++;else if(g.state==='lift')cnt.lift++;else if(g.state==='inside'||g.state==='toLodge')cnt.lodge++;else if(g.state==='queue')cnt.queue++;else if(g.state==='fallen')cnt.fallen++;}
   $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k −${Math.round(rt.stats.small/1000)}k`;
-  if(G.cardG&&!$('card').hidden)$('cardAct').textContent=activity(G.cardG);}
+  if(G.cardG&&!$('card').hidden){$('cardAct').textContent=activity(G.cardG);$('cardWant').textContent=wantsText(G.cardG);}timeButton();}
  // fallen labels
  const box=$('labels');let html='';if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;html+=`<div class="lab" style="left:${s[0]}px;top:${s[1]}px">🆘 ${g.name}</div>`;}}
  for(const g of G.guests){if(!g.remote)continue;const s=project(add(g.pos,[0,2.4+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;html+=`<div class="lab friend" style="left:${s[0]}px;top:${s[1]}px;--c:${g.remote.color}">${g.remote.animal}</div>`;}
+ // what guests want, over their heads: the ones nearest the middle of the screen, when close enough to see
+ if(G.mode!=='enter'&&(G.mode!=='iso'||G.iso.halfH<40)){const B=[],cx=innerWidth/2,cy=innerHeight/2,me=G.mode==='iso'?null:G.sel;
+  for(const g of G.guests){if(g.state==='inside'||g.state==='buried'||g.state==='fallen'||g===G.hover)continue;if(me&&flat2(g.pos,me.pos)>900)continue;const e=bubbleOf(g);if(!e)continue;
+   const s=project(add(g.pos,[0,2.35+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;B.push([Math.hypot(s[0]-cx,s[1]-cy),s,e,g.mood?' happy':'']);}
+  B.sort((a,b)=>a[0]-b[0]);for(const[,s,e,c]of B.slice(0,14))html+=`<div class="lab bub${c}" style="left:${s[0]}px;top:${s[1]}px">${e}</div>`;}
  if(G.hover&&G.mode==='iso'){const s=project(add(G.hover.pos,[0,2.2,0]));html+=`<div class="lab tip" style="left:${s[0]}px;top:${s[1]}px">${G.hover.name} · ${activity(G.hover)}</div>`;}
  box.innerHTML=html;
  if(G.mode==='fps'||G.mode==='leave'||G.mode==='enter'){const g=G.sel;
   const a=nearbyAction(g);$('bAct').hidden=!a;$('actLbl').textContent=a?a.label:'';}
  MISSIONS.hud();MAP.update(performance.now());
  const tt=G.toastT-G.t;$('toast').style.opacity=tt>0?Math.min(1,tt):0;$('toybar').hidden=G.mode!=='iso';}
+const flat2=(a,b)=>(a[0]-b[0])**2+(a[2]-b[2])**2;
 function toast(m){$('toast').textContent=m;G.toastT=G.t+3;fadeHint();}
 // ---------- boot ----------
 window.addEventListener('load',()=>{try{setup();TOYS.init();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});

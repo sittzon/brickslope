@@ -108,6 +108,14 @@ class SkiAudio extends AudioCore {
     const c = this._chain(null, 0.4); if (!c) return;
     [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this._tone(c.out, c.when + i * 0.11, i === 5 ? 0.6 : 0.16, f, f, 0.28, 'triangle'));
   }
+  hoot() {       // nightfall: an owl, hoo-hoo
+    const c = this._chain(null, 0.35); if (!c) return;
+    [[0, 0.32], [0.42, 0.55]].forEach(([t, d]) => this._tone(c.out, c.when + t, d, 420, 360, 0.3, 'sine'));
+  }
+  dawn() {       // morning: a bright rising chime
+    const c = this._chain(null, 0.3); if (!c) return;
+    [392, 523, 659, 784].forEach((f, i) => this._tone(c.out, c.when + i * 0.14, 0.5, f, f, 0.22, 'triangle'));
+  }
   // snow under the skis: a looping band of noise whose level and brightness follow speed
   speed(v) {
     if (!this._live()) return;
@@ -155,6 +163,8 @@ HOOKS.event = (name, pos) => {
   else if (name === 'charge') audio.boom(pos);
   else if (name === 'dig') { audio.dig(pos); audio.chime(pos); }
   else if (name === 'newmission') audio.ping();
+  else if (name === 'night') audio.hoot();
+  else if (name === 'morning') audio.dawn();
 };
 
 // ---------- gamepad (fieldkit InputDevices; mouse, touch and keys stay with game.js) ----------

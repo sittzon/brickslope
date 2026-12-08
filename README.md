@@ -4,6 +4,13 @@ A brick ski resort for young players (about 5 to 8) that you can play in any mod
 Buttons are pictures with a word or two, nothing can go badly wrong, and there is always something to poke at. The
 game fills the screen: one row of buttons at the top, the toys at the bottom, hints that fade, and settings behind ⚙️.
 
+- **Day and night**: a day lasts twelve minutes. The sun crosses the sky, the evening turns golden, and at night the
+  lamps along the runs and the windows light up under the stars. Most guests go to bed, and the night owls ski on with
+  headlamps (so do you). The 🌅 / 🌙 / 🌄 button skips to the evening, the night or the morning as a quick time-lapse.
+- **What guests want**: every guest slowly gets cold, hungry, tired or needs the loo (faster on a windy chair, in the
+  snow, at night or after a fall; tired skiers fall more). A bubble shows what they want (🥶 🍔 😴 🚻). At the bottom
+  of a run they do something about it: a cup at a cocoa stand, or into the lodge or the nearest hut. They come out
+  happy 😊. Tap a guest to see what they want.
 - **Toy box**: put snowmen, jump ramps, cocoa stands and fireworks on the snow with a tap, or change the weather. Guests wave at the
   snowmen, fly off the ramps (good skiers spin), walk over for a cup of cocoa and cheer at the fireworks. Tap a toy to
   wiggle it. Up to twelve toys stay out, saved on the device; a ramp put near a run lines up with it.
@@ -20,7 +27,7 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 
 - **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
   network). Everyone is an animal (🦊🐻🐼🐸🐧🐰🦁🐯) and sees the others ski, ride the same chairs and help:
-  toys, fireworks, the weather and the missions are shared (whoever digs out a skier gets the stars, and the others
+  toys, fireworks, the weather, the time of day and the missions are shared (whoever digs out a skier gets the stars, and the others
   see who helped). Up to eight players. Each device keeps its own background guests.
 - **English or Swedish**: Swedish on a device set to Swedish, in Sweden, or on Stockholm time; English otherwise.
   ⚙️ switches it.
@@ -36,7 +43,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Playing together** (`resort.js`, `shared/protocol.js`, `public/net.js`): fieldkit's WebSocket endpoint, snapshot
   sessions (deltas against what each device confirmed) and fixed 20 Hz loop on the server; its `Connection`
   (reconnect, resume, clock sync) on the page. Each device is the authority on its own skier; the server keeps the
-  toys (in `TOYS_FILE` if set), the weather and the missions, and its clock runs the lifts. One device (the player
+  toys (in `TOYS_FILE` if set), the weather and the missions, and its clock runs the lifts and the time of day. One device (the player
   with the lowest id) plans the missions as small plans every device builds the same way; parts done go through the
   server. A copy of `public/` on a plain static host plays alone.
 - **Quality** (`public/app.js`): fieldkit's `QualityGovernor` with its per-device-class policies and `gfx/device.js`
@@ -56,7 +63,9 @@ The governor moves three dials, one at a time, by what is slowing the frame:
 - **Effect level** 0-8: finer to coarser shadows (a softer filter with fewer samples), ambient occlusion off, a
   detail bias, bloom off, a lighter tilt-shift blur, shadows off, and the lowest detail everywhere with no blur. Each
   level's shaders are compiled for it, so what it turns off costs nothing; without ambient occlusion the scene writes
-  colour alone. A tablet has two more steps below half resolution, for an old one like an iPad Air 2.
+  colour alone. A tablet has two more steps below half resolution, for an old one like an iPad Air 2. At night the
+  twelve lamps nearest the camera (and headlamps) light the snow: six from level 4, none from level 7; by day the
+  shaders without them run.
 - **CPU level** 0-3: 180, 120 or 80 guests on the slopes, simpler far guests, less snowfall and fewer particles.
 
 Detail follows size on screen. The static scene is cut into 32 m squares; each frame draws only the squares in view

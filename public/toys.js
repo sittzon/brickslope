@@ -217,7 +217,21 @@ const TOYS = (() => {
 
   // ---------- guests and the toys ----------
   function cocoaSlot(t, j) { const f = fwdOf(t.yaw), r = [f[2], 0, -f[0]]; return add(t.p, add(scl(f, 1.9 + Math.floor(j / 3) * 0.9), scl(r, (j % 3 - 1) * 0.9))); }
-  function leaveToy(g) { g.toy = null; g.arms = null; joinQueue(g, nextLift(g.pos)); }
+  function leaveToy(g) { const drank = g.toy && g.toy.phase === 'drink'; g.toy = null; g.arms = null; g.goal = null; if (drank) feel(g, '😋'); joinQueue(g, nextLift(g.pos)); }
+  // a guest goes to stand t for a cup, in the first free place in front of it (at most six at a time)
+  function visit(g, t) {
+    const at = G.guests.filter((o) => o.state === 'toy' && o.toy && o.toy.t === t);
+    if (at.length >= 6) return false;
+    const used = new Set(at.map((o) => o.toy.slot));
+    let slot = 0; while (used.has(slot)) slot++;
+    unqueue(g); g.state = 'toy'; g.toy = { t, phase: 'walk', slot, timer: 6 + rnd() * 5 };
+    return true;
+  }
+  // a cold or hungry guest at the bottom of a run: the nearest stand within reach (game.js afterRun)
+  function visitNear(g, maxD) {
+    const near = T.items.filter((t) => t.kind === 'cocoa' && flat(g.pos, t.p) < maxD).sort((a, b) => flat(g.pos, a.p) - flat(g.pos, b.p));
+    return near.some((t) => visit(g, t));
+  }
   function guests(dt) {
     const snowmen = T.items.filter((t) => t.kind === 'snowman'), ramps = T.items.filter((t) => t.kind === 'ramp');
     for (const g of G.guests) {
@@ -248,7 +262,12 @@ const TOYS = (() => {
         const o = g.toy;
         if (!T.items.includes(o.t)) { leaveToy(g); continue; }
         if (o.phase === 'walk') { if (stepTo(g, cocoaSlot(o.t, o.slot), 2.4, dt)) o.phase = 'drink'; }
-        else { g.yaw = angLerp(g.yaw, o.t.yaw + Math.PI, Math.min(1, dt * 4)); if ((o.timer -= dt) <= 0) leaveToy(g); }
+        else {
+          g.yaw = angLerp(g.yaw, o.t.yaw + Math.PI, Math.min(1, dt * 4));
+          // a hot cup: warm again, less hungry, a little rest
+          const N = needsOf(g); N.cold = Math.max(0, N.cold - dt * 0.12); N.hungry = Math.max(0, N.hungry - dt * 0.06); N.tired = Math.max(0, N.tired - dt * 0.02);
+          if ((o.timer -= dt) <= 0) leaveToy(g);
+        }
       }
       // what the arms are doing
       if (g.cheerT > 0) { g.cheerT -= dt; const w = Math.sin(G.t * 9 + g.id) * 0.25; g.arms = [[-2.8 + w, 0.35], [-2.8 - w, 0.35]]; }
@@ -260,14 +279,13 @@ const TOYS = (() => {
     for (const t of T.items) {
       if (t.kind !== 'cocoa' || (t.callT = (t.callT || 2) - dt) > 0) continue;
       t.callT = 2.5 + rnd() * 2;
-      const at = G.guests.filter((g) => g.state === 'toy' && g.toy && g.toy.t === t).length;
-      if (at >= 6) continue;
-      const pool = G.guests.filter((g) => !g.ctrl && !g.remote && !g.hiding && g.state === 'ski' && flat(g.pos, t.p) < 22);
+      // the cold and hungry first, from further away; else anyone skiing by
+      const free = (g) => !g.ctrl && !g.remote && !g.hiding && g.state === 'ski';
+      const needy = G.guests.filter((g) => free(g) && flat(g.pos, t.p) < 40 && (needsOf(g).cold > 0.45 || needsOf(g).hungry > 0.45));
+      const pool = needy.length ? needy : G.guests.filter((g) => free(g) && flat(g.pos, t.p) < 22);
       const g = pool[Math.floor(rnd() * pool.length)];
       if (!g) continue;
-      const used = new Set(G.guests.filter((o) => o.state === 'toy' && o.toy && o.toy.t === t).map((o) => o.toy.slot));
-      let slot = 0; while (used.has(slot)) slot++;
-      unqueue(g); g.state = 'toy'; g.toy = { t, phase: 'walk', slot, timer: 6 + rnd() * 5 };
+      if (visit(g, t) && needy.length) g.goal = needsOf(g).cold > needsOf(g).hungry ? 'cold' : 'hungry';
     }
   }
 
@@ -450,5 +468,5 @@ const TOYS = (() => {
     makeStars(); load();
     document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
   }
-  return { state: T, init, update, draw, player, bump, tap, setTool, wave, hat, give, show, placeAt, sync, get tool() { return T.tool; }, get streak() { return T.streak; }, get items() { return T.items; } };
+  return { state: T, init, update, draw, player, bump, tap, setTool, wave, hat, give, show, placeAt, sync, visitNear, get tool() { return T.tool; }, get streak() { return T.streak; }, get items() { return T.items; } };
 })();

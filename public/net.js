@@ -2,7 +2,7 @@
 // (reconnect with backoff, resume by token, clock sync, delta snapshots rebuilt and confirmed). The messages are in
 // /shared/protocol.js.
 //
-// Shared: toys, weather, fireworks, missions, and each player's skier (sent from here ~15 times a second, drawn for
+// Shared: toys, weather, the time of day, fireworks, missions, and each player's skier (sent from here ~15 times a second, drawn for
 // the others between two snapshots, a little in the past, so it moves smoothly). Not shared: the other guests; every
 // device runs its own. The player with the lowest id plans the missions for everyone (missions.js).
 //
@@ -10,7 +10,7 @@
 // offline) the page never connects and the game plays alone, as before.
 import { Connection } from '/fieldkit/client/connection.js';
 import { Writer } from '/fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, ANIMALS, COLORS, TOY_KINDS, WEATHERS, HATS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, ANIMALS, COLORS, TOY_KINDS, WEATHERS, HATS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, timeMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
 
 const $ = (id) => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -37,7 +37,7 @@ class ResortNet extends Connection {
 }
 
 export function startNet() {
-  let me = { id: 0, slot: -1 }, last = null, sendT = 0, weatherHeld = 0, toysHeld = 0, firstMissions = true;
+  let me = { id: 0, slot: -1 }, last = null, sendT = 0, weatherHeld = 0, timeHeld = 0, toysHeld = 0, firstMissions = true;
   const riders = new Map();   // player id -> the guest they ride here
 
   const net = new ResortNet({
@@ -58,6 +58,7 @@ export function startNet() {
       if (!G) return;   // (the resort is still being built)
       if (snap.toys.length || performance.now() > toysHeld) TOYS.sync(snap.toys.map((t) => ({ id: t.id, kind: TOY_KINDS[t.kind], x: t.x, z: t.z, yaw: t.yaw, col: JACK[t.col] || JACK[0] })));
       if (performance.now() > weatherHeld && WEATHERS[snap.weather] !== G.lookName) setWeather(WEATHERS[snap.weather], false);
+      if (performance.now() > timeHeld && Math.abs(snap.dayOff - G.dayOff) > 0.05) setDayOff(snap.dayOff, false);
       MISSIONS.sync(snap.missions, firstMissions); firstMissions = false;
       showFriends(snap);
     },
@@ -73,6 +74,7 @@ export function startNet() {
   NET.toy = (t) => { if (!NET.online) return false; net.send(toyMessage({ kind: TOY_KINDS.indexOf(t.kind), x: t.x, z: t.z, yaw: t.yaw, col: Math.max(0, JACK.indexOf(t.col)) })); return true; };
   NET.fireworks = (p, n) => { if (!NET.online) return false; net.send(fireworksMessage(p[0], p[1], p[2], n)); return true; };
   NET.weather = (w) => { if (!NET.online) return; weatherHeld = performance.now() + 1500; net.send(weatherMessage(Math.max(0, WEATHERS.indexOf(w)))); };
+  NET.time = (off) => { if (!NET.online) return; timeHeld = performance.now() + 1500; net.send(timeMessage(off)); };
   NET.friendOf = (g) => g.remote || null;
   NET.mission = (plan) => { if (!NET.online) return false; net.send(missionMessage(plan, planParts(plan))); return true; };
   NET.missionDo = (id, part) => { if (NET.online) net.send(missionDoMessage(id, part)); };

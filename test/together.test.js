@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createGameServer } from '../server.js';
 import { Connection } from '../fieldkit/client/connection.js';
 import { Writer } from '../fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, MAX_TOYS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, MAX_TOYS, helloMessage, stateMessage, toyMessage, fireworksMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
 
 class Device extends Connection {
   constructor(port) {
@@ -34,7 +34,7 @@ class Device extends Connection {
 const until = async (what, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = what(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timed out'); };
 const riding = (guest, x) => ({ guest, x, y: 2, z: 30, yaw: 1, jy: 0.5, pose: POSE.SKI, hat: 1, stars: 7, push: 0.6 });
 
-test('two devices share toys, weather, fireworks and their skiers', async () => {
+test('two devices share toys, weather, the time of day, fireworks and their skiers', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'brickslope-'));
   const srv = await createGameServer({ port: 0, host: '127.0.0.1', toysFile: join(dir, 'toys.json') });
   const a = new Device(srv.port), b = new Device(srv.port);
@@ -54,9 +54,13 @@ test('two devices share toys, weather, fireworks and their skiers', async () => 
     for (let i = 0; i < MAX_TOYS + 3; i++) a.send(toyMessage({ kind: 1, x: i, z: 40, yaw: 0, col: 0 }));
     await until(() => b.last.toys.length === MAX_TOYS && b.last.toys.every((t) => t.kind === 1));
 
-    // weather and fireworks
-    b.send(weatherMessage(2));
-    await until(() => a.last.weather === 2);
+    // weather, the time of day and fireworks
+    b.send(weatherMessage(1));
+    await until(() => a.last.weather === 1);
+    b.send(weatherMessage(7));   // (no such weather: ignored)
+    assert.equal(a.last.dayOff, DAY_START, 'the day starts mid-morning');
+    a.send(timeMessage(-100.5));   // (an offset is kept round the day loop)
+    await until(() => b.last.dayOff === 619.5);
     a.send(fireworksMessage(10, 5, 12, 7));
     const fw = await until(() => b.events.find((e) => e.kind === E.FIREWORKS));
     assert.deepEqual([fw.x, fw.y, fw.z, fw.n], [10, 5, 12, 7]);
@@ -92,7 +96,7 @@ test('two devices share toys, weather, fireworks and their skiers', async () => 
     // the toys outlive the server
     await new Promise((r) => setTimeout(r, 1200));
     const saved = JSON.parse(readFileSync(join(dir, 'toys.json'), 'utf8'));
-    assert.equal(saved.toys.length, MAX_TOYS); assert.equal(saved.weather, 2); assert.equal(saved.seeded, true);
+    assert.equal(saved.toys.length, MAX_TOYS); assert.equal(saved.sky, 1); assert.equal(saved.seeded, true);
   } finally { a.close(); b.close(); await srv.close(); }
 });
 
