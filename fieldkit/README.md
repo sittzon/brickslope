@@ -38,7 +38,7 @@ relative imports resolve the same in Node and the browser. Serve everything exce
   full snapshot on the client).
 - `server/` (Node only):
   - `ws.js`: an RFC 6455 WebSocket server.
-  - `sockets.js`: `attachWebSockets(server, { path, allowedOrigins, maxPerIp, trustProxy, maxPayload, onConnection })`, with liveness pings.
+  - `sockets.js`: `attachWebSockets(server, { path, allowedOrigins, maxPerIp, trustProxy, maxPayload, verify, onConnection })`, with liveness pings (`verify(req)` false refuses the upgrade with 401, e.g. without a session cookie).
   - `session.js`: `EventQueue`, `SnapshotSession` (per connection: events, then the snapshot as a delta against the newest one the client confirmed; backpressure: skips snapshots, then cuts), `createNetStats`.
   - `loop.js`: `startLoop({ rate, step, bytes, log })`: fixed steps, catch-up, timing; `stop()`.
   - `interest.js` (opt-in): `Interest` (distance tiers: refresh every n snapshots), `RecordFrame` (the snapshot's entity records, written once and stamped with the tick their content last changed), `RecordView` (per client: fresh records where due, the confirmed snapshot's bytes elsewhere, so held entities cost nothing in the delta).
@@ -54,7 +54,7 @@ relative imports resolve the same in Node and the browser. Serve everything exce
   - `tracks.js`: `EntityTracks` and `sampleTick` (each entity interpolated between its own samples, for snapshots with interest management).
   - `pwa.js`: `registerWorker`, `reloadForUpdate` (update the worker and reload onto a new build; at most twice a minute), `installPrompt`.
 - `input/`: `devices.js` (`InputDevices`: keyboard, mouse with or without pointer lock, a game-drawn pointer, gamepad with Xbox / PlayStation names, touch stick and look drag) and `menu.js` (`PadMenu`, `VirtualCursor`: HTML menus worked by pad or by the captured mouse).
-- `audio/core.js`: `AudioCore`: master bus, compressor, `muffle()`, noise buffers, reverb, echo, the listener, `_chain` (a positional one-shot with distance low-pass, speed-of-sound delay and a voice limit), `_noise` / `_tone` / `_metal`, `_loop` / `_voiceOut`.
+- `audio/core.js`: `AudioCore`: master bus, compressor, `muffle()`, noise buffers, reverb, echo, the listener, `_chain` (a positional one-shot with distance low-pass, speed-of-sound delay and a voice limit), `_noise` / `_tone` / `_metal`, `_loop` / `_voiceOut`, `useSamples` / `_sample` / `_hasSample` (sound-file layers). `audio/samples.js`: `SampleBank`: a JSON manifest of sound files with variations, fetched ahead, decoded once per sample rate, formats tried in order; `play()` returns null when a sound isn't there, so the synthesised one stays the fallback.
 - `gfx/`: `program.js` (`Program`, `makePrograms`, `startPrograms` at page load / `takeEarly`), `device.js` (device class, pixel budget, render size), `cull.js` (frustum, `buildCells` / `cullCells`), `gputimer.js`, `geometry.js` (unit primitives).
 - `quality/`: the quality governor (`index.js` exports it all). `governor.js` `QualityGovernor`: three tracks - the
   frame-rate tier, a CPU level (the game's, 0..cpuLevels), a GPU step (the policy's list of [scale, effect level]) - moved
