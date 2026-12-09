@@ -22,6 +22,19 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   plaster. A fall off piste brings the rescue helicopter from its pad in the forest. At a snow slide the helicopter
   lands with Rex, the avalanche dog, who sits barking by each skier still under the snow until a player digs them
   out. Tap a patroller, the helicopter or Rex to follow them.
+- **Ski school**: a teacher in red waits by the magic carpet. Beginners (skiers who aren't good yet) sometimes go to
+  ski school after a run; when a few are waiting she blows her whistle and the class follows her in a line, three
+  times round: walk to the carpet, ride it up, then snake down round four cones. Every pupil comes out a better
+  skier. Ride a skier to the school and press 🎓 to join: you go first behind the teacher, the carpet takes you up,
+  and you ski the cones yourself (hands off, your skis follow her line). Three rounds give a diploma and stars, more
+  for more cones. Closed at night.
+- **Litter**: now and then a guest drops a can, a cup, a wrapper, a banana skin or a bottle (in a lift queue, at the
+  cocoa stand or the bonfire, on a platform, or from a chair onto the slope below). Ride (or walk) up to it and
+  press 🗑️ to pick it up, then take it to a green bin (by the lodge, the ski school and every lift): a star for each
+  piece. Litter nobody picks up, Jansson the janitor (green overalls, orange hat) walks out for, takes to a bin and
+  goes back to his spot by the lodge.
+- **Walking**: while riding, 🥾 (or B) takes the skis off to walk about and explore: Go walks (slower uphill), the
+  stick turns, you climb a brick step but not through trees or into houses. 🎿 puts them back on; so does the lift.
 - **Animals**: reindeer graze at the edge of the forest, foxes trot across the runs (more at night), white snow
   hares hop about and bolt from skiers, blue tits sit on the lift towers and fly up when your chair comes by, and at
   night an owl with glowing eyes sits on a tree by the lodge. Guests wave at the animals they pass. Tap one and it
@@ -48,7 +61,7 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
   network). Everyone is an animal (🦊🐻🐼🐸🐧🐰🦁🐯) and sees the others ski, ride the same chairs and help:
   toys, fireworks, the weather, the time of day and the missions are shared (whoever digs out a skier gets the stars, and the others
-  see who helped). Up to eight players. Each device keeps its own background guests, animals, snow and ski patrol.
+  see who helped). Up to eight players. Each device keeps its own background guests, animals, snow, ski patrol, ski school and litter.
 - **English or Swedish**: Swedish on a device set to Swedish, in Sweden, or on Stockholm time; English otherwise.
   ⚙️ switches it.
 - **Slow devices welcome**: fieldkit's quality governor picks the frame rate, resolution, effects and detail for the
@@ -71,7 +84,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
 - **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars,
-  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
+  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail
@@ -130,7 +143,7 @@ TLS reverse proxy when you host it.
 | | Keyboard / mouse | Touch | Gamepad |
 |---|---|---|---|
 | Overview | drag to pan, wheel zoom, Q/E rotate (or the ⟲ ⟳ + − buttons), click a guest or a toy button then the snow, M map, Esc drop the toy | drag, pinch and twist, tap a guest or a toy button then the snow | left stick pan, right stick turn/zoom, A ride, X put a toy in the middle, Y find a fallen guest, View map |
-| Riding | A/D steer, W go, S stop, E help, M map, Esc back | stick, Go, Stop, the big orange button to help | left stick, RT go, LT stop, A help, B back, View map |
+| Riding | A/D steer, W go, S stop, E help, B walk / skis on, M map, Esc back | stick, Go, Stop, 🥾, the big orange button to help | left stick, RT go, LT stop, A help, B back, View map |
 
 ## fieldkit subtree
 

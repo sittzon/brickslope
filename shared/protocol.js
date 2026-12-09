@@ -31,7 +31,7 @@ export const WEATHERS = ['day', 'snow'];
 export const DAY_S = 720, DAY_START = 112;
 export const HATS = ['party', 'crown', 'top', 'antlers'];
 // what a player's skier is doing (low 3 bits; the lift's index above them)
-export const POSE = { NONE: 0, SKI: 1, STAND: 2, LIFT: 3, TRAIN: 4 };
+export const POSE = { NONE: 0, SKI: 1, STAND: 2, LIFT: 3, TRAIN: 4, WALK: 5 };
 
 const TAU = Math.PI * 2;
 const angle = (a) => Math.round(((a % TAU) + TAU) % TAU / TAU * 65535);

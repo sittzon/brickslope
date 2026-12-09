@@ -111,6 +111,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <div id="tr">
  <button id="mapBtn" class="glass iso-only" aria-pressed="false" data-t-aria="Map" title="M">🗺️</button>
  <button id="gear" class="glass iso-only" aria-pressed="false" data-t-aria="Settings">⚙️</button>
+ <button id="bWalk" class="glass fps-only" aria-pressed="false" data-t-aria="Walk" title="B">🥾</button>
  <button id="bView" class="glass fps-only" data-t-aria="Switch camera" title="V">🎥</button>
  <button id="bMap" class="glass fps-only" data-t-aria="Map">🗺️</button>
  <button id="bLeave" class="glass fps-only" data-t-aria="Back">🏔️<span class="w" data-t="Back">Back</span></button>
@@ -153,7 +154,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 
 <div id="fpsHud" class="fps-only">
  <button id="bAct" hidden><span id="actLbl"></span></button>
- <div id="keys" class="glass" data-t="◀ ▶ steer · ▲ go · ▼ stop · E help · V camera · Esc back">◀ ▶ steer · ▲ go · ▼ stop · E help · V camera · Esc back</div>
+ <div id="keys" class="glass" data-t="◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · V camera · Esc back">◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · V camera · Esc back</div>
  <div id="touch"><div id="joy" data-t-aria="Steer left and right"><span aria-hidden="true">◀</span><span aria-hidden="true">▶</span><div id="knob"></div></div>
   <div id="tbtns"><button id="bPush">▲ <span data-t="Go">Go</span></button><button id="bBrake">✋ <span data-t="Stop">Stop</span></button></div></div>
 </div>
@@ -166,5 +167,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <script src="/animals.js"></script>
 <script src="/snow.js"></script>
 <script src="/patrol.js"></script>
+<script src="/skischool.js"></script>
+<script src="/trash.js"></script>
 <script type="module" src="/app.js"></script>
 </body></html>
