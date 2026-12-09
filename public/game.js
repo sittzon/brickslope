@@ -1555,19 +1555,25 @@ function enter(g){if(G.mode!=='iso')return;G.pl.eyeY=null;G.pl.tilt=null;G.pl.sl
 function leave(){if(G.mode!=='fps'&&G.mode!=='enter')return;const g=G.sel;releaseToAI(g);G.mode='leave';showFPS(false);G.iso.fly=null;G.iso.target=[...g.pos];G.iso.halfGoal=G.iso.halfH=Math.min(G.iso.halfGoal,14);}
 function showFPS(on){document.body.classList.toggle('fps',on);if(on){const k=$('keys');k.classList.remove('gone');clearTimeout(G.keysT);G.keysT=setTimeout(()=>k.classList.add('gone'),8000);}}
 function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=null;
- cv.addEventListener('pointerdown',e=>{fadeHint();if(!$('settings').hidden)showSettings(false);cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,moved:0,btn:e.button};if(G.mode==='fps')G.pl.dragging=true;
-  if(ptrs.size===2){const a=[...ptrs.values()];pinch={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),h:G.iso.halfGoal,ang:Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]),yaw:G.iso.yawGoal};}});
+ // a finger whose lift never reached us (Safari on iPad loses one now and then) would stay in ptrs for good:
+ // every later one-finger swipe then counts as a pinch with that ghost, spinning and zooming, and real pinches
+ // see three fingers. So: the first finger of a new touch clears the list, lifts are heard on the whole window,
+ // and only the two newest fingers make a pinch.
+ const pinchStart=()=>{const a=[...ptrs.values()].slice(-2);pinch=a.length===2?{d:Math.max(1,Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])),h:G.iso.halfGoal,ang:Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]),yaw:G.iso.yawGoal}:null;};
+ cv.addEventListener('pointerdown',e=>{fadeHint();if(!$('settings').hidden)showSettings(false);try{cv.setPointerCapture(e.pointerId);}catch{}
+  if(e.isPrimary)ptrs.clear();ptrs.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,moved:0,btn:e.button};if(G.mode==='fps')G.pl.dragging=true;
+  pinchStart();});
  cv.addEventListener('pointermove',e=>{const prev=ptrs.get(e.pointerId);
   if(!prev){if(G.mode==='iso'&&e.pointerType==='mouse'){G.hover=pickGuest(e.clientX,e.clientY);cv.style.cursor=G.hover?'pointer':'grab';}return;}
   const dx=e.clientX-prev[0],dy=e.clientY-prev[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(down)down.moved+=Math.abs(dx)+Math.abs(dy);
-  if(ptrs.size===2&&pinch){G.iso.fly=null;const a=[...ptrs.values()];const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);G.iso.halfGoal=clamp(pinch.h*pinch.d/d,4,62);const ang=Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);G.iso.yawGoal=pinch.yaw+(ang-pinch.ang);return;}
+  if(ptrs.size>=2&&pinch){G.iso.fly=null;const a=[...ptrs.values()].slice(-2);if(!ptrs.has(e.pointerId)||(a[0]!==ptrs.get(e.pointerId)&&a[1]!==ptrs.get(e.pointerId)))return;const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);G.iso.halfGoal=clamp(pinch.h*pinch.d/d,4,62);const ang=Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);G.iso.yawGoal=pinch.yaw+(ang-pinch.ang);return;}
   if(G.mode==='iso'){const I=G.iso;if(down&&down.btn===2){I.yawGoal-=dx*0.006;return;}const s=2*I.halfH/innerHeight;const r=[Math.cos(I.yaw),0,-Math.sin(I.yaw)],f=[-Math.sin(I.yaw),0,-Math.cos(I.yaw)];
    I.fly=null;I.follow=null;I.target=add(I.target,add(scl(r,-dx*s),scl(f,dy*s/Math.sin(ISO_PITCH))));}
   else if(G.mode==='fps'){G.pl.lookYaw=clamp(G.pl.lookYaw-dx*0.005,-2.2,2.2);G.pl.lookPitch=clamp(G.pl.lookPitch-dy*0.004,-0.8,0.8);}});
- const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;G.pl.dragging=ptrs.size>0&&G.mode==='fps';
+ const up=e=>{if(!ptrs.delete(e.pointerId))return;pinchStart();G.pl.dragging=ptrs.size>0&&G.mode==='fps';
   if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0&&TOYS.tool){TOYS.tap(e.clientX,e.clientY);$('card').hidden=true;}
   else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g&&(TOYS.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY)||SNOW.tap(e.clientX,e.clientY)||PATROL.tap(e.clientX,e.clientY))){$('card').hidden=true;down=null;return;}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
- cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
+ addEventListener('pointerup',up);addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();if(G.mode==='iso'){G.iso.fly=null;}if(G.mode==='iso')G.iso.halfGoal=clamp(G.iso.halfGoal*Math.exp(e.deltaY*0.0012),4,62);},{passive:false});
  addEventListener('keydown',e=>{G.keys[e.code]=true;if(e.code==='KeyM')MAP.toggle();if(e.code==='Escape'){if(MAP.isOpen())MAP.toggle(false);else if(G.mode==='fps'||G.mode==='enter')leave();else if(TOYS.tool)TOYS.setTool(null);else $('card').hidden=true;}
   if(e.code==='KeyE'&&G.mode==='fps')doAction();if(e.code==='KeyV'&&(G.mode==='fps'||G.mode==='enter'))setView(G.view==='third'?'first':'third');if(e.code==='Space'&&G.mode==='iso'&&G.hover)enter(G.hover);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();});
