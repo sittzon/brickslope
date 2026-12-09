@@ -1,7 +1,8 @@
 // Procedural WebAudio core: a master bus through a compressor and a muffling low-pass, noise buffers (white and brown),
 // an outdoor reverb and a slap-back echo, the listener, and positional one-shot chains with a voice limit. Far sounds
 // are low-passed, delayed by the speed of sound and sent to the reverb. A game subclasses AudioCore and builds its
-// sounds from _chain (where it plays), _noise / _tone / _metal (what plays), _loop and _voiceOut (looping voices).
+// sounds from _chain (where it plays), _noise / _tone / _metal (what plays), _loop and _voiceOut (looping voices), and
+// may layer sound files over them with _sample (a SampleBank from samples.js, given with useSamples).
 //
 // To check synthesis without speakers: init(new OfflineAudioContext(2, sr * secs, sr)), trigger sounds, then
 // startRendering() and look at peak, RMS and energy per band.
@@ -12,21 +13,28 @@ export class AudioCore {
     this.ctx = null; this.enabled = true; this.volume = 0.8; this.voices = 0;
     this.maxVoices = maxVoices; this.voiceHold = voiceHold;
     this.listener = { x: 0, y: 0, z: 0 };
+    this.samples = null;   // a SampleBank (samples.js): useSamples()
   }
+  // sound files to layer into the synthesised sounds (a SampleBank, loading or loaded); decoded once a context exists
+  useSamples(bank) { this.samples = bank; if (this.ctx && bank) bank.decode(this.ctx); }
   // offlineCtx: render into an OfflineAudioContext instead (used to check the synthesis without speakers)
   init(offlineCtx = null) {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    // (resumed from 'suspended' and from Safari's 'interrupted': a hidden tab, another app taking the audio, a device change)
+    if (this.ctx) { if (!this.offline && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC && !offlineCtx) { this.enabled = false; return; }
     const ctx = this.ctx = offlineCtx || new AC({ latencyHint: 'interactive' });
     this._levelSet = false;   // (a new context: its listener is set level again)
     this.offline = !!offlineCtx;
-    this.master = ctx.createGain(); this.master.gain.value = this.volume;
+    // master: every sound of the world (its gain the world's gate, world()); then the muffler, then mix: the volume,
+    // which a bus that skips the world's gate and muffling (music) joins, then the compressor
+    this.master = ctx.createGain(); this.master.gain.value = this.worldLevel ?? 1;
+    this.mix = ctx.createGain(); this.mix.gain.value = this.volume;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.25;
     // muffling: everything passes a low-pass a game can close (the listener under water, say: muffle())
     this.muffler = ctx.createBiquadFilter(); this.muffler.type = 'lowpass'; this.muffler.frequency.value = 20000; this.muffler.Q.value = 0.5;
-    this.master.connect(this.muffler).connect(comp).connect(ctx.destination);
+    this.master.connect(this.muffler).connect(this.mix).connect(comp).connect(ctx.destination);
     // noise
     const len = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -38,7 +46,8 @@ export class AudioCore {
     for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
     // open-country reverb: a few distinct early returns (tree lines, buildings, the far slope), then a tail that
     // darkens as it dies, different in each ear
-    const ir = ctx.createBuffer(2, Math.round(ctx.sampleRate * 2.8), ctx.sampleRate);
+    // (reverbSecs: a shorter tail is a cheaper convolution - set it before init for a slow device; 2.8 s by default)
+    const ir = ctx.createBuffer(2, Math.round(ctx.sampleRate * (this.reverbSecs || 2.8)), ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
       const ch = ir.getChannelData(c), n = ch.length;
       let lp = 0;
@@ -64,6 +73,7 @@ export class AudioCore {
     const eOut = ctx.createGain(); eOut.gain.value = 0.5;
     this.echoIn.connect(eDelay).connect(eLp).connect(eOut).connect(this.master);
     eLp.connect(eFb).connect(eDelay);
+    if (this.samples) this.samples.decode(ctx);
     this.ready();
   }
   // the graph is up (once): a subclass starts its ambience here
@@ -75,7 +85,16 @@ export class AudioCore {
     this.muffler.frequency.cancelScheduledValues(t);
     this.muffler.frequency.setTargetAtTime(freq, t, tau);
   }
-  setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
+  setVolume(v) { this.volume = v; if (this.mix) this.mix.gain.value = v; }
+  // the world's sounds faded to v (0 silent .. 1) over tau seconds; what joins mix (music) is untouched
+  world(v, tau = 0.5) {
+    if (this.worldLevel === v) return;
+    this.worldLevel = v;
+    if (!this.master) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setTargetAtTime(v, t, tau);
+  }
 
 
   setListener(x, y, z, yaw) {
@@ -94,7 +113,9 @@ export class AudioCore {
   _live() { return !!this.ctx && this.enabled && (this.offline || this.ctx.state === 'running'); }
   // echo: how much of the sound goes to the slap-back bus (loud reports outdoors)
   // amb: a background sound (creature, rain drop): never counted against, or blocked by, the voice limit
-  _chain(pos, gain, maxDist = 400, echo = 0, amb = false) {
+  // air: how far the air carries the highs, times the default (a recording made at a distance already has its own
+  // dullness and echo: a larger air keeps the distance filter and the reverb send from adding them twice)
+  _chain(pos, gain, maxDist = 400, echo = 0, amb = false, air = 1) {
     if (!this._live()) return null;
     if (!amb && this.voices > (pos ? this.maxVoices.placed : this.maxVoices.flat)) return null;
     const ctx = this.ctx;
@@ -107,9 +128,9 @@ export class AudioCore {
       const pan = ctx.createPanner();
       pan.panningModel = 'equalpower'; pan.distanceModel = 'inverse'; pan.refDistance = 4; pan.rolloffFactor = 1.1; pan.maxDistance = 10000;
       if (pan.positionX) { pan.positionX.value = pos[0]; pan.positionY.value = pos[1]; pan.positionZ.value = pos[2]; } else pan.setPosition(pos[0], pos[1], pos[2]);
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(700, 18000 * Math.exp(-d / 70));
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(700, 18000 * Math.exp(-d / (70 * air)));
       out.connect(lp).connect(pan).connect(this.master);
-      const send = ctx.createGain(); send.gain.value = Math.min(0.9, 0.15 + d / 120);
+      const send = ctx.createGain(); send.gain.value = Math.min(0.9, 0.15 + d / (120 * air));
       lp.connect(send).connect(this.reverb);
       if (echo) { const es = ctx.createGain(); es.gain.value = echo * Math.min(1, 0.4 + d / 150) * 4 / Math.max(4, d * 1.1); lp.connect(es).connect(this.echoIn); }
       when += d > 25 ? d / 343 : 0;
@@ -136,6 +157,10 @@ export class AudioCore {
     src.connect(f).connect(g).connect(dst);
     src.start(when, Math.random() * Math.max(0, 1.9 - dur / rate), dur + 0.05);
   }
+  // a sample layer (useSamples): one of id's variations into dst; false when there is none (or not decoded yet), so
+  // the caller plays its synthesised fallback. opts: gain, rate, pick, dur (see SampleBank.play)
+  _hasSample(id) { return !!this.samples && !!this.ctx && this.samples.has(id, this.ctx.sampleRate); }
+  _sample(dst, when, id, opts) { return !!this.samples && !!this.ctx && !!this.samples.play(this.ctx, dst, when, id, opts); }
   _tone(dst, when, dur, f0, f1, gain, type = 'sine') {
     const ctx = this.ctx;
     const o = ctx.createOscillator(); o.type = type;

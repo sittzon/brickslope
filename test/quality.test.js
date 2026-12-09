@@ -53,6 +53,25 @@ test('pacer: a desktop can hold 60 between whole divisors and retain the even fa
   assert.equal(new Pacer({ vsync: 1000 / 120, fractionalCap: true }).tiers().length, 3, '60 is already even');
 });
 
+test('pacer: a refresh whose timestamp comes early is still the refresh the frame is due on', () => {
+  // 120 Hz, drawing 60: every fifth refresh or so arrives 1.6-2.3 ms early (its interval 6-6.7 ms, the next 10-10.7),
+  // as Chromium's do on a Mac. The frame must still go out on it: every drawn interval a slot, none read late.
+  const V = 1000 / 120, slot = 1000 / 60, p = new Pacer({ vsync: V }), m = new Meter();
+  let r = 11; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  let frames = 0, last = 0, late = 0, longest = 0;
+  for (let i = 0; i < 120 * 30; i++) {
+    const now = 1000 + i * V - (i % 5 === 3 ? 1.6 + rnd() * 0.7 : 0);
+    if (!p.gate(now, 60)) continue;
+    if (frames++) { m.push(now, now - last, 3); longest = Math.max(longest, now - last); }
+    last = now;
+    const w = m.take(now, slot, V);
+    if (w) late += w.late;
+  }
+  assert.equal(late, 0, 'no frame read late');
+  assert.ok(longest < slot + V * 0.35, `the longest interval ${longest.toFixed(1)} ms`);
+  assert.ok(Math.abs(frames - 1800) <= 1, `60 fps held (${frames} frames in 30 s)`);
+});
+
 // a display's refresh times, with a frame callback late by up to `late` ms and a busy thread skipping refreshes
 // (skip(i): how many refreshes the i-th interval spans); seeded, so the tests are fixed
 function stamps(hz, n, { late = 1, skip = () => 1, seed = 7 } = {}) {
@@ -94,6 +113,16 @@ test('pacer: Safari-like windows on 60 Hz never move it to 90 Hz, and a 60 Hz di
   for (const t of stamps(60, 60 * 4, { late: 4, skip: (i, r) => (r() < 0.6 ? 1 : 2) })) q.tick(t);
   assert.equal(Math.round(1000 / q.vsync), 60);
   assert.deepEqual(q.tiers().map(Math.round), [60, 30]);
+});
+
+test('pacer: a phone GPU-bound at ~21 ms a frame, its timestamps jittery, keeps its 60 Hz display', () => {
+  // (as an iPhone reported: intervals of 15-29 ms off any grid, read as 48, 45.45 and 41.67 Hz and paced to that)
+  let seed = 3; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const p = new Pacer();
+  let t = 1000;
+  for (let i = 0; i < 60 * 12; i++) { t += 15 + 14 * (r() + r()) / 2; p.tick(t); }
+  assert.equal(Math.round(1000 / p.vsync), 60);
+  assert.deepEqual(p.tiers().map(Math.round), [60, 30]);
 });
 
 test('meter: 40 fps on 60 Hz alternating one and two refreshes is on time; every frame two refreshes is late', () => {
@@ -149,6 +178,21 @@ test('governor: an outside 30 fps limit is probed, taken as the pace, and costs 
   assert.equal(ext, 30);
   assert.equal(Math.round(G.fps), 30);
   assert.ok(o.scale >= calm.scale - 0.02 && o.effect <= calm.effect + 0.1, `${o.scale}/${o.effect} vs ${calm.scale}/${calm.effect}`);
+});
+
+test('governor: a browser cap whose frames come unevenly is found from its callbacks, from a 30 fps start', () => {
+  // iOS Low Power Mode on a 60 Hz display: callbacks at most 30 a second, off the refresh grid, and a slowed CPU whose
+  // frames now and then take longer than that (35-45 ms) - neither steady nor well over 30 fps's slot, so the probe
+  // for steady intervals never ran, and Auto went on trying 60 fps and stepping the GPU down for nothing
+  let seed = 5; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const D = { cls: 'phone', hz: 60, out: 0.5, serial: true, capAt: () => 30, cpu: () => 9 * (0.7 + 0.8 * R() ** 2) + (R() < 0.15 ? 14 + 8 * R() : 0), gpu: () => 10 };
+  let ext = null;
+  const G = gov({ device: 'phone', onExternal: (f) => { ext = f; } });
+  G.k = 1;   // (a saved profile's 30 fps)
+  run(D, G, 120);
+  assert.equal(ext, 30);
+  assert.equal(Math.round(1000 / G.pacer.limit), 30);
+  assert.equal(G.pacer.tiers().length, 1);
 });
 
 test('governor: severe overload is relieved within 2 s', () => {
@@ -232,4 +276,26 @@ test('trace: a recorded session replays to the same decisions', () => {
   const R = replay(rec.stop(), { cpuLevels: 5 });
   assert.ok(G.log.length > 2);
   assert.deepEqual(R.log.map((l) => [l.what, l.gpu, l.cpu, l.fps]), G.log.map((l) => [l.what, l.gpu, l.cpu, l.fps]));
+});
+
+test('pacer: Chrome on a 120 Hz Mac, its refreshes in early / late pairs, is never held at 240 Hz', () => {
+  // windows of callback intervals a 120 Hz laptop sent (Chrome, Metal), 8.3 ms with pairs of 7.5 and 9.2 round it
+  const pairs = [
+    [8.8, 8.3, 8.4, 8.1, 8.1, 8.7, 8.4, 8.3, 7.5, 8.7, 8.9, 8.2, 8.4, 7.6, 9.2, 8.2, 8.3, 8.3, 8.5, 8.2, 8.4, 8.3, 7.8, 8.1, 9.2, 7.4, 9.2, 8.3, 8, 8.8, 8.2, 8.4, 8.3, 8.3, 8.4, 8.3, 8.3, 8.4, 8.3, 8.3, 8.3, 8.4, 8.3, 8.3, 8.1, 8.6, 8.2, 8.5, 8.1, 8.5, 8.3, 7.6, 9.2, 8.2, 8.4, 8.3, 8.4, 8.3, 8.4, 8.3],
+    [7.5, 9.1, 8.4, 8.3, 8.3, 8.3, 8.4, 8.3, 8.4, 7.5, 9.2, 8.2, 8.4, 8, 8.8, 8.1, 8.4, 8.4, 7.5, 8.3, 9, 8.6, 8.3, 8.3, 8.4, 8.2, 8.4, 8.3, 7.5, 9.2, 8.3, 8.3, 8.4, 8.3, 8.4, 8.2, 8, 8.3, 8.9, 8.2, 8.4, 7.4, 9.3, 8.2, 8.4, 8.3, 8.3, 8.4, 8.3, 7.5, 8.4, 9.2, 7.4, 8.3, 8.4, 8.3, 8.6, 8.9, 8.3, 8.4],
+    [6, 8.6, 8.1, 7.4, 8.4, 7.8, 8.2, 8.2, 8.3, 8.3, 8.2, 8.3, 8.3, 8.4, 8.3, 8.3, 8.3, 8.4, 8.4, 7.5, 8.9, 8.6, 8.3, 8.3, 7.5, 9.2, 7.4, 8.4, 8.3, 9.2, 8.3, 8.3, 7.5, 9.3, 8.2, 8.4, 8.3, 7.4, 9.3, 8.3, 8.4, 8.3, 8.3, 7.8, 8.7, 8.5, 7.4, 9, 8.7, 8.3, 8.2, 8.4, 8.3, 8.3, 7.6, 8.4, 8.2, 8.4, 9.1, 7.8],
+    [7.5, 9.1, 8.3, 8.4, 8.3, 8.4, 8.3, 8.4, 8.2, 8.4, 7.4, 9.3, 8.3, 8.4, 8, 7.6, 9.4, 8.3, 8.2, 8.4, 8.3, 8.4, 8.1, 8.6, 8.2, 8.5, 7.3, 9.3, 7.4, 9.3, 8.3, 8.4, 8.3, 8.2, 8.4, 8.4, 8.3, 8.3, 8, 8.7, 8.3, 8.3, 7.5, 9.2, 8.3, 8, 7.8, 9.3, 8.3, 8.3, 8.1, 7.7, 9.3, 8.2, 8.4, 8.4, 8.3, 8.3, 7.8, 8.9],
+  ];
+  // the GPU busy at night in a town: callbacks off their grid by a few ms, which the grid fit alone read as 240 Hz
+  const busy = [8.2, 10, 8.3, 9.2, 7.9, 9.1, 8.4, 8.4, 8.2, 8.6, 8.4, 8.3, 8.3, 8.4, 8.3, 6, 8.6, 8.3, 7.1, 7.7, 6.3, 8.7, 8.3, 6.8, 10, 8.2, 8.5, 8.8, 8.6, 8.7, 8.2, 8.5, 8.5, 8.3, 8.4, 7.9, 8.2, 8.9, 8.4, 8.2, 8.4, 8.3, 8.4, 8.3, 8.1, 8.6, 8.4, 8.3, 7.6, 9.1, 8.3, 8.2, 8.5, 8.2, 8.4, 8.4, 8.1, 8.4, 8.4, 8];
+  const feed = (p, windows) => { let t = p.t ?? 0; for (const w of windows) for (const d of w) p.tick(t += d); p.t = t; };
+  assert.equal(fitRefresh(busy.reduce((a, d) => (a.push(a.at(-1) + d), a), [0])), 1000 / 240, '(the fit alone says 240)');
+  const p = new Pacer(); feed(p, pairs);   // (from the default 60 Hz: three windows agree)
+  assert.equal(Math.round(1000 / p.vsync), 120);
+  feed(p, [busy, busy, busy, busy]);   // never taken
+  assert.equal(Math.round(1000 / p.vsync), 120);
+  const q = new Pacer({ vsync: 1000 / 240 });   // read as 240 Hz all the same: back within ~5 s of such windows
+  feed(q, [...pairs, ...pairs, pairs[0], pairs[1]]);
+  assert.equal(Math.round(1000 / q.vsync), 120);
+  assert.deepEqual(q.tiers().map(Math.round), [60, 40, 30]);
 });

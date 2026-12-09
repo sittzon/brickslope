@@ -127,8 +127,10 @@ export class Pacer {
     let moved = null;
     if (this.limit && byIntervals < this.limit * 0.8) { this.limit = 0; moved = 'lifted'; }
     // Faster: once three windows in a row agree on it. Taken from one window, a jittery one (Safari's timestamps while
-    // the GPU is busy) read a 60 Hz display as 90 Hz, and nothing below brought it back.
-    if (est < this.vsync * 0.97) {
+    // the GPU is busy) read a 60 Hz display as 90 Hz, and nothing below brought it back. And only when the intervals
+    // say faster too: the grid fit's window is at least 2 ms, nearly half of a 240 Hz refresh, so callbacks a few ms
+    // off their 120 Hz grid under load (Chrome on a 120 Hz Mac, the GPU busy) fitted 240 while every interval was 8.3.
+    if (est < this.vsync * 0.97 && byIntervals < this.vsync * 0.97) {
       this.fasterSeen = this.fasterEst && Math.abs(est / this.fasterEst - 1) < 0.03 ? this.fasterSeen + 1 : 1;
       this.fasterEst = est; this.slowerSeen = 0; this.muchSlower = 0;
       if (this.fasterSeen >= 3) { this.vsync = est; this.fasterSeen = 0; this.fasterEst = 0; return moved || 'faster'; }
@@ -141,25 +143,36 @@ export class Pacer {
     // steady (90 Hz read for a 60 Hz display: 1.5x): the old estimate can't be the refresh - real intervals are whole
     // refreshes - so the same three windows; only to a common display rate of 48 Hz or more, which a busy GPU's pace
     // seldom is (a slow GPU makes refreshes look slow too), and steady or fitted to its grid.
+    // ("A little" is under 10%: up to 1.4x had let a phone GPU-bound at 21-22 ms a frame, its timestamps too jittery
+    // for the grid, re-read its 60 Hz display as 48 or 45.45 Hz in three windows and pace to that, unevenly.)
     const common = est <= 1000 / 48 + 0.01 && RATES.some((hz) => Math.abs(est - 1000 / hz) < 0.01);
-    if (ratio > 1.03 && (ratio < 1.4 || (!isWhole && common && ratio <= 4.2 && (steady || this.fitted)))) { if (++this.slowerSeen >= 3) { this.vsync = est; this.slowerSeen = 0; this.muchSlower = 0; return moved || 'faster'; } }
+    if (ratio > 1.03 && (ratio < 1.1 || (!isWhole && common && ratio <= 4.2 && (steady || this.fitted)))) { if (++this.slowerSeen >= 3) { this.vsync = est; this.slowerSeen = 0; this.muchSlower = 0; return moved || 'faster'; } }
     else this.slowerSeen = 0;
     // A whole multiple slower (2x-4x), steady, window after window (~8 s): the estimate was a glitch - a burst of quick
     // callbacks (a reload, the page shown again) read a 120 Hz display as 240 Hz, and taken by the rule above it
     // stayed for the session, every tier between 60 and 30 then unholdable (on the real refresh their frames come 2 and
     // 3 refreshes apart). Only whole multiples: a GPU-bound pace is steady too but seldom one; if it is, the cost is
     // the tiers in between until frames come faster again, which the first rule takes in three windows.
-    if (!this.limit && isWhole && whole <= 4 && steady) {
+    // Steady here within 15%: Chrome on a 120 Hz Mac delivers refreshes in early / late pairs (7.5 and 9.2 ms round
+    // 8.3), so the 6% test above failed most windows, the count started again each time, and a 240 Hz reading stayed
+    // for minutes - its gate allowing half as early a refresh, those pairs made frames late and the governor stepped
+    // down and held the rate down for nothing. 15% still can't take a 2x for a 1.5x or 3x.
+    const roughly = s[6] >= est * 0.85 && s[45] <= est * 1.15;
+    if (!this.limit && isWhole && whole <= 4 && roughly) {
       if (++this.muchSlower >= 8) { this.vsync = est; this.muchSlower = 0; return moved || 'faster'; }
     } else this.muchSlower = 0;
     return moved;
   }
   // should this refresh draw a frame, to hold `fps`? Due times accumulate (one interval after the last due time),
-  // so a rate the refresh doesn't divide still averages out; after a hitch it starts afresh
+  // so a rate the refresh doesn't divide still averages out; after a hitch it starts afresh. A frame is drawn on the
+  // refresh nearest its due time: one up to half a refresh early is that refresh, its timestamp early. (A fixed 1.5 ms
+  // was too tight: Chromium on a 120 Hz Mac delivers a refresh now and then 1.6-2.3 ms early, then the next one late -
+  // intervals of 6.7 and 10.3 ms round 8.3 - so the frame waited a refresh, came 25 ms after the last and the next
+  // 8 ms after it: at a steady 60 fps, 3-6% of frames read late and the governor stepped the picture down for nothing.)
   gate(now, fps) {
     if (!(fps > 0)) return true;
     const iv = 1000 / fps;
-    if (now < this.due - 1.5) return false;
+    if (now < this.due - this.vsync * 0.5) return false;
     this.due = now - this.due > iv ? now + iv : this.due + iv;
     return true;
   }
