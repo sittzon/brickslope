@@ -49,7 +49,7 @@ const I18N = (() => {
     '🎮 A ride · X toy · Y help': '🎮 A åk · X leksak · Y hjälp',
     '🎿 Ride!': '🎿 Åk!', '👋 Wave': '👋 Vinka', '🎩 Hat': '🎩 Hatt',
     'Go': 'Åk', 'Stop': 'Stopp', 'Steer left and right': 'Styr åt vänster och höger',
-    '◀ ▶ steer · ▲ go · ▼ stop · E help · V camera · Esc back': '◀ ▶ styr · ▲ åk · ▼ stanna · E hjälp · V kamera · Esc tillbaka',
+    '◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · V camera · Esc back': '◀ ▶ styr · ▲ åk · ▼ stanna · E hjälp · B gå · V kamera · Esc tillbaka',
     'Switch camera': 'Byt kamera',
     '🎮 Stick steer · RT go · LT stop · A help · B back': '🎮 Spak styr · RT åk · LT stanna · A hjälp · B tillbaka',
     'Show me': 'Visa',
@@ -117,6 +117,24 @@ const I18N = (() => {
     '🐕 {dog}, find them!': '🐕 {dog}, leta!', '⬇️ Land at the snow slide': '⬇️ Landa vid snöraset', '🚁 {name} is on board! Fly to the helipad 🅷': '🚁 {name} är ombord! Flyg till helikopterplattan 🅷',
     '🩹 {name} is safe and sound!': '🩹 {name} är i säkerhet!', '🅷 The helipad': '🅷 Helikopterplattan', '❄️ Snow slide': '❄️ Snöras',
     'Up': 'Upp', 'Down': 'Ner', '◀ ▶ turn · ▲ ▼ fly · Space up · Shift down · E help · V camera · Esc back': '◀ ▶ sväng · ▲ ▼ flyg · Mellanslag upp · Shift ner · E hjälp · V kamera · Esc tillbaka',
+    // walking, ski school, litter
+    'Walk': 'Gå', 'Skis on': 'Skidor på',
+    '🥾 Skis off! Walk around and explore.': '🥾 Skidorna av! Gå runt och upptäck.', '🎿 Skis on!': '🎿 Skidorna på!', '🥾 Out for a walk': '🥾 Ute på promenad',
+    '🎓 Going to ski school': '🎓 Ska till skidskolan', '🎓 Waiting for the ski class': '🎓 Väntar på skidlektionen', '🎓 At ski school': '🎓 I skidskolan',
+    '👋 Leave ski school': '👋 Lämna skidskolan', '🎓 Join the ski school': '🎓 Gå i skidskolan',
+    '🎓 Welcome! The next class starts soon: wait here.': '🎓 Välkommen! Nästa lektion börjar snart: vänta här.',
+    '🎓 Welcome to ski school! The class starts in a moment.': '🎓 Välkommen till skidskolan! Lektionen börjar strax.',
+    '👋 Bye, ski school!': '👋 Hej då, skidskolan!', '🎓 Follow the teacher! First the magic carpet.': '🎓 Följ läraren! Först rullbandet.',
+    '🎓 Ski school diploma! {n} of {m} cones.': '🎓 Skidskolediplom! {n} av {m} koner.',
+    '⛷️ Again! Round the cones.': '⛷️ En gång till! Runt konerna.', '⛷️ Now you! Ski round the cones.': '⛷️ Nu du! Åk runt konerna.',
+    '👋 You left the ski school.': '👋 Du lämnade skidskolan.', '🌟 All four cones! Super!': '🌟 Alla fyra konerna! Superbra!', '👍 {n} of 4 cones!': '👍 {n} av 4 koner!',
+    '🎓 The ski school! Ride a skier over here and press 🎓 to join the class.': '🎓 Skidskolan! Åk hit med en åkare och tryck på 🎓 för att vara med.',
+    'can': 'burken', 'cup': 'muggen', 'wrapper': 'papperet', 'banana skin': 'bananskalet', 'bottle': 'flaskan',
+    '🗑️ Throw it in the bin': '🗑️ Släng i papperskorgen', '🗑️ Pick up the {what}': '🗑️ Plocka upp {what}',
+    '🗑️ Got it! Now find a green bin.': '🗑️ Upplockat! Hitta en grön papperskorg.', '🗑️ {n} to throw away': '🗑️ {n} att slänga',
+    'Thanks for keeping the mountain clean!': 'Tack för att du håller berget rent!',
+    '🧹 Jansson the janitor picks up the litter nobody else does.': '🧹 Vaktmästare Jansson plockar upp skräpet som ingen annan tar.',
+    '🗑️ Litter! Ride a skier over here and pick it up.': '🗑️ Skräp! Åk hit med en åkare och plocka upp det.',
   };
 
   function detect() {
