@@ -1,13 +1,19 @@
 # Brickslope in a container: Docker, or OrbStack on a Mac.
 #
-#   PUBLIC_URL=http://$(ipconfig getifaddr en0):8642 docker compose up -d --build
+#   PUBLIC_URL=http://$(ipconfig getifaddr en0):8642 GIT_COMMIT=$(git rev-parse HEAD) GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD) docker compose up -d --build
+#
+# GIT_COMMIT and GIT_BRANCH are the build ⚙️ shows (build main · 1a2b3c4): the image has no .git of its own.
 #
 # Other devices on the network (an iPad, a phone) open the PUBLIC_URL address. It is also what ⚙️ shows under
 # "Play together"; the server can't find it itself, as it only sees the container's own network. On the Mac itself,
 # OrbStack also serves it at https://brickslope.orb.local. PORT=9000 (and :9000 in PUBLIC_URL) changes the port.
 services:
   brickslope:
-    build: .
+    build:
+      context: .
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-}
+        GIT_BRANCH: ${GIT_BRANCH:-}
     image: brickslope
     container_name: brickslope
     ports:

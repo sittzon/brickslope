@@ -121,6 +121,10 @@ class SkiAudio extends AudioCore {
     this._tone(c.out, c.when, 0.45, 130, 85, 0.45, 'sawtooth');
     this._noise(c.out, c.when, 0.35, { type: 'lowpass', freq: 600, gain: 0.25 });
   }
+  toot(pos) {    // a little steam engine's whistle: two notes, up
+    const c = this._chain(pos, 0.5); if (!c) return;
+    for (const [t, f] of [[0, 587], [0.28, 740]]) { this._tone(c.out, c.when + t, 0.32, f, f, 0.2, 'triangle'); this._noise(c.out, c.when + t, 0.3, { type: 'bandpass', freq: f * 2, gain: 0.08 }); }
+  }
   honk(pos) {    // a snowcat's horn: two notes at once
     const c = this._chain(pos, 0.5); if (!c) return;
     for (const f of [330, 415]) this._tone(c.out, c.when, 0.5, f, f, 0.22, 'square');
@@ -199,6 +203,7 @@ HOOKS.event = (name, pos) => {
   else if (name === 'night') audio.hoot();
   else if (name === 'chirp') audio.chirp(pos);
   else if (name === 'honk') audio.honk(pos);
+  else if (name === 'train') audio.toot(pos);
   else if (name === 'bark') audio.bark(pos);
   else if (name === 'music') audio.music(pos, pos && pos.bar);
   else if (name === 'rotor') audio.rotor(pos);
@@ -223,8 +228,17 @@ class Pad extends InputDevices {
       P.lookPitch = clamp(P.lookPitch - ly * 1.8 * dt, -0.8, 0.8);
       if (edge(0)) doAction();                                   // A: interact
       if (edge(1)) leave();                                      // B: back to the map
+    } else if (G.mode === 'drive') {                             // a vehicle: left stick drives, RT up / go, LT down / stop
+      P.padX = ax(0); P.padY = ax(1);
+      P.padUp = g.buttons[7]?.value || 0; P.padDown = g.buttons[6]?.value || 0; P.padBrake = 0;
+      const lx = ax(2), ly = ax(3);
+      P.dragging = !!(lx || ly);
+      P.lookYaw = clamp(P.lookYaw - lx * 2.4 * dt, -2.2, 2.2);
+      P.lookPitch = clamp(P.lookPitch - ly * 1.8 * dt, -0.8, 0.8);
+      if (edge(0)) doAction();
+      if (edge(1)) leave();
     } else if (G.mode === 'iso') {
-      P.padX = P.padY = P.padBrake = 0;
+      P.padX = P.padY = P.padBrake = P.padUp = P.padDown = 0;
       const r = [Math.cos(I.yaw), 0, -Math.sin(I.yaw)], f = [-Math.sin(I.yaw), 0, -Math.cos(I.yaw)], sp = I.halfH * 1.4 * dt;
       const mx = ax(0), mz = -ax(1);
       I.target = [I.target[0] + (r[0] * mx + f[0] * mz) * sp, I.target[1], I.target[2] + (r[2] * mx + f[2] * mz) * sp];
@@ -238,7 +252,7 @@ class Pad extends InputDevices {
       if (edge(2)) TOYS.placeAt(TOYS.tool || 'snowman', innerWidth / 2, innerHeight / 2);   // X: a toy in the middle
     }
   }
-  padGone() { if (typeof G !== 'undefined' && G) G.pl.padX = G.pl.padY = G.pl.padBrake = 0; }
+  padGone() { if (typeof G !== 'undefined' && G) G.pl.padX = G.pl.padY = G.pl.padBrake = G.pl.padUp = G.pl.padDown = 0; }
 }
 const pad = new Pad($('c'), { pointerLock: false, preventKeys: [] });
 // a gamepad gets its own hints (the buttons to press); mouse and touch the usual ones
@@ -298,5 +312,6 @@ HOOKS.frame = (dt) => {
   const v = G.mode === 'fps' && g ? (g.state === 'player' ? G.pl.v : g.state === 'ski' ? g.v : 0) : 0;
   audio.speed(v);
   if (g && G.mode === 'fps') audio.setListener(g.pos[0], g.pos[1] + 1.2, g.pos[2], g.yaw + Math.PI);
+  else if (G.mode === 'drive') { const p = DRIVE.pos(); audio.setListener(p[0], p[1] + 1.5, p[2], DRIVE.yaw() + Math.PI); }
   else audio.setListener(G.iso.target[0], G.iso.target[1] + 10, G.iso.target[2], G.iso.yaw);
 };

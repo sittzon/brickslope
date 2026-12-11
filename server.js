@@ -14,6 +14,7 @@ import { sendJson, requestPath, lanAddresses } from './fieldkit/server/http.js';
 import { attachWebSockets } from './fieldkit/server/sockets.js';
 import { startLoop } from './fieldkit/server/loop.js';
 import { Resort } from './resort.js';
+import { buildInfo } from './build-info.js';
 import { TICK_RATE, MAX_PLAYERS } from './shared/protocol.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ENGINE = join(HERE, 'fieldkit');
@@ -34,10 +35,13 @@ export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, t
     dev, log, headers: SECURITY_HEADERS,
     sw: { name: 'brickslope', bypass: ['/healthz', '/api', '/ws'] },
   });
+  const build = buildInfo(HERE);
   const server = http.createServer((req, res) => {
     const pathname = requestPath(req);
     if (pathname === null) { res.writeHead(400); return res.end(); }
     if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
+    // which build this is (the git commit and branch, shown in ⚙️)
+    if (pathname === '/api/status') return sendJson(res, 200, { build });
     // where other devices on the network can open the game (shown under ⚙️), and how many are playing
     // (in a container the server only sees its own network: PUBLIC_URL says where the host can be reached)
     if (pathname === '/api/lan') return sendJson(res, 200, { addresses: publicUrl ? [publicUrl] : lanAddresses(server.address().port).map((a) => a.url), players: resort.players.size });

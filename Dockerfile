@@ -1,8 +1,12 @@
 # Brickslope: the game, fieldkit's static host and the shared resort. No npm dependencies, so there is nothing to install.
 FROM node:22-alpine
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 TOYS_FILE=/data/toys.json
+# the build shown in ⚙️ (the image has no .git): compose.yaml passes them on
+ARG GIT_COMMIT=""
+ARG GIT_BRANCH=""
+ENV GIT_COMMIT=$GIT_COMMIT GIT_BRANCH=$GIT_BRANCH
 WORKDIR /app
-COPY package.json server.js resort.js ./
+COPY package.json server.js resort.js build-info.js ./
 COPY shared ./shared
 COPY public ./public
 # the engine parts the server and the page use (not its tests or examples)

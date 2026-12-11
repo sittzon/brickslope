@@ -505,10 +505,15 @@ function capStyle(t,x,z){if(t==='piste')return[C.piste,MAT(0.3,0,2)];if(t==='roc
 const isleR=(x,z)=>Math.pow(((x-32)/80)**6+((z-32)/80)**6,1/6);
 const isleLim=(x,z)=>1-(1.5+6*fbm(x*.06+1.7,z*.06+4.2))/80;
 const isleIn=(x,z,m=0)=>isleR(x,z)<isleLim(x,z)-m/80;
+// The tunnels are hollow: over the bore (TUN_W either side of the rails, up to the lining's roof) the hillside is cut
+// open where it comes lower than the roof (at the mouths), and brick columns stop above it; buildRailway lines it.
+const TUN_W=2.6,TUN_H=2.95,TUN_ROOF=.4;
+function tunnelTop(x,z){const q=trackQ(x+.5,z+.5);return q&&q.w<.5&&q.d<TUN_W+.4?q.h+TUN_H+TUN_ROOF:null;}
 function buildTerrain(o){
  for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){const c=CELL[cid(x,z)];const[cc,m]=capStyle(c.t,x,z);
   const inI=!o.game||isleIn(x+.5,z+.5);TMT=inI?TM:FARM;TGT=inI?SC:FAR;
-  if(c.steep){const h=c.colH,base=Math.min(c.mn,h)-2.5;const cap=c.snowCap?jit(C.snow,x,z):cc,cm=c.snowCap?MAT(.35,0,1):m;
+  const tt=tunnelTop(x,z);if(tt!=null&&(c.steep?c.colH-PL<tt:Math.min(...c.c)<tt))continue;// (the bore and its roof take this cell)
+  if(c.steep){const h=c.colH,base=Math.max(Math.min(c.mn,h)-2.5,tt??-1e9);const cap=c.snowCap?jit(C.snow,x,z):cc,cm=c.snowCap?MAT(.35,0,1):m;
    const rc=((x*7+z*3)%5===0)?C.rock2:C.rock;W.box([x+.5,(h-PL+base)/2,z+.5],[1,h-PL-base,1],rc,MAT(0.3));W.box([x+.5,h-PL/2,z+.5],[1,PL,1],cap,cm);
    if(!o.noStuds)for(const[a,b]of[[.25,.25],[.75,.25],[.25,.75],[.75,.75]])W.stud([x+a,h+.06,z+b],[.3,.12,.3],cap,cm);continue;}
   const P=(i,j)=>[i,CH[ci(i,j)],j];const A=P(x,z),B=P(x+1,z),D=P(x,z+1),E=P(x+1,z+1);
@@ -633,7 +638,10 @@ function buildLift(o,li=0){const L=liftPath(li),LF=LIFTS[li],T=L.T,kind=T.kind;c
    g.box([0,2.85,0],[w+.2,.22,4],LF.col,MAT(.8));g.box([0,3.05,0],[w-.4,.2,3.4],C.white,MAT(.5,0,1));
    g.box([0,1.4,isBase?1.2:-1.2],[1.4,1.5,1.0],C.yellow,MAT(.7));g.box([0,1.6,isBase?1.71:-1.71],[1.0,.6,.04],C.glass,MAT(1,o.golden?.5:0,3));}}
  LIFTL[li]=L;return L;}
+// the houses' footprints: what a driven vehicle stops at (drive.js)
+const HOUSES=[];const houseHit=(x,z,r=0)=>HOUSES.some(h=>x>h[0]-r&&x<h[0]+h[2]+r&&z>h[1]-r&&z<h[1]+h[3]+r);
 function house(x0,z0,w,d,y,o){// walls brick rows, windows on +x and +z faces, pitched roof ridge along x
+ HOUSES.push([x0,z0,w,d]);
  const rows=5,bh=.5;const cx=x0+w/2,cz=z0+d/2;const wc=o.wall||C.wood,wc2=o.wall2||C.wood2;
  for(let r=0;r<rows;r++){const yy=y+bh/2+r*bh,c=r%2?wc:wc2;
   W.box([cx,yy,z0+.15],[w,bh,.3],c,MAT(.45));W.box([cx,yy,z0+d-.15],[w,bh,.3],c,MAT(.45));W.box([x0+.15,yy,cz],[.3,bh,d-.6],c,MAT(.45));W.box([x0+w-.15,yy,cz],[.3,bh,d-.6],c,MAT(.45));}
@@ -646,14 +654,20 @@ function house(x0,z0,w,d,y,o){// walls brick rows, windows on +x and +z faces, p
  for(let k=0;k<6;k++){const hh=half*Math.tan(a);const ww=(d-.2)*(1-k/6);if(ww<.3)break;for(const xx of[x0+.15,x0+w-.15])W.box([xx,top+(k+.5)*hh/6,cz],[.3,hh/6,ww],k%2?wc:wc2,MAT(.45));}
  return top;}
 function buildRailway(o){const T=TRACK;
- // sleepers and rails (not inside the tunnels, where nobody sees them)
- for(let d=0;d<T.len;d+=.6){if(tunAt(d))continue;const a=trackAt(d);W.box([a.p[0],thAt(d)+.02,a.p[1]],[1.5,.2,.28],C.wood,MAT(.4),rY(Math.atan2(a.d[0],a.d[1])));}
- for(let d=0;d<T.len;d+=2){if(tunAt(d)&&tunAt(d+2))continue;const a=trackAt(d),b=trackAt(d+2),ya=thAt(d)+.18,yb=thAt(d+2)+.18;
+ // sleepers and rails (through the tunnels too: they're hollow, and the trains are ridden through them)
+ for(let d=0;d<T.len;d+=.6){const a=trackAt(d);W.box([a.p[0],thAt(d)+.02,a.p[1]],[1.5,.2,.28],C.wood,MAT(.4),rY(Math.atan2(a.d[0],a.d[1])));}
+ for(let d=0;d<T.len;d+=2){const a=trackAt(d),b=trackAt(d+2),ya=thAt(d)+.18,yb=thAt(d+2)+.18;
   for(const sd of[-1,1]){const na=[a.d[1]*sd*.5,-a.d[0]*sd*.5],nb=[b.d[1]*sd*.5,-b.d[0]*sd*.5];wbeam([a.p[0]+na[0],ya,a.p[1]+na[1]],[b.p[0]+nb[0],yb,b.p[1]+nb[1]],.11,C.metal,MAT(.9));}}
  // the tunnel mouths: brick pillars, a red arch with snow on it, and the dark inside
  for(const pt of T.portals){const a=trackAt(pt.d),g=new Grp([a.p[0],thAt(pt.d),a.p[1]],rY(Math.atan2(a.d[0],a.d[1])+(pt.into<0?Math.PI:0)));
   for(const sx of[-1,1]){for(let r=0;r<6;r++)g.box([sx*1.4,.25+r*.5,0],[.6,.5,1],r%2?C.grey:C.dgrey,MAT(.4));g.box([sx*.95,2.8,0],[.4,.4,1],C.grey,MAT(.4));}
-  g.box([0,3.2,0],[3.4,.5,1],C.red,MAT(.6));g.box([0,3.5,0],[3.6,.14,1.1],C.white,MAT(.35,0,1));g.box([0,1.45,1],[2.2,2.9,1.9],C.black,MAT(.1),I3,false);}
+  g.box([0,3.2,0],[3.4,.5,1],C.red,MAT(.6));g.box([0,3.5,0],[3.6,.14,1.1],C.white,MAT(.35,0,1));}
+ // inside: a gravel bed, stone walls and a roof (snow on top where it shows at the mouths), a lamp every 10 m
+ let lampN=0;for(let d=0;d<T.len;d+=2){if(!tunAt(d+1))continue;const a=trackAt(d+1),y=thAt(d+1),g=new Grp([a.p[0],y,a.p[1]],rY(Math.atan2(a.d[0],a.d[1]))),cx=(TUN_W+1.1)/2;
+  g.box([0,-.25,0],[2.3,.4,2.15],C.dgrey,MAT(.2));
+  for(const sx of[-1,1]){g.box([sx*cx,(TUN_H-.6)/2,0],[TUN_W-1.1,TUN_H+.6,2.15],d%4?C.grey:C.dgrey,MAT(.35));}
+  g.box([0,TUN_H+TUN_ROOF/2,0],[2*TUN_W,TUN_ROOF,2.15],C.dgrey,MAT(.35));g.box([0,TUN_H+TUN_ROOF+.06,0],[2*TUN_W,.12,2.15],C.snow,MAT(.35,0,1));
+  if((lampN++)%5===0){g.box([-1.06,2.3,0],[.12,.22,.4],C.warm,MAT(.5,1.6),I3,false);if(o.game)lit(g.at([-.8,2.2,0]),6);}}
  // the stations: a platform with a yellow edge, benches, lamps and a sign, and a little house behind
  STATIONS.forEach((st,si)=>{const g=new Grp([st.mid[0],st.y,st.mid[1]],rY(st.yaw)),lx=sub(g.at([1,0,0]),g.p),sx=Math.sign(lx[0]*st.side[0]+lx[2]*st.side[1]),L=st.L,py=.35;
   g.box([sx*1.6,py/2,0],[1.6,py,L-1],C.concrete,MAT(.3));g.box([sx*.9,py+.01,0],[.15,.02,L-1],C.yellow,MAT(.5));
@@ -803,7 +817,7 @@ function buildOffpiste(o){
   SC.tags.push({id:'help',p:[fx,fh+3.2,fz]});}}
 function clouds(){for(const[cx,cy,cz,s]of[[38,33,8,1],[-6,30,30,.85]]){const r=mulberry32(cx|0);for(let i=0;i<10;i++){const sz=(1.6+r()*2.2)*s;W.sph([cx+(r()-.5)*7*s,cy+(r()-.3)*1.5*s,cz+(r()-.5)*4*s],[sz*1.4,sz,sz*1.3],C.white,MAT(.05,.15),I3,false);}}}
 function snowfall(n,box,k=1){const r=mulberry32(99);for(let i=0;i<n;i++){const x=box[0]+r()*(box[3]-box[0]),z=box[2]+r()*(box[5]-box[2]);const y=box[1]+r()*(box[4]-box[1]);const s=(.06+r()*.08)*k;W.box([x,y,z],[s,s,s],C.white,MAT(.2,.6),m3mul(rY(r()*3),rX(r()*3)),false);}}
-function buildWorld(o){rnd=mulberry32(11);
+function buildWorld(o){rnd=mulberry32(11);HOUSES.length=0;
  buildTerrain(o);buildTrees();buildMarkers();const L=LIFTS.map((_,i)=>buildLift(o,i))[0];buildVillage(o);buildSummit(o);if(o.game)buildRailway(o);if(o.game){buildTracks();buildExtras(o);}else{buildSkiers();buildOffpiste(o);}
  SC.mesh=TM;if(o.clouds)clouds();if(o.snow)snowfall(o.snow,o.snowBox||[0,4,0,N,34,N],o.snowSize||1);return L;}
 // hero NPC on the red piste
@@ -1200,7 +1214,7 @@ function simulate(dt){G.t+=dt;
    if(c.friends)for(const[fg,f]of c.friends)if(G.t-f.t>0.5)c.friends.delete(fg);
    for(let j=0;j<lf.queue.length&&c.riders.length+(c.friends?c.friends.size:0)<lf.T.seats;){const g=lf.queue[j];if(!g.ready&&!g.ctrl){j++;continue;}lf.queue.splice(j,1);g.state='lift';g.chair=c;g.ready=false;c.riders.push(g);}}}
   lf.queue.forEach((g,j)=>{g.slot=j;});}
- railStep();
+ railStep(dt);
  let fallen=0;for(const g of G.guests)if(g.state==='fallen')fallen++;
  if(G.crowd!==Q.crowd){const grow=Q.crowd>G.crowd;G.crowd=Q.crowd;if(grow)for(const g of G.guests)if(g.state==='inside'&&g.id<G.crowd)g.timer=gr(1,20);}
  for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle','toTrain','platform','boarding'].includes(g.state)){unqueue(g);leaveTrain(g);g.toy=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
@@ -1306,7 +1320,7 @@ function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(['queue','lift','t
 function nearLiftBase(p,r){let best=null,bd=r;for(const lf of G.lifts){const d=Math.hypot(p[0]-lf.L.A[0],p[2]-lf.L.A[2]);if(d<bd){bd=d;best=lf.li;}}return best;}
 // what the button does: what is nearby, or what it showed a moment ago (a tap that lands just after the skier slid
 // out of reach still counts)
-function doAction(){const g=G.sel;let a=nearbyAction(g);if(!a&&G.lastAct&&G.t-G.lastAct.t<2&&(G.lastAct.a.type==='lift'||G.lastAct.a.type==='train'))a=G.lastAct.a;if(!a)return;G.lastAct=null;if(a.type==='mission'){a.run();return;}
+function doAction(){if(G.mode==='drive'){const h=DRIVE.action();if(h)h.run();return;}const g=G.sel;let a=nearbyAction(g);if(!a&&G.lastAct&&G.t-G.lastAct.t<2&&(G.lastAct.a.type==='lift'||G.lastAct.a.type==='train'))a=G.lastAct.a;if(!a)return;G.lastAct=null;if(a.type==='mission'){a.run();return;}
  if(a.type==='help'){a.who.state='ski';G.assists++;emit('help',a.who.pos);TOYS.give(3,tr('{name} is up again!',{name:a.who.name}),a.who.pos);a.who.waveT=2.5;}
  if(a.type==='lift'){const lf=G.lifts[a.li];unqueue(g);g.lift=a.li;g.state='queue';g.ready=true;lf.queue.unshift(g);g.pos=slotPos(lf,0);g.yaw=lf.yawL;G.pl.v=0;toast(tr('🚡 Wait for the chair…'));emit('queue',g.pos);}
  if(a.type==='train'){goTrain(g,a.st);g.dest=(a.st+1)%STATIONS.length;g.pos=[...g.spot];g.state='platform';G.pl.v=0;toast(tr('🚉 Wait for the train…'));emit('queue',g.pos);}}
@@ -1369,7 +1383,7 @@ function eyeOf(g){const f=playerFwd(g);const P=G.pl;const mine=g===G.sel&&P.eyeY
  return{eye:add(add(base,[0,1.12-sit,0]),scl(f,.3)),yaw:g.yaw+(g.yo||0)+(g.ctrl?P.lookYaw:0),pitch:-0.22+(mine?P.tilt:-Math.atan(0.35)*KID.tilt)+(g.ctrl?P.lookPitch:0),roll:g.ctrl?P.roll:0};}
 function camera(){const k=G.k,I=isoCam();
  let target=I.target,dir=I.dir,halfH=I.halfH,fov=2.6,up=[0,1,0];
- if(k>0&&G.sel){const E=viewEye(G.sel);const look=[Math.sin(E.yaw)*Math.cos(E.pitch),Math.sin(E.pitch),Math.cos(E.yaw)*Math.cos(E.pitch)];
+ const drv=G.mode==='drive'||G.mode==='dleave';if(k>0&&(G.sel||drv)){const E=drv?DRIVE.eye():viewEye(G.sel);const look=[Math.sin(E.yaw)*Math.cos(E.pitch),Math.sin(E.pitch),Math.cos(E.yaw)*Math.cos(E.pitch)];
   const fovF=mix(innerWidth<innerHeight?88:70,innerWidth<innerHeight?78:64,ease(G.vk));const tF=add(E.eye,look),hF=Math.tan(fovF*Math.PI/360);const e1=ease(k),e2=ease(smooth(0.08,1,k)),e3=ease(smooth(0.3,1,k));
   target=vmix(I.target,tF,e1);dir=norm(vmix(I.dir,scl(look,-1),e2));fov=Math.exp(mix(Math.log(2.6),Math.log(fovF),e3));halfH=Math.exp(mix(Math.log(I.halfH),Math.log(hF),e1));
   const right=norm(cross(look,[0,1,0]));const upF=norm(add(cross(right,look),scl(right,-E.roll)));up=norm(vmix([0,1,0],upF,e3));}
@@ -1408,8 +1422,51 @@ function leaveTrain(g){for(const t of TRAINS){const n=t.riders.indexOf(g);if(n>=
 function alight(g,k,st){g.train=null;g.pos=doorAt(k,TRAINS[k].riders.indexOf(g),st);g.yaw=Math.atan2(st.side[0],st.side[1]);
  if(g.ctrl){g.state='player';G.pl.v=0;toast(tr('🚉 Here we are!'));emit('train',g.pos);}
  else if(st===STATIONS[0]&&grng()<.35)g.state='toLodge';else joinQueue(g,nearestLift(g.pos));}
-function railStep(){
- TRAINS.forEach((t,k)=>{const S=t.S=trainAt(k);
+// Where train k is now: on the timetable, unless the player drives it (its own place, t.drive) or it is behind or
+// ahead of the timetable (t.off metres) since: it catches up gently while it rolls (letting no one on or off until
+// it does), and it waits behind any train in its way. Driving one is this device's own: on the others it keeps
+// to the timetable.
+const modL=d=>((d%TRACK.len)+TRACK.len)%TRACK.len;
+const TRAIN_GAP=9.5;// (engine front to the last wagon's back, and a little)
+function trainState(k,dt){const t=TRAINS[k];if(t.drive)return t.drive.S;const T=trainAt(k);let S=T;
+ if(t.off){if(T.v>.3){const r=Math.min(Math.abs(t.off),dt*(t.off>0?2.5:T.v*.5));t.off-=Math.sign(t.off)*r;}if(Math.abs(t.off)<.05)t.off=0;
+  S={s:modL(T.s-t.off),v:T.v,at:Math.abs(t.off)<.5?T.at:-1,left:T.left};}
+ for(const o of TRAINS){if(o===t)continue;const os=o.drive?o.drive.S:o.S;if(!os)continue;const g=modL(os.s-S.s)-TRAIN_GAP;
+  if(g<4){const h=4-g;t.off=(t.off||0)+h;S={s:modL(S.s-h),v:0,at:-1,left:0};}}
+ return S;}
+// free rails ahead of a train at s (to the back of the next one)
+function railAhead(k,s){let m=1e9;TRAINS.forEach((o,j)=>{if(j===k)return;const os=o.drive?o.drive.S:o.S;if(os)m=Math.min(m,modL(os.s-s)-TRAIN_GAP);});return m;}
+// driving a train (drive.js): Go and Stop; stopped at a platform, the passengers get off and on
+function trainVeh(k){const t=TRAINS[k],eng=()=>carPose((t.S||trainAt(k)).s,0);
+ return{obj:t,icon:'🚂',hello:'🚂 You drive the train! Stop at the stations for the passengers.',
+  ui:{push:'Go',pull:'Stop',keys:'▲ go · ▼ stop · E whistle · V camera · Esc back'},
+  take(){const S=t.S||trainAt(k);t.drive={s:S.s,v:S.v,at:-1,S:{s:S.s,v:S.v,at:-1,left:0}};t.off=0;emit('train',this.pos());},
+  release(){const d=t.drive;t.drive=null;let o=modL(trainAt(k).s-d.s);if(o>TRACK.len/2)o-=TRACK.len;t.off=o;t.S=trainState(k,0);},
+  pos(){const c=eng();return[c.x,c.y,c.z];},yaw:()=>eng().yaw,
+  cockpit(){const c=eng();return{eye:c.g.at([0,1.62,-.55]),yaw:c.yaw,pitch:-.12,roll:0};},
+  chase:{D:8,up:1.4,a:.32,look:.06},
+  // in or by a tunnel the camera stays down on the rails behind the engine, under the roof (from up the usual way
+  // it would be in the hillside)
+  chaseEye(){const s=(t.S||trainAt(k)).s,b=s-6;if(!tunAt(s+2)&&!tunAt(b)&&!tunAt(s-2.5))return null;const a=trackAt(b),c=eng(),e=[a.p[0],thAt(b)+2.45,a.p[1]],F=[c.x,c.y+1.3,c.z];
+   const yaw=Math.atan2(F[0]-e[0],F[2]-e[2])+G.pl.lookYaw;return{eye:e,yaw,pitch:-Math.atan2(e[1]-F[1],Math.hypot(F[0]-e[0],F[2]-e[2]))+G.pl.lookPitch*.5,roll:0};},
+  step(dt,inp){const d=t.drive,want=inp.down>.1?0:Math.max(0,inp.go,inp.up)*9;
+   d.v=mix(d.v,want,Math.min(1,dt*(want<d.v?(inp.down>.1?2.2:.5):.45)));
+   const room=railAhead(k,d.s);d.v=Math.min(d.v,Math.max(0,(room-2)*.9));// (never into the train ahead)
+   d.s=modL(d.s+d.v*dt);
+   let at=-1;if(d.v<.4)STATIONS.forEach((st,j)=>{const o=modL(d.s-st.stop);if(Math.min(o,TRACK.len-o)<3.5)at=j;});
+   if(at>=0&&d.at!==at){toast(tr('🚉 {station}! Everyone off and on!',{station:tr(STATIONS[at].name)}));emit('train',this.pos());}
+   d.at=at;d.S={s:d.s,v:d.v,at,left:at>=0?5:0};},
+  sound:()=>t.drive&&t.drive.v>.5?['engine',2.2]:null,
+  action(){return{label:tr('🚂 Whistle'),run:()=>emit('train',this.pos())};},
+  hud(){const d=t.drive;let best=null,bd=1e9;STATIONS.forEach((st,j)=>{const o=modL(st.stop-d.s);if(o>2&&o<bd){bd=o;best=st;}});
+   return best?DRIVE.arrow([best.mid[0],0,best.mid[1]],`🚉 ${tr(best.name)}`):false;}};}
+// tapping a train: its card
+function trainTap(x,y){let best=-1,bd=56;TRAINS.forEach((t,k)=>{if(!t.S)return;const c=carPose(t.S.s,0),s=project([c.x,c.y+1,c.z]);const d=Math.hypot(s[0]-x,s[1]-y);if(s[2]<1&&d<bd){bd=d;best=k;}});
+ if(best<0)return false;const t=TRAINS[best];emit('train',t.S?trainVeh(best).pos():null);
+ showVehCard({title:'🚂 Train',go:['🎮 Drive!',()=>DRIVE.start(trainVeh(best))],extra:()=>null,
+  status:()=>{const S=t.S||{};return t.drive?tr('🎮 You are driving it'):S.at>=0?tr('🚉 At {station}',{station:tr(STATIONS[S.at].name)}):tr('🚂 On its way');}},x,y);return true;}
+function railStep(dt){
+ TRAINS.forEach((t,k)=>{const S=t.S=trainState(k,dt);
   t.riders.forEach((g,n)=>{if(!g)return;if(g.remote||g.train!==k||(g.state!=='train'&&g.state!=='boarding')){t.riders[n]=null;return;}
    if(g.state==='train'){const c=carPose(S.s,seatCar(n));g.pos=c.g.at([0,.3,seatZ(n)]);g.yaw=c.yaw;}});
   if(S.at<0||G.t<t.next)return;
@@ -1422,13 +1479,14 @@ function railStep(){
   const w=G.guests.find(g=>g.state==='platform'&&g.st===S.at&&g.ctrl)||G.guests.find(g=>g.state==='platform'&&g.st===S.at&&!g.remote);
   if(w){w.state='boarding';w.train=k;t.riders[free]=w;t.next=G.t+.35;}});}
 function drawTrain(k){const t=TRAINS[k],{s,v}=t.S||trainAt(k);
- for(let i=0;i<=t.cars.length;i++){const c=carPose(s,i),g=c.g;if(tunAt(s-i*2.5+1.2)&&tunAt(s-i*2.5-1.2))continue;// (deep in a tunnel)
+ for(let i=0;i<=t.cars.length;i++){const c=carPose(s,i),g=c.g;
   g.box([0,.35,0],[1.0,.2,i?1.9:2.1],C.black,MAT(.6));
   for(const wz of i?[-.6,.6]:[-.65,0,.65])for(const sx of[-1,1])g.cyl([sx*.52,.27,wz],[.42,.1,.42],C.red,MAT(.6),rZ(Math.PI/2));
   if(!i){// the engine: a boiler and cab, yellow trim, a puffing chimney
    g.cyl([0,.82,.35],[.8,1.3,.8],t.eng,MAT(.85),rX(Math.PI/2));g.cyl([0,.82,1.01],[.62,.06,.62],C.yellow,MAT(.8),rX(Math.PI/2));
    g.cyl([0,1.4,.75],[.26,.55,.26],C.black,MAT(.6));g.cyl([0,1.7,.75],[.38,.1,.38],C.yellow,MAT(.8));g.sph([0,1.25,.15],[.34,.26,.34],C.yellow,MAT(.8));
-   g.box([0,1.05,-.6],[1.0,1.2,.8],t.eng,MAT(.85));g.box([0,1.25,-.6],[1.03,.38,.5],C.glass,MAT(1,0,3));g.box([0,1.7,-.6],[1.2,.1,1.0],C.black,MAT(.6));
+   if(DRIVE.cockpit(t)){g.box([0,.7,-.6],[1.0,.5,.8],t.eng,MAT(.85));for(const sx of[-1,1])g.box([sx*.48,1.0,-.6],[.06,.6,.8],t.eng,MAT(.85));}// (from the driver's seat: the cab's sides only)
+   else{g.box([0,1.05,-.6],[1.0,1.2,.8],t.eng,MAT(.85));g.box([0,1.25,-.6],[1.03,.38,.5],C.glass,MAT(1,0,3));g.box([0,1.7,-.6],[1.2,.1,1.0],C.black,MAT(.6));}
    g.box([0,.28,1.15],[.9,.2,.2],C.yellow,MAT(.8));g.sph([0,.82,1.06],[.18,.18,.08],C.warm,MAT(.5,2),I3,false);
    if(!tunAt(s))for(let n=v>0.1?6:3,q=0;q<n;q++){const a=(G.t*(v>0.1?1.4:.5)+q/n)%1,r=.22+a*.45;g.sph([(h2(q,3)-.5)*.3*a,1.9+a*(v>0.1?1.0:1.8),.75-a*v*.35],[r,r,r],C.white,MAT(.05,.2),I3,false);}}
   else{// a wagon: low sides, two benches (the passengers are guests, drawn with the others)
@@ -1481,10 +1539,13 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   for(const sx of[-1,1]){const gg=new Grp(add(foot,add(scl(rr,sx*.13),[0,.02,0])),m3mul(rY(g.yaw+P.steer*.06),rX(pitch)));gg.box([0,.015,.9],[.1,.03,2.5],g.app.skiCol,MAT(.95));gg.box([0,.06,2.2],[.1,.03,.16],g.app.skiCol,MAT(.95),rX(-.5));}
   if(P.v>3){const sr=mulberry32(G.t*30|0);for(let i=0;i<Math.min(12,P.v);i++){const s=.03+sr()*.05;W.sph(add(foot,add(scl(f,1.0+sr()*2.0),add(scl(rr,(sr()-.5)*2.4),[0,.05+sr()*.35,0]))),[s,s,s],C.white,MAT(.1,.3),I3,false);}}}
  SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw(cam);ANIMALS.draw(cam);
- // snowfall around the camera focus
- const sn=Math.round((G.lookName==='snow'?1400:350)*Q.snow),c=cam.target,R=cam.k>0.5?18:Math.max(20,G.iso.halfH*1.6);const sr=mulberry32(77);const wind=G.lookName==='snow'?2.2:0.5;
- for(let i=0;i<sn;i++){const H=16,fx=sr(),fz=sr(),fy=sr(),sp=0.8+sr()*0.8;const x=c[0]+((fx*2*R+G.t*wind)%(2*R))-R,z=c[2]+((fz*2*R+G.t*wind*.4)%(2*R))-R;const y=c[1]-3+H-((fy*H+G.t*sp)%H);
-  const s=(.05+sr()*.06)*(cam.k>0.5?0.6:1);W.box([x+Math.sin(G.t+i)*.3,y,z],[s,s,s],C.white,MAT(.2,.6),I3,false);}
+ // snowfall around the camera focus. From above, the box of falling snow, its flakes, their speed and the wind all
+ // scale with the zoom, so the snow looks the same zoomed in or out (a fixed box had put the same flakes, each
+ // bigger on screen, into a smaller view: much more snow zoomed in)
+ const iso=cam.k<=0.5,zk=iso?clamp(G.iso.halfH/12.5,.25,3):1;
+ const sn=Math.round((G.lookName==='snow'?1400:350)*Q.snow),c=cam.target,R=iso?20*zk:18,H=16*zk;const sr=mulberry32(77);const wind=(G.lookName==='snow'?2.2:0.5)*zk;
+ for(let i=0;i<sn;i++){const fx=sr(),fz=sr(),fy=sr(),sp=(0.8+sr()*0.8)*zk;const x=c[0]+((fx*2*R+G.t*wind)%(2*R))-R,z=c[2]+((fz*2*R+G.t*wind*.4)%(2*R))-R;const y=c[1]+(-3+16-((fy*16+G.t*sp/zk)%16))*zk;
+  const s=(.05+sr()*.06)*(iso?zk:0.6);W.box([x+Math.sin(G.t+i)*.3*zk,y,z],[s,s,s],C.white,MAT(.2,.6),I3,false);}
  TGT=SC;rt.setDynamic(DYN);}
 
 // a guest far away: a few boxes (lod 1) or a body and a head (lod 2), in the same colours as the full figure
@@ -1527,6 +1588,8 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const dt=clamp((now-last)/1000,0,0.1);last=now;// (never backwards)fpsAcc+=dt;fpsN++;if(fpsAcc>1){G.fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;}
  // transitions
  if(G.mode==='enter'){G.k=Math.min(1,G.k+dt/1.9);if(G.k>=1){G.mode='fps';const g=G.sel;g.ctrl=true;if(['ski','toPiste','toQueue','toLodge','toy'].includes(g.state)){unqueue(g);G.pl.v=g.state==='ski'?g.v:0;g.state='player';g.toy=null;}G.pl.crash=0;G.pl.jy=0;G.pl.jv=0;G.pl.ramp=null;showFPS(true);}}
+ if(G.mode==='drive')G.k=Math.min(1,G.k+dt/1.6);
+ if(G.mode==='dleave'){G.k=Math.max(0,G.k-dt/1.4);if(G.k<=0)G.mode='iso';}// (driving a vehicle: drive.js)
  if(G.mode==='leave'){G.k=Math.max(0,G.k-dt/1.6);if(G.sel)G.iso.target=vmix(G.iso.target,add(G.sel.pos,[0,0,0]),Math.min(1,dt*3));if(G.k<=0){G.mode='iso';G.sel=null;}}
  // iso controls
  const I=G.iso,K=G.keys;if(G.mode==='iso'){const r=[Math.cos(I.yaw),0,-Math.sin(I.yaw)],f=[-Math.sin(I.yaw),0,-Math.cos(I.yaw)];const sp=I.halfH*1.2*dt;
@@ -1534,7 +1597,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  flight(dt);I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
  G.snowK=mix(G.snowK,G.lookName==='snow'?1:0,Math.min(1,dt*1.2));lerpLook(G.look,dayLook(G.clock,G.snowK),Math.min(1,dt*3));
  // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
@@ -1552,7 +1615,15 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
 function project(p){const q=m4p(G.VP,p);return[(q[0]*.5+.5)*innerWidth,(1-(q[1]*.5+.5))*innerHeight,q[2]];}
 function pickGuest(x,y){let best=null,bd=34;for(const g of G.guests){if(g.state==='inside'||g.state==='buried'||g.state==='carried')continue;const s=project(add(g.pos,[0,.8,0]));if(s[2]>1)continue;const d=Math.hypot(s[0]-x,s[1]-y);if(d<bd){bd=d;best=g;}}return best;}
 function enter(g){if(G.mode!=='iso')return;G.pl.eyeY=null;G.pl.tilt=null;G.pl.slS=null;G.pl.vS=null;G.pl.chYaw=null;G.pl.chD=null;if(g.hiding){toast(tr("🙈 That's {name}! Find them as someone else.",{name:g.name}));return;}if(g.remote){toast(tr("That's {friend}'s skier!",{friend:g.remote.animal}));return;}G.sel=g;G.mode='enter';G.k=0;G.iso.fly=null;G.pl.lookYaw=0;G.pl.lookPitch=0;G.pl.v=0;$('card').hidden=true;}
-function leave(){if(G.mode!=='fps'&&G.mode!=='enter')return;const g=G.sel;releaseToAI(g);G.mode='leave';showFPS(false);G.iso.fly=null;G.iso.target=[...g.pos];G.iso.halfGoal=G.iso.halfH=Math.min(G.iso.halfGoal,14);}
+function leave(){if(G.mode==='drive'){DRIVE.stop();return;}if(G.mode!=='fps'&&G.mode!=='enter')return;const g=G.sel;releaseToAI(g);G.mode='leave';showFPS(false);G.iso.fly=null;G.iso.target=[...g.pos];G.iso.halfGoal=G.iso.halfH=Math.min(G.iso.halfGoal,14);}
+// the riding controls, for driving a vehicle (drive.js): the stick also goes forward and back, and the two buttons
+// are the vehicle's own (⬆️ Up / ⬇️ Down for the helicopter, Go / Stop on the ground)
+let keysWas=null;
+function driveControls(on,ui){showFPS(on);document.body.classList.toggle('drive',on);ui=on?ui:{push:'Go',pull:'Stop'};
+ const lbl=(id,t,ic)=>{const b=$(id),s=b.querySelector('span');s.dataset.t=t;s.textContent=tr(t);b.firstChild.textContent=ic+' ';};
+ lbl('bPush',ui.push,ui.push==='Up'?'⬆️':'▲');lbl('bBrake',ui.pull,ui.pull==='Down'?'⬇️':'✋');
+ const k=$('keys');if(on){if(keysWas==null)keysWas=k.dataset.t;k.dataset.t=ui.keys;}else if(keysWas!=null){k.dataset.t=keysWas;keysWas=null;}k.textContent=tr(k.dataset.t);
+ G.pl.btnPush=G.pl.btnBrake=false;G.pl.joyX=G.pl.joyY=0;$('knob').style.transform='';if(!on){$('bAct').hidden=true;$('nav').hidden=true;}}
 function showFPS(on){document.body.classList.toggle('fps',on);if(on){const k=$('keys');k.classList.remove('gone');clearTimeout(G.keysT);G.keysT=setTimeout(()=>k.classList.add('gone'),8000);}}
 function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=null;
  // a finger whose lift never reached us (Safari on iPad loses one now and then) would stay in ptrs for good:
@@ -1561,7 +1632,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  // and only the two newest fingers make a pinch.
  const pinchStart=()=>{const a=[...ptrs.values()].slice(-2);pinch=a.length===2?{d:Math.max(1,Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])),h:G.iso.halfGoal,ang:Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]),yaw:G.iso.yawGoal}:null;};
  cv.addEventListener('pointerdown',e=>{fadeHint();if(!$('settings').hidden)showSettings(false);try{cv.setPointerCapture(e.pointerId);}catch{}
-  if(e.isPrimary)ptrs.clear();ptrs.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,moved:0,btn:e.button};if(G.mode==='fps')G.pl.dragging=true;
+  if(e.isPrimary)ptrs.clear();ptrs.set(e.pointerId,[e.clientX,e.clientY]);down={x:e.clientX,y:e.clientY,moved:0,btn:e.button};if(G.mode==='fps'||G.mode==='drive')G.pl.dragging=true;
   pinchStart();});
  cv.addEventListener('pointermove',e=>{const prev=ptrs.get(e.pointerId);
   if(!prev){if(G.mode==='iso'&&e.pointerType==='mouse'){G.hover=pickGuest(e.clientX,e.clientY);cv.style.cursor=G.hover?'pointer':'grab';}return;}
@@ -1569,24 +1640,27 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
   if(ptrs.size>=2&&pinch){G.iso.fly=null;const a=[...ptrs.values()].slice(-2);if(!ptrs.has(e.pointerId)||(a[0]!==ptrs.get(e.pointerId)&&a[1]!==ptrs.get(e.pointerId)))return;const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);G.iso.halfGoal=clamp(pinch.h*pinch.d/d,4,62);const ang=Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);G.iso.yawGoal=pinch.yaw+(ang-pinch.ang);return;}
   if(G.mode==='iso'){const I=G.iso;if(down&&down.btn===2){I.yawGoal-=dx*0.006;return;}const s=2*I.halfH/innerHeight;const r=[Math.cos(I.yaw),0,-Math.sin(I.yaw)],f=[-Math.sin(I.yaw),0,-Math.cos(I.yaw)];
    I.fly=null;I.follow=null;I.target=add(I.target,add(scl(r,-dx*s),scl(f,dy*s/Math.sin(ISO_PITCH))));}
-  else if(G.mode==='fps'){G.pl.lookYaw=clamp(G.pl.lookYaw-dx*0.005,-2.2,2.2);G.pl.lookPitch=clamp(G.pl.lookPitch-dy*0.004,-0.8,0.8);}});
- const up=e=>{if(!ptrs.delete(e.pointerId))return;pinchStart();G.pl.dragging=ptrs.size>0&&G.mode==='fps';
+  else if(G.mode==='fps'||G.mode==='drive'){G.pl.lookYaw=clamp(G.pl.lookYaw-dx*0.005,-2.2,2.2);G.pl.lookPitch=clamp(G.pl.lookPitch-dy*0.004,-0.8,0.8);}});
+ const up=e=>{if(!ptrs.delete(e.pointerId))return;pinchStart();G.pl.dragging=ptrs.size>0&&(G.mode==='fps'||G.mode==='drive');
   if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0&&TOYS.tool){TOYS.tap(e.clientX,e.clientY);$('card').hidden=true;}
-  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g&&(TOYS.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY)||SNOW.tap(e.clientX,e.clientY)||PATROL.tap(e.clientX,e.clientY))){$('card').hidden=true;down=null;return;}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
+  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g){$('card').hidden=true;if(TOYS.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY)||SNOW.tap(e.clientX,e.clientY)||PATROL.tap(e.clientX,e.clientY)||trainTap(e.clientX,e.clientY)){down=null;return;}}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
  addEventListener('pointerup',up);addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();if(G.mode==='iso'){G.iso.fly=null;}if(G.mode==='iso')G.iso.halfGoal=clamp(G.iso.halfGoal*Math.exp(e.deltaY*0.0012),4,62);},{passive:false});
- addEventListener('keydown',e=>{G.keys[e.code]=true;if(e.code==='KeyM')MAP.toggle();if(e.code==='Escape'){if(MAP.isOpen())MAP.toggle(false);else if(G.mode==='fps'||G.mode==='enter')leave();else if(TOYS.tool)TOYS.setTool(null);else $('card').hidden=true;}
-  if(e.code==='KeyE'&&G.mode==='fps')doAction();if(e.code==='KeyV'&&(G.mode==='fps'||G.mode==='enter'))setView(G.view==='third'?'first':'third');if(e.code==='Space'&&G.mode==='iso'&&G.hover)enter(G.hover);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();});
+ addEventListener('keydown',e=>{G.keys[e.code]=true;if(e.code==='KeyM')MAP.toggle();if(e.code==='Escape'){if(MAP.isOpen())MAP.toggle(false);else if(G.mode==='fps'||G.mode==='enter'||G.mode==='drive')leave();else if(TOYS.tool)TOYS.setTool(null);else $('card').hidden=true;}
+  if(e.code==='KeyE'&&(G.mode==='fps'||G.mode==='drive'))doAction();if(e.code==='KeyV'&&(G.mode==='fps'||G.mode==='enter'||G.mode==='drive'))setView(G.view==='third'?'first':'third');if(e.code==='Space'&&G.mode==='iso'&&G.hover)enter(G.hover);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','PageUp','PageDown'].includes(e.code))e.preventDefault();});
  addEventListener('keyup',e=>{G.keys[e.code]=false;});addEventListener('blur',()=>{G.keys={};});
  // touch joystick + buttons
  const joy=$('joy'),knob=$('knob');let jid=null,jc=null;G.pl.joyX=0;G.pl.joyY=0;
  joy.addEventListener('pointerdown',e=>{jid=e.pointerId;try{joy.setPointerCapture(jid);}catch{}const r=joy.getBoundingClientRect();jc=[r.left+r.width/2,r.top+r.height/2];moveJ(e);});
  // the touch stick only steers (left/right); Push and Brake have their own buttons
- const moveJ=e=>{if(e.pointerId!==jid)return;const dx=clamp((e.clientX-jc[0])/60,-1,1);G.pl.joyX=dx;G.pl.joyY=0;knob.style.transform=`translateX(${dx*56}px)`;};
+ const moveJ=e=>{if(e.pointerId!==jid)return;const dx=clamp((e.clientX-jc[0])/60,-1,1);
+  if(G.mode==='drive'){const dy=clamp((e.clientY-jc[1])/34,-1,1);G.pl.joyX=dx;G.pl.joyY=dy;knob.style.transform=`translate(${dx*56}px,${dy*20}px)`;return;}// (driving: up on the stick goes forward)
+  G.pl.joyX=dx;G.pl.joyY=0;knob.style.transform=`translateX(${dx*56}px)`;};
  joy.addEventListener('pointermove',moveJ);const endJ=e=>{if(e.pointerId!==jid)return;jid=null;G.pl.joyX=0;G.pl.joyY=0;knob.style.transform='';};joy.addEventListener('pointerup',endJ);joy.addEventListener('pointercancel',endJ);
  const hold=(id,key)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();G.pl[key]=true;});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{G.pl[key]=false;});};
  hold('bPush','btnPush');hold('bBrake','btnBrake');$('bAct').onclick=doAction;$('bLeave').onclick=leave;$('bView').onclick=()=>setView(G.view==='third'?'first':'third');setView(G.view);document.querySelectorAll('[data-world]').forEach(b=>{b.onclick=()=>setWorld(b.dataset.world);});setWorld(G.world);
- $('cardGo').onclick=()=>{if(G.cardG)enter(G.cardG);};$('cardWave').onclick=()=>TOYS.wave(G.cardG);$('cardHat').onclick=()=>TOYS.hat(G.cardG);$('cardX').onclick=()=>$('card').hidden=true;
+ $('cardGo').onclick=()=>{if(G.cardO)G.cardO.go[1]();else if(G.cardG)enter(G.cardG);};
+ $('cardHeli').onclick=()=>{if(G.cardO){const x=G.cardX;if(x&&x[2]()!==false)$('card').hidden=true;}else if(G.cardG&&PATROL.send(G.cardG))$('card').hidden=true;};$('cardWave').onclick=()=>TOYS.wave(G.cardG);$('cardHat').onclick=()=>TOYS.hat(G.cardG);$('cardX').onclick=()=>$('card').hidden=true;
  $('weather').onclick=()=>setWeather(WEATHER[(WEATHER.indexOf(G.lookName)+1)%WEATHER.length],true);$('time').onclick=skipTime;addEventListener('langchange',()=>{timeShown='';timeButton();});
  $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
  $('zin').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal/1.4,4,62));$('zout').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal*1.4,4,62));
@@ -1604,9 +1678,15 @@ function showSettings(on){$('settings').hidden=!on;$('gear').setAttribute('aria-
 // hints: gone after the first tap, or after a while; the riding keys after a few seconds
 function fadeHint(){$('hint').classList.add('gone');}
 setTimeout(fadeHint,14000);
-function showCard(g,x,y){G.cardG=g;const c=$('card');$('cardName').textContent=g.name;$('cardAct').textContent=activity(g);$('cardWant').textContent=wantsText(g);$('cardSkill').textContent=(g.board?'🏂 ':'⛷️ ')+(g.skill>0.7?'★★★':g.skill>0.35?'★★☆':'★☆☆');
- c.hidden=false;// beside the guest, on whichever side has room, never under the top row or off the screen
- const w=c.offsetWidth,h=c.offsetHeight,lx=x+16+w<innerWidth-8?x+16:x-16-w;c.style.left=clamp(lx,8,innerWidth-w-8)+'px';c.style.top=clamp(y-h/2,58,Math.max(58,innerHeight-h-8))+'px';}
+// the card's big button and the second one: Ride! (and the helicopter, for a fallen guest) on a guest's card, Drive!
+// (and what else it does) on a vehicle's (spec: { title, status(), go: [label, run], extra() -> [label, vars, run] })
+function cardButtons(go,extra){const b=$('cardGo');b.dataset.t=go;b.textContent=tr(go);const h=$('cardHeli');h.hidden=!extra;if(extra){h.dataset.t=extra[0];h.textContent=tr(extra[0],extra[1]||undefined);}}
+function showVehCard(spec,x,y){G.cardG=null;G.cardO=spec;const c=$('card');c.classList.add('heli');$('cardName').textContent=tr(spec.title);$('cardAct').textContent=spec.status();$('cardWant').textContent='';$('cardSkill').textContent='';$('cardFun').hidden=true;
+ G.cardX=spec.extra?spec.extra():null;cardButtons(spec.go[0],G.cardX);c.hidden=false;placeCard(c,x,y);}
+function showCard(g,x,y){G.cardG=g;G.cardO=null;const c=$('card');c.classList.remove('heli');$('cardFun').hidden=false;cardButtons('🎿 Ride!',g.state==='fallen'&&!g.remote?['🚁 Send the helicopter']:null);$('cardName').textContent=g.name;$('cardAct').textContent=activity(g);$('cardWant').textContent=wantsText(g);$('cardSkill').textContent=(g.board?'🏂 ':'⛷️ ')+(g.skill>0.7?'★★★':g.skill>0.35?'★★☆':'★☆☆');
+ c.hidden=false;placeCard(c,x,y);}
+// beside the guest, on whichever side has room, never under the top row or off the screen
+function placeCard(c,x,y){const w=c.offsetWidth,h=c.offsetHeight,lx=x+16+w<innerWidth-8?x+16:x-16-w;c.style.left=clamp(lx,8,innerWidth-w-8)+'px';c.style.top=clamp(y-h/2,58,Math.max(58,innerHeight-h-8))+'px';}
 // ---------- HUD ----------
 let hudT=0;
 // the labels over guests (🆘, friends, bubbles, the name under the mouse): a pool of elements, each moved and changed
@@ -1621,7 +1701,7 @@ function labsDone(){for(let i=labN;i<LABS.length;i++)if(!LABS[i].hidden)LABS[i].
 function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(G.clock%60);
  if(hudT%10===0){const cnt={ski:0,lift:0,lodge:0,queue:0,fallen:0};for(const g of G.guests){if(g.state==='ski'||g.state==='player')cnt.ski++;else if(g.state==='lift')cnt.lift++;else if(g.state==='inside'||g.state==='toLodge')cnt.lodge++;else if(g.state==='queue')cnt.queue++;else if(g.state==='fallen')cnt.fallen++;}
   $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k −${Math.round(rt.stats.small/1000)}k`;
-  if(G.cardG&&!$('card').hidden){$('cardAct').textContent=activity(G.cardG);$('cardWant').textContent=wantsText(G.cardG);}timeButton();}
+  if(G.cardG&&!$('card').hidden){$('cardAct').textContent=activity(G.cardG);$('cardWant').textContent=wantsText(G.cardG);}if(G.cardO&&!$('card').hidden)$('cardAct').textContent=G.cardO.status();timeButton();}
  // fallen labels
  if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab',`🆘 ${g.name}`,s);}}
  for(const g of G.guests){if(!g.remote)continue;const s=project(add(g.pos,[0,2.4+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab friend',g.remote.animal,s,g.remote.color);}
@@ -1635,6 +1715,7 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
  if(G.mode==='fps'||G.mode==='leave'||G.mode==='enter'){const g=G.sel;
   let a=nearbyAction(g);if(a)G.lastAct={a,t:G.t};else if(G.lastAct&&G.t-G.lastAct.t<2&&g&&g.state==='player'&&(G.lastAct.a.type==='lift'||G.lastAct.a.type==='train'))a=G.lastAct.a;
   $('bAct').hidden=!a;if($('actLbl').textContent!==(a?a.label:''))$('actLbl').textContent=a?a.label:'';}
+ else if(G.mode==='drive'){const a=DRIVE.action();$('bAct').hidden=!a;if($('actLbl').textContent!==(a?a.label:''))$('actLbl').textContent=a?a.label:'';DRIVE.hud();}
  MISSIONS.hud();MAP.update(performance.now());
  const tt=G.toastT-G.t;$('toast').style.opacity=tt>0?Math.min(1,tt):0;$('toybar').hidden=G.mode!=='iso';}
 const flat2=(a,b)=>(a[0]-b[0])**2+(a[2]-b[2])**2;

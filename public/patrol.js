@@ -6,10 +6,13 @@
 //   helicopter  on its pad in the forest. It flies to a guest who fell off piste and brings them back, and to a
 //               snow slide, where the avalanche dog jumps out and sits barking by each skier still under the snow
 //               until a player digs them out.
-// Tap a patroller, the helicopter or the dog to follow them. Each device has its own patrol, like its own guests
+// Tap a patroller, the helicopter or the dog to follow them. The helicopter's card sends it to a fallen guest (so does
+// a fallen guest's own card), or hands the player the controls: see "flying it yourself" below. Each device has its own patrol, like its own guests
 // (a snow slide is shared, so the dog helps everyone at it).
 // Classic script, loaded after snow.js: it uses the game's globals (G, W, Grp, figure, snowmobile, MISSIONS, ...).
-// game.js calls PATROL.update(dt), PATROL.draw(cam), PATROL.tap(x, y) and PATROL.lights(...).
+// game.js calls PATROL.update(dt), PATROL.draw(cam), PATROL.tap(x, y) and PATROL.lights(...); and, for the player,
+// PATROL.send(guest) and PATROL.status(); the helicopter and the snowmobiles are driven through drive.js
+// (heliVeh, sledVeh).
 'use strict';
 const PATROL = (() => {
   const rnd = mulberry32(5150), rr = (a, b) => a + (b - a) * rnd();
@@ -37,7 +40,8 @@ const PATROL = (() => {
       const home = [44.4 + i * 1.9, 0, 61.4];
       crew.push({ i, home, p: at(home[0], home[2]), yaw: Math.PI / 2, mode: 'home', who: null, P: null, d: 0, sled: false, t: 0, skin: SKIN[i % SKIN.length] });
     }
-    heli = { p: at(PAD[0], PAD[1]), yaw: Math.PI / 2, mode: 'pad', rotor: 0, spin: 0, job: null, to: null, alt: 0, t: 0, who: null };
+    PL.on = false;   // (flying it when the world changed: drive.js takes the player back to the map)
+    heli = { p: at(PAD[0], PAD[1]), yaw: Math.PI / 2, mode: 'pad', rotor: 0, spin: 0, job: null, to: null, alt: 0, t: 0, who: null, tilt: 0, bank: 0 };
     dog = { p: [...heli.p], yaw: 0, mode: 'heli', target: null, ph: 0, wag: 0 };
     ready = true;
   }
@@ -67,6 +71,7 @@ const PATROL = (() => {
   }
   function crewStep(c, dt) {
     const g = c.who, waiting = g && g.state === 'fallen' && g.patrolBy === c && !g.ctrl && !g.remote;   // (a player who took the guest over: not ours any more)
+    if (c.mode === 'player') return;   // (the player drives it: drive.js)
     if (c.mode === 'home') { c.yaw = angLerp(c.yaw, Math.PI / 2, Math.min(1, dt * 3)); return; }
     if (c.mode === 'toRun') { if (!waiting) return back(c); if (drive(c, runEnd(c.P), 7, dt)) { c.mode = 'up'; c.d = c.P.len; } return; }
     if (c.mode === 'up') { if (!waiting) return back(c); if (alongRun(c, Math.min(c.P.len, g.d + 1.5), 8, dt)) { c.mode = 'help'; c.t = 2.6; } return; }
@@ -104,13 +109,15 @@ const PATROL = (() => {
   function fly(to, job) {
     let top = 0;
     for (let i = 0; i <= 20; i++) { const x = mix(heli.p[0], to[0], i / 20), z = mix(heli.p[2], to[2], i / 20); top = Math.max(top, hAt(x, z)); }
-    heli.to = at(to[0], to[2]); heli.alt = top + 12; heli.job = job; heli.mode = 'spinup'; heli.t = 0;
+    heli.to = at(to[0], to[2]); heli.alt = Math.max(top + 12, heli.p[1]); heli.job = job; heli.mode = 'spinup'; heli.t = 0;
     emit('rotor', heli.p);
   }
   function heliStep(dt) {
     const H = heli;
     H.spin = mix(H.spin, H.mode === 'pad' || H.mode === 'ground' && H.t > 3 ? 0 : 1, Math.min(1, dt * (H.spin < .5 ? 0.6 : 1.2)));
     H.rotor += dt * 32 * H.spin;
+    if (H.mode === 'pilot') return pilotStep(dt);
+    H.tilt = mix(H.tilt, H.mode === 'fly' ? 0.12 : 0, Math.min(1, dt * 2)); H.bank = mix(H.bank, 0, Math.min(1, dt * 2));
     if (H.mode === 'pad' || H.mode === 'ground') return;
     if (H.mode === 'spinup') { if ((H.t += dt) > 1.6) H.mode = 'climb'; return; }
     if (H.mode === 'climb') { H.p[1] = Math.min(H.alt, H.p[1] + 5 * dt); const d = [H.to[0] - H.p[0], H.to[2] - H.p[2]]; H.yaw = angLerp(H.yaw, Math.atan2(d[0], d[1]), Math.min(1, dt * 1.5)); if (H.p[1] >= H.alt - 0.1) H.mode = 'fly'; return; }
@@ -182,6 +189,200 @@ const PATROL = (() => {
     return [p[0] + 6, 0, p[2]];
   }
 
+  // ---------- sending it ----------
+  // free for a new job: on its pad, or on the way home with nobody aboard (and nobody flying it)
+  const heliFree = () => !PL.on && (heli.mode === 'pad' || (heli.job === 'home' && !heli.who && heli.mode !== 'ground'));
+  const canFetch = (g) => g && g.state === 'fallen' && !g.ctrl && !g.remote;
+  // the player sends the helicopter to a fallen guest (from the guest's card, or the helicopter's)
+  function send(g) {
+    if (!ready || !canFetch(g)) return false;
+    if (heli.who === g) { toast(tr('🚁 The helicopter is already on its way to {name}', { name: g.name })); return true; }
+    if (!heliFree()) { toast(tr('🚁 The helicopter is busy. Try again soon!')); return false; }
+    const c = g.patrolBy && g.patrolBy !== 'heli' ? g.patrolBy : null;
+    if (c && crew.includes(c)) back(c);   // (the snowmobile turns round: the helicopter takes this one)
+    heli.who = g; g.patrolBy = 'heli'; fly(landingNear(g.pos), 'guest');
+    G.iso.follow = heli; toast(tr('🚁 The helicopter is on its way to {name}!', { name: g.name }));
+    return true;
+  }
+  // who the helicopter's card offers to fetch: whoever has been lying in the snow longest
+  function rescueTarget() {
+    if (!heliFree()) return null;
+    let best = null; for (const g of G.guests) if (canFetch(g) && g.patrolBy !== 'heli' && (!best || g.fallT > best.fallT)) best = g;
+    return best;
+  }
+  function status() {
+    const H = heli;
+    if (PL.on) return tr('🎮 You are flying it');
+    if (H.mode === 'pad') return tr('🚁 Ready on the helipad');
+    return H.job === 'slide' ? tr('🚁 Flying to the snow slide') : H.job === 'home' ? tr('🚁 Flying home') : tr('🚁 Rescue flight for {name}', { name: H.who ? H.who.name : '' });
+  }
+
+  // ---------- flying it yourself ----------
+  // The stick (or the arrows, W A S D) flies forward and back and turns; ⬆️ / ⬇️ (Space / Shift) climb and come down.
+  // Nothing can go wrong: it stays clear of the snow and the treetops, rises over a slope ahead in good time, and
+  // only settles where the snow is open. Low by a fallen guest, the button picks them up (or, in the air, lands
+  // there by itself); at the helipad or the patrol hut it drops them off for stars. At a snow slide it lets Rex out.
+  // Back (Esc) hands it to its own pilot again, who flies it home.
+  const PL = { on: false, v: 0, vy: 0, turn: 0, low: false, rotorT: 0, chYaw: null, landAt: null };
+  function take() {
+    const H = heli;
+    if (H.who && H.who.state !== 'carried') { if (H.who.patrolBy === 'heli') H.who.patrolBy = null; H.who = null; }   // (a flight on its way: yours now)
+    if (dog.mode === 'aboard') dog.mode = 'heli';
+    H.job = null; H.mode = 'pilot'; H.to = null;
+    Object.assign(PL, { on: true, v: 0, vy: 0, turn: 0, rotorT: 0, landAt: null, low: H.p[1] - hAt(H.p[0], H.p[2]) < 0.3 });
+    emit('rotor', H.p);
+  }
+  function release() {
+    PL.on = false;
+    const H = heli, low = H.p[1] - hAt(H.p[0], H.p[2]) < 0.3;
+    if (dog.mode === 'run' || dog.mode === 'sit') { if (low) { H.mode = 'ground'; H.job = 'slide'; H.t = 0; } else fly(landingNear(dog.p), 'slide'); }   // (it waits for the dog)
+    else if (low && flat(H.p, [PAD[0], 0, PAD[1]]) < 4) { H.mode = 'pad'; H.job = 'home'; landed(); }
+    else fly([PAD[0], 0, PAD[1]], 'home');   // (a guest still aboard goes to the hut from the pad)
+  }
+  // the highest thing under (x, z): the snow, or the top of a tree
+  function skyFloor(x, z) {
+    let y = hAt(x, z); const xi = Math.floor(x), zi = Math.floor(z);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const a = G.TH.get((xi + i) + ',' + (zi + j)); if (!a) continue;
+      for (const t of a) if (Math.hypot(t[0] - x, t[1] - z) < 0.8 * t[2] + 1.2) y = Math.max(y, hAt(t[0], t[1]) + 2.6 * t[2] + 0.6);
+    }
+    return y;
+  }
+  function pilotStep(dt) {
+    if (G.mode !== 'drive') return;   // (the camera still gliding out: it hovers)
+    const H = heli, inp = DRIVE.input();
+    let turn = inp.turn, go = inp.go, lift = inp.up - inp.down;
+    if (Math.abs(turn) > 0.1 || Math.abs(go) > 0.1 || Math.abs(lift) > 0.1) PL.landAt = null;   // (the player's hands on the controls)
+    // landing by itself: across to the open snow, turning toward it, then gently down
+    if (PL.landAt) {
+      const d = [PL.landAt[0] - H.p[0], PL.landAt[2] - H.p[2]], l = Math.hypot(d[0], d[1]);
+      if (l > 0.6) { H.yaw = angLerp(H.yaw, Math.atan2(d[0], d[1]), Math.min(1, dt * 2.5)); go = clamp(l / 8, 0.15, 0.7) * Math.max(0, Math.cos(angLerp(0, Math.atan2(d[0], d[1]) - H.yaw, 1))); }
+      else { PL.v *= Math.exp(-dt * 4); lift = -1; }
+      if (PL.low) PL.landAt = null;
+    }
+    PL.turn = mix(PL.turn, turn, Math.min(1, dt * 4));
+    H.yaw += PL.turn * 1.5 * dt;
+    const vT = go > 0 ? go * 16 : go * 6;
+    PL.v = mix(PL.v, vT, Math.min(1, dt * (Math.abs(vT) > Math.abs(PL.v) ? 0.9 : 1.4)));
+    PL.vy = mix(PL.vy, lift * 6, Math.min(1, dt * 3));
+    H.tilt = mix(H.tilt, PL.v / 16 * 0.22, Math.min(1, dt * 3)); H.bank = mix(H.bank, -PL.turn * Math.min(1, Math.abs(PL.v) / 6 + 0.3) * 0.22, Math.min(1, dt * 3));
+    if ((PL.rotorT -= dt) <= 0) { PL.rotorT = 1.8; emit('rotor', H.p); }
+    if (PL.low) {   // on the snow, the rotor turning: off again with ⬆️ or the stick
+      if (lift > 0.1 || Math.abs(go) > 0.2) { PL.low = false; PL.vy = Math.max(PL.vy, 3); }
+      else { PL.v = 0; H.p = at(H.p[0], H.p[2]); return; }
+    }
+    const f = fwd(H.yaw);
+    const x = clamp(H.p[0] + f[0] * PL.v * dt, G0 + 2, G0 + GS - 2), z = clamp(H.p[2] + f[2] * PL.v * dt, G0 + 2, G0 + GS - 2);
+    const gnd = hAt(x, z), top = skyFloor(x, z), open = top <= gnd + 0.05;
+    let y = H.p[1] + PL.vy * dt;
+    // a slope or a forest ahead: up over it in good time
+    if (Math.abs(PL.v) > 1) {
+      const k = Math.sign(PL.v) * Math.min(12, Math.abs(PL.v) * 0.9), ax = x + f[0] * k, az = z + f[2] * k, ah = skyFloor(ax, az);
+      const want = ah + (ah <= hAt(ax, az) + 0.05 ? 0.6 : 1.6);
+      if (y < want) { y = Math.min(want, y + Math.max(2.5, (want - y) * 2.5) * dt); PL.vy = Math.max(PL.vy, 0); }
+    }
+    const min = open ? gnd : top + 1;   // (right down onto open snow, never into the trees)
+    if (y < min) { y = min; PL.vy = Math.max(0, PL.vy); }
+    y = Math.min(y, gnd + 45);
+    H.p = [x, y, z];
+    if (open && y - gnd < 0.05 && Math.abs(PL.v) < 1.5 && lift <= 0) { PL.low = true; PL.v = 0; H.p = at(x, z); }
+  }
+  const heliR = (H) => m3mul(rY(H.yaw), m3mul(rX(H.tilt || 0), rZ(H.bank || 0)));
+  // the pilot's seat, looking out of the bubble (leaning into the turn, a little)
+  const heliSeat = () => { const H = heli; return { eye: add(H.p, m3v(heliR(H), [-.4, 1.62, 1.05])), yaw: H.yaw, pitch: -0.36 - (H.tilt || 0) * 0.8, roll: (H.bank || 0) * 0.5 }; };
+  // the button: what can be done here
+  function nearestFallen(p, r) { let best = null, bd = r; for (const g of G.guests) { if (!canFetch(g)) continue; const d = flat(g.pos, p); if (d < bd) { bd = d; best = g; } } return best; }
+  function action() {
+    if (!PL.on) return null;
+    const H = heli, low = PL.low || H.p[1] - hAt(H.p[0], H.p[2]) < 0.4;
+    const land = (p) => () => { PL.landAt = landingNear(p); };
+    const w = H.who && H.who.state === 'carried' ? H.who : null;
+    if (w) {
+      const home = flat(H.p, [PAD[0], 0, PAD[1]]) < 12 || flat(H.p, [HUT[0], 0, HUT[1]]) < 16;
+      if (!home) return null;
+      return low ? { label: tr('🏥 Drop off {name}', { name: w.name }), run: dropOff } : { label: tr('⬇️ Land'), run: () => { PL.landAt = [H.p[0], 0, H.p[2]]; } };
+    }
+    const g = nearestFallen(H.p, low ? 15 : 26);
+    if (g) return low ? { label: tr('🚁 Pick up {name}', { name: g.name }), run: () => pickUp(g) } : { label: tr('⬇️ Land by {name}', { name: g.name }), run: land(g.pos) };
+    const m = slideMission();
+    if (m && dog.mode === 'heli') {
+      const v = m.victims.find((v, i) => !(m.mask & (1 << i)) && flat(H.p, [v.x, 0, v.z]) < 32);
+      if (v) return low ? { label: tr('🐕 {dog}, find them!', { dog: DOG }), run: dogOut } : { label: tr('⬇️ Land at the snow slide'), run: land([v.x, 0, v.z]) };
+    }
+    return null;
+  }
+  function pickUp(g) {
+    if (!canFetch(g) || heli.who) return;
+    g.state = 'carried'; g.patrolBy = null; g.fallT = 0; heli.who = g; tow.set(g, 'heli');
+    emit('help', g.pos); toast(tr('🚁 {name} is on board! Fly to the helipad 🅷', { name: g.name }));
+  }
+  function dropOff() {
+    const w = heli.who; if (!w) return;
+    heli.who = null; tow.delete(w);
+    w.door = [HUT[0] - .2, 0, HUT[1]]; w.pos = at(HUT[0], HUT[1]); w.goal = null; w.state = 'inside'; w.timer = 15;
+    G.assists++; TOYS.give(4, tr('🩹 {name} is safe and sound!', { name: w.name }), heli.p);
+  }
+  function dogOut() { dog.mode = 'run'; dog.p = add(heli.p, [1.2, 0, 0]); dog.target = null; emit('bark', dog.p); }
+  // the arrow at the top while flying: the helipad with a guest aboard, else the guest lying longest in the snow,
+  // else a snow slide while the dog is aboard
+  function hud() {
+    const nav = $('nav'), H = heli;
+    let t = null, txt = '';
+    if (H.who && H.who.state === 'carried') { t = [PAD[0], 0, PAD[1]]; txt = tr('🅷 The helipad'); }
+    else {
+      const g = nearestFallen(H.p, 1e9); const m = slideMission();
+      if (g) { t = g.pos; txt = `🆘 ${g.name}`; }
+      else if (m && dog.mode === 'heli') { const v = m.victims.find((v, i) => !(m.mask & (1 << i))); if (v) { t = [v.x, 0, v.z]; txt = tr('❄️ Snow slide'); } }
+    }
+    return DRIVE.arrow(t, txt);
+  }
+
+  // ---------- the vehicles as drive.js drives them ----------
+  const heliVeh = {
+    get obj() { return heli; }, get follow() { return heli; }, icon: '🚁', hello: '🚁 You are the pilot! Up and away!',
+    ui: { push: 'Up', pull: 'Down', keys: '◀ ▶ turn · ▲ ▼ fly · Space up · Shift down · E help · V camera · Esc back' },
+    take, release, pos: () => heli.p, yaw: () => heli.yaw, cockpit: heliSeat, chase: { D: 11, up: 1.6, a: 0.4, look: 0.02 }, action, hud,
+  };
+  function pilot() { if (ready) DRIVE.start(heliVeh); }
+  // a snowmobile: help fallen guests up; one riding on its sled is dropped off at the patrol hut
+  function sledVeh(c) {
+    return {
+      obj: c, follow: c, icon: '🛷', hello: '🛷 You drive the snowmobile! Find someone who fell and help them up.',
+      ui: { push: 'Go', pull: 'Stop', keys: '◀ ▶ turn · ▲ ▼ drive · E help · V camera · Esc back' },
+      take() {
+        if (c.who && c.who.state !== 'carried') { if (c.who.patrolBy === c) c.who.patrolBy = null; c.who = null; }
+        c.mode = 'player'; c.v = 0; c.P = null; emit('engine', c.p);
+      },
+      release() { c.mode = 'home2'; c.v = 0; },   // (back to the hut by itself, a guest on the sled dropped off there)
+      pos: () => c.p, yaw: () => c.yaw,
+      cockpit: () => ({ eye: add(c.p, add(scl(fwd(c.yaw), -0.2), [0, 1.45, 0])), yaw: c.yaw, pitch: -0.22 - (c.pitch || 0), roll: 0 }),
+      chase: { D: 6, up: 1.3, a: 0.34, look: 0.08 },
+      step(dt, inp) { DRIVE.ground(c, inp, dt, { vmax: 11, vback: 3, acc: 1.4, coast: 1.2, brake: 4, turn: 1.8, len: 1.6, climb: 0.9 }); carry(c); },
+      sound: () => (Math.abs(c.v || 0) > 0.5 ? ['engine', 1.4] : null),
+      action() {
+        const w = c.who && c.who.state === 'carried' ? c.who : null;
+        if (w) return flat(c.p, [HUT[0], 0, HUT[1]]) < 12 ? { label: tr('🏥 Drop off {name}', { name: w.name }), run: () => sledDrop(c) } : null;
+        const g = nearestFallen(c.p, 4); if (!g) return null;
+        return { label: tr('🤝 Help {name}', { name: g.name }), run: () => helpUp(g) };
+      },
+      hud() {
+        if (c.who && c.who.state === 'carried') return DRIVE.arrow([HUT[0], 0, HUT[1]], tr('🏥 The patrol hut'));
+        const g = nearestFallen(c.p, 1e9); return g ? DRIVE.arrow(g.pos, `🆘 ${g.name}`) : false;
+      },
+    };
+  }
+  function helpUp(g) {
+    if (!canFetch(g)) return;
+    if (crew.includes(g.patrolBy)) back(g.patrolBy); else if (g.patrolBy === 'heli') g.patrolBy = null;
+    g.state = 'ski'; g.patrolBy = null; g.fallT = 0; g.waveT = 2.5; G.assists++; emit('help', g.pos);
+    TOYS.give(3, tr('{name} is up again!', { name: g.name }), g.pos);
+  }
+  function sledDrop(c) {
+    const w = c.who; if (!w) return;
+    c.who = null; tow.delete(w); w.pos = at(HUT[0] + .5, HUT[1]); w.door = [HUT[0] - .2, 0, HUT[1]]; w.goal = null; w.state = 'toLodge'; feel(w, '🩹');
+    G.assists++; TOYS.give(3, tr('🩹 {name} is safe and sound!', { name: w.name }), c.p);
+  }
+
   // ---------- update ----------
   const nearCam = (p, r) => flat(p, G.iso.target) < r || (G.sel && G.mode === 'fps' && flat(p, G.sel.pos) < r);
   // (only for whoever is watching: following one of them, or riding close by; else the messages pile up)
@@ -225,17 +426,22 @@ const PATROL = (() => {
     for (const c of cand) { const s = project(c.p); const d = Math.hypot(s[0] - x, s[1] - y); if (s[2] < 1 && d < bd) { bd = d; best = c.o; } }
     if (!best) return false;
     G.iso.follow = best;
-    if (best === heli) {
-      emit('rotor', heli.p);
-      toast(heli.mode === 'pad' ? tr('🚁 The rescue helicopter is ready') : heli.job === 'slide' ? tr('🚁 Flying to the snow slide') : heli.job === 'home' ? tr('🚁 Flying home') : tr('🚁 Rescue flight for {name}', { name: heli.who ? heli.who.name : '' }));
-    } else if (best === dog) { emit('bark', dog.p); toast(tr('🐕 {dog} is sniffing for skiers under the snow', { dog: DOG })); }
-    else {
-      const c = best, n = c.who ? c.who.name : '';
-      emit('honk', c.p);
-      toast(c.mode === 'home' ? tr('🚑 Waiting by the patrol hut') : c.mode === 'help' ? tr('🚑 Helping {name}', { name: n }) : c.who && c.who.state === 'carried' ? tr('🚑 Taking {name} down on the sled', { name: n }) : c.who ? tr('🚑 On the way to {name}', { name: n }) : tr('🚑 Going back to the hut'));
-    }
+    if (best === heli) { emit('rotor', heli.p); showVehCard(heliCard, x, y); } else if (best === dog) { emit('bark', dog.p); toast(tr('🐕 {dog} is sniffing for skiers under the snow', { dog: DOG })); }
+    else { emit('honk', best.p); showVehCard(sledCard(best), x, y); }
     return true;
   }
+  // the cards a tap opens (game.js showVehCard): what it's doing, drive it, and for the helicopter a rescue to send
+  const heliCard = {
+    title: '🚁 Rescue helicopter', status, go: ['🚁 Fly it!', pilot],
+    extra: () => { const f = rescueTarget(); return f ? ['🆘 Fetch {name}', { name: f.name }, () => send(f)] : null; },
+  };
+  const sledCard = (c) => ({
+    title: '🛷 Snowmobile', go: ['🎮 Drive!', () => DRIVE.start(sledVeh(c))], extra: () => null,
+    status() {
+      const n = c.who ? c.who.name : '';
+      return c.mode === 'player' ? tr('🎮 You are driving it') : c.mode === 'home' ? tr('🚑 Waiting by the patrol hut') : c.mode === 'help' ? tr('🚑 Helping {name}', { name: n }) : c.who && c.who.state === 'carried' ? tr('🚑 Taking {name} down on the sled', { name: n }) : c.who ? tr('🚑 On the way to {name}', { name: n }) : tr('🚑 Going back to the hut');
+    },
+  });
   // headlights and the helicopter's searchlight after dark (game.js pickLamps)
   function lights(cand, d2) {
     if (!G.night) return;
@@ -257,7 +463,7 @@ const PATROL = (() => {
     }
     snowmobile(c.p, c.yaw);
     const f = fwd(c.yaw);
-    if (out || c.mode === 'home') patroller(add(c.p, add(scl(f, -0.15), [0, 0.42, 0])), c.yaw, c, 'sit', [[-1.1, .15], [-1.1, .15]]);
+    if (!DRIVE.cockpit(c)) patroller(add(c.p, add(scl(f, -0.15), [0, 0.42, 0])), c.yaw, c, 'sit', [[-1.1, .15], [-1.1, .15]]);
     // a blue light on the handlebar while on a call
     if (out) W.box(add(c.p, add(scl(f, 0.25), [0, 1.0, 0])), [.12, .12, .12], C.azure, MAT(.8, Math.sin(G.t * 10 + c.i) > 0 ? 3 : .3), I3, false);
     if (c.sled || tow.get(c.who) === c) drawSled(c, f);
@@ -270,8 +476,20 @@ const PATROL = (() => {
     if (w && w.state === 'carried') { const A = w.app; figure(add(p, [0, .35, -0.6]), c.yaw, { R: rX(Math.PI / 2), jacket: A.jacket, pants: A.pants, skin: A.skin, helmet: A.helmet, head: 'helmet', goggle: A.goggle, glove: A.glove, arms: [[-.3, .2], [-.3, .2]] }); g.box([0, .5, -0.1], [.7, .06, .9], hex('#2563EB'), MAT(.4)); }
   }
   function drawHeli() {
-    const H = heli, g = new Grp(H.p, rY(H.yaw)), R = COL.heli, M = MAT(.85);
+    const H = heli, g = new Grp(H.p, heliR(H)), R = COL.heli, M = MAT(.85);
+    const inside = DRIVE.cockpit(heli);   // (from the pilot's seat: the cabin around the camera stays out of the way)
+    if (inside) {
+      // the dashboard in front of the pilot, its lights blinking, and the skids below
+      g.box([-.2, .42, 2.15], [1.3, .2, .26], C.dgrey, MAT(.6)); g.box([-.3, .53, 2.12], [.4, .04, .14], C.black, MAT(.4));
+      for (let i = 0; i < 3; i++) g.box([-.8 + i * .14, .54, 2.2], [.06, .05, .06], [C.green, C.yellow, C.red][i], MAT(.8, Math.sin(G.t * (3 + i)) > 0 ? 3 : .5), I3, false);
+      for (const s of [-1, 1]) g.box([s * .85, .08, 0], [.08, .08, 3.4], C.dgrey, MAT(.8));
+      const rg = g.sub([0, 2.28, 0], rY(H.rotor)); for (let k = 0; k < 2; k++) rg.box([0, 0, 0], [.22, .04, 8.6], C.dgrey, MAT(.6), rY(k * Math.PI / 2), false);
+      if (H.who && H.who.state === 'carried') { const A = H.who.app; figure(g.at([.4, .45, .9]), H.yaw, { pose: 'sit', jacket: A.jacket, pants: A.pants, skin: A.skin, helmet: A.helmet, head: 'helmet', goggle: A.goggle, glove: A.glove }); }
+      return;
+    }
     g.box([0, 1.2, 0], [1.6, 1.4, 3.0], R, M); g.box([0, .58, 0], [1.5, .14, 2.8], C.white, M);
+    // the pilot, in the left seat (a patroller, helmet on)
+    figure(g.at([-.4, .45, 1.0]), H.yaw, { pose: 'sit', jacket: C.red, pants: COL.pants, skin: SKIN[3 % SKIN.length], helmet: COL.helmet, head: 'helmet', goggle: COL.goggle, glove: COL.glove });
     g.sph([0, 1.3, 1.55], [1.5, 1.3, 1.3], C.glass, MAT(1, G.night ? 0.6 : 0, 3));
     for (const s of [-1, 1]) { g.box([s * .81, 1.35, -.2], [.02, .6, .6], C.white, MAT(.6)); g.box([s * .825, 1.35, -.2], [.02, .44, .14], R, MAT(.6)); g.box([s * .825, 1.35, -.2], [.02, .14, .44], R, MAT(.6)); }
     g.beam([0, 1.5, -1.4], [0, 1.9, -5.0], .32, R, M); g.box([0, 2.4, -4.9], [.12, 1.1, .7], R, M); g.box([0, 1.9, -4.9], [1.0, .08, .4], C.white, M);
@@ -281,7 +499,7 @@ const PATROL = (() => {
     const rg = g.sub([0, 2.28, 0], rY(H.rotor));
     for (let k = 0; k < 2; k++) rg.box([0, 0, 0], [.22, .04, 8.6], C.dgrey, MAT(.6), rY(k * Math.PI / 2), false);   // (four blades)
     if (H.mode !== 'pad') { g.box([-.82, .7, .9], [.08, .08, .08], C.red, MAT(.8, 3), I3, false); g.box([.82, .7, .9], [.08, .08, .08], C.green, MAT(.8, 3), I3, false); }
-    if (H.who && H.who.state === 'carried') { const A = H.who.app; figure(g.at([.2, .45, .9]), H.yaw, { pose: 'sit', jacket: A.jacket, pants: A.pants, skin: A.skin, helmet: A.helmet, head: 'helmet', goggle: A.goggle, glove: A.glove }); }
+    if (H.who && H.who.state === 'carried') { const A = H.who.app; figure(g.at([.4, .45, .9]), H.yaw, { pose: 'sit', jacket: A.jacket, pants: A.pants, skin: A.skin, helmet: A.helmet, head: 'helmet', goggle: A.goggle, glove: A.glove }); }
   }
   function drawPad() {
     const y = hAt(PAD[0], PAD[1]) + .03;
@@ -311,5 +529,5 @@ const PATROL = (() => {
     if (dog.mode !== 'heli' && dog.mode !== 'aboard' && vis(dog.p, 1)) drawDog();
   }
 
-  return { update, draw, tap, lights, get all() { return { crew, heli, dog }; } };
+  return { update, draw, tap, lights, send, rescueTarget, status, pilot, get flying() { return PL.on; }, get all() { return { crew, heli, dog }; } };
 })();

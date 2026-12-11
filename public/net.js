@@ -165,5 +165,10 @@ export function startNet() {
     $('netAddr').textContent = (lan.addresses && lan.addresses[0]) || location.origin;
     net.connect('');
   }).catch(() => {});
+  // the build the server runs, at the foot of ⚙️ (a static copy has none)
+  fetch('/api/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((st) => {
+    const b = st && st.build; if (!b || !b.short) return;
+    const el = $('build'); el.textContent = `build ${b.branch ? `${b.branch} · ` : ''}${b.short}`; el.title = b.commit; el.hidden = false;
+  }).catch(() => {});
   return { net, frame, riders };
 }

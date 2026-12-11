@@ -6,7 +6,8 @@
 //             tired skiers fall on the bumps
 //   snowcats  two, parked by the village by day. In the evening and at night they drive out, each to the run that
 //             needs it most, and groom it end to end, leaving fresh corduroy behind; back to their spots by
-//             morning. Tap one parked by day and it goes out to groom a run anyway; tap one at work to follow it.
+//             morning. Tap one for its card: send it out to groom a run by day, or drive it yourself (drive.js):
+//             every run it drives over comes out fresh.
 // Each device has its own snow, like its own background guests.
 // Classic script, loaded after toys.js: it uses the game's globals (G, W, Grp, hAt, pathAt, TOYS, ...).
 // game.js calls SNOW.update(dt), SNOW.draw(cam), SNOW.tap(x, y), SNOW.lights(...) and the skiing ones below.
@@ -84,6 +85,7 @@ const SNOW = (() => {
   }
   function cat(c, dt) {
     if (c.honkT > 0) c.honkT -= dt;
+    if (c.mode === 'player') return;   // (the player drives it: catVeh)
     if (c.mode === 'park') {
       if ((working() || c.called) && chooseRun(c)) emit('engine', c.p);
       // by day: out for a run a player roped off, if it needs it
@@ -143,18 +145,66 @@ const SNOW = (() => {
     const I = G.iso; if (I.follow && cats.includes(I.follow) && !I.fly && G.mode === 'iso') I.target = vmix(I.target, I.follow.p, Math.min(1, dt * 3));
   }
 
-  // ---------- tapping a snowcat ----------
+  // ---------- tapping a snowcat: its card ----------
   function tap(x, y) {
     let best = null, bd = 56;
     for (const c of cats) { const s = project(add(c.p, [0, 1.2, 0])); const d = Math.hypot(s[0] - x, s[1] - y); if (s[2] < 1 && d < bd) { bd = d; best = c; } }
     if (!best) return false;
     best.honkT = 1.2; emit('honk', best.p);
-    if (best.mode === 'park') {
-      if (!working()) { best.called = true; if (chooseRun(best)) { toast(tr('🚜 Off to groom {run}!', { run: tr(best.P.name) })); G.iso.follow = best; } else { best.called = false; toast(tr('🚜 Every run is fresh already!')); } }
-    } else if (best.P) { toast(tr('🚜 Grooming {run}', { run: tr(best.P.name) })); G.iso.follow = best; }
-    else toast(tr('🚜 Going home to rest'));
+    if (best.mode !== 'park') G.iso.follow = best;
+    showVehCard(catCard(best), x, y);
     return true;
   }
+  // out to groom by day (a tap on its card)
+  function sendOut(c) {
+    if (c.mode !== 'park' || working()) return false;
+    c.called = true;
+    if (chooseRun(c)) { toast(tr('🚜 Off to groom {run}!', { run: tr(c.P.name) })); G.iso.follow = c; emit('engine', c.p); return true; }
+    c.called = false; toast(tr('🚜 Every run is fresh already!')); return false;
+  }
+  const catCard = (c) => ({
+    title: '🚜 Snowcat', go: ['🎮 Drive!', () => DRIVE.start(catVeh(c))],
+    extra: () => (c.mode === 'park' && !working() ? ['🚜 Groom a run', null, () => sendOut(c)] : null),
+    status: () => (c.mode === 'player' ? tr('🎮 You are driving it') : c.mode === 'park' ? tr('🚜 Resting in its spot') : c.mode === 'home' || !c.P ? tr('🚜 Going home to rest') : tr('🚜 Grooming {run}', { run: tr(c.P.name) })),
+  });
+
+  // ---------- driving one yourself (drive.js) ----------
+  // every run cell it passes over comes out fresh; the arrow points to the run that needs it most
+  let groomT = 0;
+  function groomUnder(c) {
+    for (const P of G.paths) {
+      if (P.off || !P.gs) continue;
+      for (let i = 0; i < P.cc.length; i++) { const q = P.cc[i]; if (Math.abs(q.p[0] - c.p[0]) < 3 && Math.abs(q.p[2] - c.p[2]) < 3) { P.gs[i] = 1; P.pw[i] = 0; } }
+    }
+  }
+  function worstRun(c) {
+    let best = null, bs = -1e9;
+    for (const P of G.paths) { if (P.off || !P.gs) continue; const s = (1 - P.gMean) + P.pMean * 0.8; if (s > bs) { bs = s; best = P; } }
+    if (!best || bs < 0.05) return null;
+    let q = best.cc[0]; for (const cc of best.cc) if (flatD(cc.p, c.p) < flatD(q.p, c.p)) q = cc;
+    return { P: best, p: q.p };
+  }
+  function catVeh(c) {
+    const R = () => m3mul(rY(c.yaw), rX(c.pitch || 0));
+    return {
+      obj: c, follow: c, icon: '🚜', hello: '🚜 You drive the snowcat! Drive over a run to groom it.',
+      ui: { push: 'Go', pull: 'Stop', keys: '◀ ▶ turn · ▲ ▼ drive · E honk · V camera · Esc back' },
+      take() { c.mode = 'player'; c.P = null; c.called = false; c.v = 0; emit('engine', c.p); },
+      release() { c.mode = 'home'; c.v = 0; },   // (home to its spot by itself; out again if it's the grooming hours)
+      pos: () => c.p, yaw: () => c.yaw,
+      cockpit: () => ({ eye: add(c.p, m3v(R(), [0, 1.9, 0.35])), yaw: c.yaw, pitch: -0.2 - (c.pitch || 0), roll: 0 }),
+      chase: { D: 9, up: 2, a: 0.38, look: 0.06 },
+      step(dt, inp) {
+        DRIVE.ground(c, inp, dt, { vmax: 6, vback: 3, acc: 1.2, coast: 1.6, brake: 4, turn: 1.1, len: 3.6, climb: 1.3 });
+        if (Math.abs(c.v) > 0.4 && (groomT -= dt) <= 0) { groomT = 0.2; groomUnder(c); }
+        if (Math.abs(c.v) > 0.4 && (sprayT -= dt) <= 0 && TOYS.puff) { sprayT = 0.2; const f = [Math.sin(c.yaw), 0, Math.cos(c.yaw)]; TOYS.puff(add(c.p, add(scl(f, -2.7), [0, .1, 0])), 3, 0.5, 1.2); }
+      },
+      sound: () => ['engine', Math.abs(c.v || 0) > 0.4 ? 1.3 : 2.6],
+      action: () => ({ label: tr('📯 Honk'), run: () => { c.honkT = 1.2; emit('honk', c.p); } }),
+      hud() { const w = worstRun(c); return w ? DRIVE.arrow(w.p, `🚜 ${tr(w.P.name)}`) : false; },
+    };
+  }
+
   // headlights ahead of a snowcat out after dark (game.js pickLamps): [x, y, z, reach, distance²]
   function lights(cand, d2) {
     if (!G.night) return;
@@ -196,10 +246,12 @@ const SNOW = (() => {
       for (const z of [-1.2, -.4, .4, 1.2]) g.cyl([sx * 1.35, .32, z], [.46, .08, .46], CAT.dark, MAT(.7), rZ(Math.PI / 2));
     }
     g.box([0, .88, -.1], [1.85, .58, 3.0], CAT.body, MAT(.75));
-    g.box([0, 1.62, .45], [1.5, .95, 1.3], CAT.body, MAT(.75));
     const win = MAT(1, lit ? 0.9 : 0.05, 3), wc = lit ? C.warm : C.glass;
-    g.box([0, 1.75, 1.11], [1.3, .55, .04], wc, win); for (const sx of [-1, 1]) g.box([sx * .76, 1.75, .45], [.04, .55, 1.05], wc, win);
-    g.box([0, 2.12, .45], [1.6, .08, 1.4], CAT.dark, MAT(.6));
+    if (!DRIVE.cockpit(c)) {   // (from the driver's seat: the cab around the camera stays out of the way)
+      g.box([0, 1.62, .45], [1.5, .95, 1.3], CAT.body, MAT(.75));
+      g.box([0, 1.75, 1.11], [1.3, .55, .04], wc, win); for (const sx of [-1, 1]) g.box([sx * .76, 1.75, .45], [.04, .55, 1.05], wc, win);
+      g.box([0, 2.12, .45], [1.6, .08, 1.4], CAT.dark, MAT(.6));
+    } else { g.box([0, 1.25, 1.0], [1.4, .18, .25], CAT.dark, MAT(.6)); for (const sx of [-1, 1]) g.box([sx * .76, 1.6, .45], [.06, .9, .1], CAT.body, MAT(.75)); }
     // the amber light on the roof turns while it works; headlights after dark
     const flash = out && Math.sin(G.t * 9 + c.id) > 0;
     g.cyl([0, 2.26, .2], [.22, .2, .22], CAT.beacon, MAT(.8, flash ? 3 : 0.2), I3, false);

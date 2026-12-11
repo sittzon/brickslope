@@ -15,13 +15,26 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   fresh powder piles up and covers both (deepest off piste). Guests like fresh corduroy (😍), good skiers go
   looking for powder (🤩), and bumps slow skiers down and make the tired ones fall. In the evening two snowcats drive
   out with their beacons turning and headlights on, groom the runs that need it most and leave fresh stripes behind;
-  by morning they are back in their spots. Tap a snowcat to follow it, or tap one parked by day to send it out.
+  by morning they are back in their spots. Tap a snowcat for its card: send one parked by day out to groom, or drive it.
 - **Ski patrol**: three patrollers in red with a white cross wait by the patrol hut with their snowmobiles. A guest
   who has been lying in the snow a while (time enough for a player to help first) gets one: up the run on the
   snowmobile, a knee in the snow, and up they get; now and then onto the rescue sled and down to the hut for a
   plaster. A fall off piste brings the rescue helicopter from its pad in the forest. At a snow slide the helicopter
   lands with Rex, the avalanche dog, who sits barking by each skier still under the snow until a player digs them
-  out. Tap a patroller, the helicopter or Rex to follow them.
+  out. Tap a snowmobile or the helicopter for its card, or Rex to follow him.
+- **Fly the helicopter**: send it yourself: *🚁 Send the helicopter* on a fallen guest's card, or *🆘 Fetch* on the
+  helicopter's card (tap it). Or take the controls with *🚁 Fly it!*, in the third person or from the pilot's seat (🎥 / V
+  switch, as on skis). The stick or the arrows fly forward and turn, ⬆️ / ⬇️ (Space / Shift) go up and down. It can't
+  crash: it rises over slopes and treetops and only sets down on open snow. An arrow points to whoever is lying in the
+  snow; near them the button lands for you and picks them up, and at the helipad or the patrol hut drops them off for
+  stars. At a snow slide it lets Rex out. *Back* hands it to its own pilot, who flies it home.
+- **Drive everything** (`public/drive.js`): every vehicle's card has *🎮 Drive!*, in the third person or from the
+  driver's seat, the same stick and buttons as the helicopter. A **snowcat** grooms every run it drives over (the arrow
+  points to the run that needs it most; the button honks). A **snowmobile** helps a fallen guest up (+3 stars) and
+  takes one riding on its sled to the patrol hut. A **train** (tap it) goes with *Go* and *Stop*, through the hollow
+  tunnels, never into the train ahead; stopped at a platform, passengers get off and on. The trains behind wait for
+  it, and after *Back* it catches up with the timetable. Vehicles stop at trees, houses and cliffs. Driving a train is
+  your own: other players see it on the timetable.
 - **Animals**: reindeer graze at the edge of the forest, foxes trot across the runs (more at night), white snow
   hares hop about and bolt from skiers, blue tits sit on the lift towers and fly up when your chair comes by, and at
   night an owl with glowing eyes sits on a tree by the lodge. Guests wave at the animals they pass. Tap one and it
@@ -71,7 +84,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
 - **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars,
-  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
+  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/drive.js` driving the vehicles; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail
@@ -112,8 +125,11 @@ No dependencies to install; Node 20+ (the tests use Node 22's WebSocket for two 
 ## Docker
 
 ```sh
-PUBLIC_URL=http://$(ipconfig getifaddr en0):8642 docker compose up -d --build
+PUBLIC_URL=http://$(ipconfig getifaddr en0):8642 GIT_COMMIT=$(git rev-parse HEAD) GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD) docker compose up -d --build
 ```
+
+`GIT_COMMIT` and `GIT_BRANCH` are the build shown at the foot of ⚙️ (`build main · 1a2b3c4`; `GET /api/status`).
+Run from a checkout, the server reads them from `.git` itself; the image has none, so they're build args.
 
 This runs in Docker or [OrbStack](https://orbstack.dev) on a Mac. Other devices on the network open the `PUBLIC_URL`
 address, which ⚙️ also shows under "Play together" (in a container the server can't find it itself). On the Mac, OrbStack

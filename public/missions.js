@@ -356,7 +356,7 @@ const MISSIONS = (() => {
       document.getElementById('navA').style.transform = `rotate(${ang}rad)`;
       const d = Math.hypot(dx, dz);
       document.getElementById('navT').textContent = `${M.tracked.icon} ${M.tracked.title}${d < 15 ? ` · ${tr('close!')}` : ''}`;
-    } else nav.hidden = true;
+    } else if (G.mode !== 'drive') nav.hidden = true;   // (driving a vehicle: drive.js has the arrow)
   }
   const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
 

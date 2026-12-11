@@ -99,6 +99,24 @@ const I18N = (() => {
     'Back Side lift': 'Baksidesliften', 'Sunrise': 'Soluppgången', 'Back Bowl': 'Bakre skålen', 'Round the Top': 'Runt toppen', 'Sunset Link': 'Solnedgångslänken',
     'Village': 'Byn', 'Back Side': 'Baksidan', '🚂 Take the train': '🚂 Åk tåg', '🚉 Wait for the train…': '🚉 Vänta på tåget…', '🚉 Here we are!': '🚉 Framme!',
     '🚉 Waiting for the train': '🚉 Väntar på tåget', '🚂 On the train': '🚂 Åker tåg',
+    // driving the snowcats, the snowmobiles and the trains (drive.js)
+    '🎮 Drive!': '🎮 Kör!', '🎮 You are driving it': '🎮 Du kör den', '🛷 Snowmobile': '🛷 Snöskoter', '🚜 Snowcat': '🚜 Pistmaskin', '🚂 Train': '🚂 Tåg',
+    '🛷 You drive the snowmobile! Find someone who fell and help them up.': '🛷 Du kör snöskotern! Hitta någon som ramlat och hjälp hen upp.',
+    '◀ ▶ turn · ▲ ▼ drive · E help · V camera · Esc back': '◀ ▶ sväng · ▲ ▼ kör · E hjälp · V kamera · Esc tillbaka', '🏥 The patrol hut': '🏥 Pistpatrullens stuga',
+    '🚜 Groom a run': '🚜 Preparera en backe', '🚜 Resting in its spot': '🚜 Vilar på sin plats', '🚜 You drive the snowcat! Drive over a run to groom it.': '🚜 Du kör pistmaskinen! Kör över en backe för att preparera den.',
+    '◀ ▶ turn · ▲ ▼ drive · E honk · V camera · Esc back': '◀ ▶ sväng · ▲ ▼ kör · E tuta · V kamera · Esc tillbaka', '📯 Honk': '📯 Tuta',
+    '🚂 You drive the train! Stop at the stations for the passengers.': '🚂 Du kör tåget! Stanna vid stationerna för passagerarna.',
+    '▲ go · ▼ stop · E whistle · V camera · Esc back': '▲ kör · ▼ stanna · E vissla · V kamera · Esc tillbaka', '🚉 {station}! Everyone off and on!': '🚉 {station}! Alla av och på!',
+    '🚂 Whistle': '🚂 Vissla', '🚉 At {station}': '🚉 Vid {station}', '🚂 On its way': '🚂 På väg',
+    // flying the helicopter, and sending it
+    '🚁 Rescue helicopter': '🚁 Räddningshelikopter', '🚁 Fly it!': '🚁 Flyg den!', '🆘 Fetch {name}': '🆘 Hämta {name}',
+    '🚁 Send the helicopter': '🚁 Skicka helikoptern', '🚁 Ready on the helipad': '🚁 Redo på helikopterplattan', '🎮 You are flying it': '🎮 Du flyger den',
+    '🚁 The helicopter is on its way to {name}!': '🚁 Helikoptern är på väg till {name}!', '🚁 The helicopter is already on its way to {name}': '🚁 Helikoptern är redan på väg till {name}',
+    '🚁 The helicopter is busy. Try again soon!': '🚁 Helikoptern är upptagen. Försök snart igen!', '🚁 You are the pilot! Up and away!': '🚁 Du är piloten! Upp och iväg!',
+    '🏥 Drop off {name}': '🏥 Släpp av {name}', '⬇️ Land': '⬇️ Landa', '🚁 Pick up {name}': '🚁 Hämta upp {name}', '⬇️ Land by {name}': '⬇️ Landa vid {name}',
+    '🐕 {dog}, find them!': '🐕 {dog}, leta!', '⬇️ Land at the snow slide': '⬇️ Landa vid snöraset', '🚁 {name} is on board! Fly to the helipad 🅷': '🚁 {name} är ombord! Flyg till helikopterplattan 🅷',
+    '🩹 {name} is safe and sound!': '🩹 {name} är i säkerhet!', '🅷 The helipad': '🅷 Helikopterplattan', '❄️ Snow slide': '❄️ Snöras',
+    'Up': 'Upp', 'Down': 'Ner', '◀ ▶ turn · ▲ ▼ fly · Space up · Shift down · E help · V camera · Esc back': '◀ ▶ sväng · ▲ ▼ flyg · Mellanslag upp · Shift ner · E hjälp · V kamera · Esc tillbaka',
   };
 
   function detect() {

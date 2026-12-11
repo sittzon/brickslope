@@ -157,6 +157,12 @@ const MAP = (() => {
       ctx.fillStyle = '#F97316'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(7, -7); ctx.lineTo(0, -3); ctx.lineTo(-7, -7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
       label(ctx, tr('You'), x, y + 18, { bg: '#F97316', color: '#fff', size: 11, bold: true });
+    } else if (G.mode === 'drive') {   // (driving a vehicle)
+      const p = DRIVE.pos(), x = mx(p[0]), y = my(p[2]);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(-DRIVE.yaw());
+      ctx.fillStyle = '#D3262C'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(7, -7); ctx.lineTo(0, -3); ctx.lineTo(-7, -7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      label(ctx, `${DRIVE.icon} ${tr('You')}`, x, y + 18, { bg: '#D3262C', color: '#fff', size: 11, bold: true });
     } else {
       const I = G.iso, r = I.halfH * 1.2 * s;
       ctx.strokeStyle = 'rgba(15,23,42,.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);

@@ -33,7 +33,7 @@ button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{backgrou
 #settings{position:fixed;right:var(--sr);top:var(--row);width:min(320px,calc(100vw - 20px));max-height:calc(100vh - var(--row) - 10px);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;z-index:6}
 #settings .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#settings .lbl{color:#CBD5E1;font-size:13px;min-width:64px}
 #settings select{min-height:40px}#netBox{font-size:13px;color:#CBD5E1;border-top:1px solid rgba(255,255,255,.12);padding-top:10px}#netAddr{font-size:16px;color:#fff;font-weight:700;word-break:break-all;margin-top:4px}
-#fpsN{color:#64748B;font-size:11px}#install{background:#F97316;color:#0F172A;font-weight:700}
+#fpsN,#build{color:#64748B;font-size:11px}#build{text-align:right;font-family:ui-monospace,Menlo,monospace;user-select:text}#install{background:#F97316;color:#0F172A;font-weight:700}
 
 /* missions: one-line chips under the stars */
 #missions{position:fixed;left:var(--sl);top:var(--row);display:flex;flex-direction:column;gap:6px;max-width:min(280px,calc(100vw - 20px));z-index:2}
@@ -57,7 +57,7 @@ body.fps #missions{display:none}
 #card{position:fixed;width:230px;padding:12px;display:flex;flex-direction:column;gap:6px;z-index:4}body.fps #card{display:none}
 #cardFun{display:flex;gap:6px}#cardFun button{flex:1;min-height:44px;font-size:16px;font-weight:700}
 #cardName{font-size:22px;font-weight:800;padding-right:30px}#cardAct{color:#FDBA74;font-weight:700;font-size:15px}#cardSkill{color:#FACC15;font-size:15px}#cardWant{font-size:15px;font-weight:700}#cardWant:empty{display:none}
-#cardGo{background:#F97316;color:#0F172A;font-weight:800;font-size:20px;min-height:52px;margin-top:4px}#cardX{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0}
+#card.heli #cardName{font-size:18px}#cardHeli{background:#D3262C;color:#fff;font-weight:800;font-size:17px;min-height:46px}#cardGo{background:#F97316;color:#0F172A;font-weight:800;font-size:20px;min-height:52px;margin-top:4px}#cardX{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0}
 
 #labels{position:fixed;inset:0;pointer-events:none}.lab{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:4px 9px;border-radius:999px;background:#F97316;color:#0F172A;font-weight:700;font-size:13px;white-space:nowrap}
 .lab.bub{background:#fff;font-size:20px;line-height:24px;padding:3px 7px;border-radius:14px 14px 14px 4px;box-shadow:0 2px 6px rgba(15,23,42,.35)}.lab.bub.happy{background:#FDE68A}
@@ -123,6 +123,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
  <div class="row"><span class="lbl" data-t="Picture">Picture</span><select id="qual" data-t-aria="Picture"><option value="auto" data-t="Auto">Auto</option><option value="low" data-t="Low">Low</option><option value="medium" data-t="Medium">Medium</option><option value="high" data-t="High">High</option></select><span id="fpsN"></span></div>
  <div id="netBox"><span id="netState" data-t="Playing alone">Playing alone</span><div id="netHelp" hidden><span data-t="Open this on another device on the same network:">Open this on another device on the same network:</span><div id="netAddr"></div></div></div>
  <button id="install" hidden data-t="Install app">Install app</button>
+ <div id="build" hidden></div>
 </div>
 
 <div id="missions" aria-live="polite"></div>
@@ -148,7 +149,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 </div>
 
 <div id="card" class="glass" hidden><button id="cardX" data-t-aria="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardWant"></span><span id="cardSkill"></span>
- <button id="cardGo" data-t="🎿 Ride!">🎿 Ride!</button><div id="cardFun"><button id="cardWave" data-t="👋 Wave">👋 Wave</button><button id="cardHat" data-t="🎩 Hat">🎩 Hat</button></div></div>
+ <button id="cardGo" data-t="🎿 Ride!">🎿 Ride!</button><button id="cardHeli" hidden></button><div id="cardFun"><button id="cardWave" data-t="👋 Wave">👋 Wave</button><button id="cardHat" data-t="🎩 Hat">🎩 Hat</button></div></div>
 <div id="toast" class="glass"></div>
 
 <div id="fpsHud" class="fps-only">
@@ -166,5 +167,6 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <script src="/animals.js"></script>
 <script src="/snow.js"></script>
 <script src="/patrol.js"></script>
+<script src="/drive.js"></script>
 <script type="module" src="/app.js"></script>
 </body></html>
