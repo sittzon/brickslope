@@ -1772,7 +1772,7 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
  MISSIONS.hud();MAP.update(performance.now());
  const tt=G.toastT-G.t;$('toast').style.opacity=tt>0?Math.min(1,tt):0;$('toybar').hidden=G.mode!=='iso';}
 const flat2=(a,b)=>(a[0]-b[0])**2+(a[2]-b[2])**2;
-function toast(m){$('toast').textContent=m;G.toastT=G.t+3;fadeHint();}
+function toast(m){$('toast').textContent=m;if(!G)return;G.toastT=G.t+3;fadeHint();}// (before the resort is built, e.g. a slow device welcomed early: just the text)
 // ---------- boot ----------
 window.addEventListener('load',()=>{try{setup();TOYS.init();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});
 

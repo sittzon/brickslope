@@ -49,12 +49,15 @@ export function startNet() {
     status: (state) => { NET.online = state === 'open'; showState(state); },
     welcome: (w) => {
       me = { id: w.id, slot: w.slot };
-      NET.online = true;
-      MISSIONS.reset(); firstMissions = true;   // the shared missions take over from this device's own
-      toast(tr('You are {animal}', { animal: `${ANIMALS[w.slot]} ${tr(ANIMAL_NAMES[w.slot])}` }));
-      // a server that never had toys gets this device's (and the snow isn't emptied while they are on their way)
+      NET.online = true; showState('open');   // (first: fieldkit says 'open' only after this returns, so nothing below may leave it unsaid)
+      firstMissions = true;
       if (w.fresh) toysHeld = performance.now() + 2000;
-      if (w.fresh) for (const t of TOYS.items) if (TOY_KINDS.includes(t.kind)) net.send(toyMessage({ kind: TOY_KINDS.indexOf(t.kind), x: t.p[0], z: t.p[2], yaw: t.yaw, col: Math.max(0, JACK.indexOf(t.col)) }));
+      try {
+        MISSIONS.reset();   // the shared missions take over from this device's own
+        toast(tr('You are {animal}', { animal: `${ANIMALS[w.slot]} ${tr(ANIMAL_NAMES[w.slot])}` }));
+        // a server that never had toys gets this device's (and the snow isn't emptied while they are on their way)
+        if (w.fresh) for (const t of TOYS.items) if (TOY_KINDS.includes(t.kind)) net.send(toyMessage({ kind: TOY_KINDS.indexOf(t.kind), x: t.p[0], z: t.p[2], yaw: t.yaw, col: Math.max(0, JACK.indexOf(t.col)) }));
+      } catch (e) { console.warn('[net] welcome', e); }
     },
     snapshot: (r) => {
       const snap = readSnapshot(r);
