@@ -23,13 +23,20 @@ const HERE = dirname(fileURLToPath(import.meta.url)), ENGINE = join(HERE, 'field
 // only the engine folders the page imports, so the service worker doesn't download the rest
 const ENGINE_PARTS = ['core', 'wire', 'client', 'audio', 'input', 'gfx', 'quality'];
 
+// The policy names the WebSocket's own address as well: Safari before 16 doesn't count ws: / wss: to the same host as
+// 'self', and refuses the socket outright (the page then tries again forever). So it is made for each request, from
+// the host the page came from.
+const CSP = (host) => {
+  const h = /^[a-z0-9.-]+(:\d{1,5})?$/i.test(host || '') ? host : null;
+  return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${h ? ` wss://${h} ws://${h}` : ''}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
+};
 const SECURITY_HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 
+export { CSP };
 export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, toysFile = null, publicUrl = null, telemetryFile = null, log = () => {} } = {}) {
   const telemetry = createTelemetry({ file: telemetryFile, log });
   const resort = new Resort({ toysFile, log, telemetry });
@@ -43,6 +50,7 @@ export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, t
     const pathname = requestPath(req);
     if (pathname === null) { res.writeHead(400); return res.end(); }
     if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
+    res.setHeader('Content-Security-Policy', CSP(req.headers.host));
     // which build this is (the git commit and branch, shown in ⚙️)
     if (pathname === '/api/status') return sendJson(res, 200, { build });
     // what pages report about themselves (errors, the connection's states): to the server's log

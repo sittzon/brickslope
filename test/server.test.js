@@ -9,6 +9,8 @@ test('serves the game, the engine modules, the manifest and a generated service 
     const page = await fetch(url('/'));
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
+    // the socket's own address named too (Safari before 16 doesn't count wss: as 'self')
+    assert.match(page.headers.get('content-security-policy'), new RegExp(`connect-src 'self' wss://127\\.0\\.0\\.1:${srv.port} ws://127\\.0\\.0\\.1:${srv.port};`));
     const html = await page.text();
     assert.match(html, /rel="manifest"/);
     assert.match(html, /src="\/app\.js"/);

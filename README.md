@@ -80,7 +80,7 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **Telemetry**: each page reports its errors, warnings, the connection's steps and how long the start took to its
   server (`public/telemetry.js` → `POST /api/log`), and the server logs what it sees of each connection (opened,
   joined or resumed, refused and why, closed with its code). All of it goes to the server's log
-  (`docker logs brickslope | grep -E '\[(client|server)\]'`) and, with `TELEMETRY_FILE` (in Docker
+  (`docker logs brickslope 2>&1 | grep -aE '\[(client|server)\]'`) and, with `TELEMETRY_FILE` (in Docker
   `/data/telemetry.jsonl`, kept under 5 MB), to a JSON-lines file. Nothing is read back over HTTP.
 - **English or Swedish**: Swedish on a device set to Swedish, in Sweden, or on Stockholm time; English otherwise.
   ⚙️ switches it.
