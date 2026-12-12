@@ -1466,6 +1466,7 @@ function trainVeh(k){const t=TRAINS[k],eng=()=>carPose((t.S||trainAt(k)).s,0);
  return{obj:t,icon:'🚂',hello:'🚂 You drive the train! Stop at the stations for the passengers.',
   ui:{push:'Go',pull:'Stop',keys:'▲ go · ▼ stop · E whistle · V camera · Esc back'},
   take(){const S=t.S||trainAt(k);t.drive={s:S.s,v:S.v,at:-1,S:{s:S.s,v:S.v,at:-1,left:0}};t.off=0;emit('train',this.pos());},
+  abort(){t.drive=null;t.off=0;},// (another world: back on the timetable at once)
   release(){const d=t.drive;t.drive=null;let o=modL(trainAt(k).s-d.s);if(o>TRACK.len/2)o-=TRACK.len;t.off=o;t.S=trainState(k,0);},
   pos(){const c=eng();return[c.x,c.y,c.z];},yaw:()=>eng().yaw,
   cockpit(){const c=eng();return{eye:c.g.at([0,1.62,-.55]),yaw:c.yaw,pitch:-.12,roll:0};},

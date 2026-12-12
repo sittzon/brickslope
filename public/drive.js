@@ -4,14 +4,14 @@
 //   a snowmobile     (patrol.js) helps fallen guests up; one on its sled goes to the patrol hut
 //   a train          (game.js) rolls along its rails: Go and Stop; at a platform the passengers get off and on
 // Each vehicle is an adapter: { obj, ui: { push, pull, keys }, hello, take(), release(), pos(), yaw(), cockpit(),
-// chase: { D, up, a, look }, chaseEye()?, step(dt, input)?, action()?, hud()?, sound?, follow? }. DRIVE.start(adapter) hands the
+// chase: { D, up, a, look }, chaseEye()?, abort()?, step(dt, input)?, action()?, hud()?, sound?, follow? }. DRIVE.start(adapter) hands the
 // player the controls (G.mode 'drive', the camera gliding in as for skiing; G.vk picks third person or the cockpit),
 // Back or Esc hands it back (G.mode 'dleave', the camera gliding out) and its own driver takes over again.
 // Classic script, loaded after patrol.js; game.js calls DRIVE.update(dt), DRIVE.eye(), DRIVE.action(), DRIVE.hud().
 'use strict';
 const DRIVE = (() => {
   let V = null, world = null, soundT = 0;
-  const S = { chYaw: null };
+  const S = { chYaw: null, lift: 0 };
   const on = () => G.mode === 'drive';
   const busy = () => !!V && (G.mode === 'drive' || G.mode === 'dleave');
 
@@ -30,7 +30,7 @@ const DRIVE = (() => {
   function start(v) {
     if (G.mode !== 'iso' || !v) return;
     V = v; world = G.world; v.take();
-    S.chYaw = v.yaw(); Object.assign(G.pl, { lookYaw: 0, lookPitch: 0, joyX: 0, joyY: 0 });
+    S.chYaw = v.yaw(); S.lift = 0; Object.assign(G.pl, { lookYaw: 0, lookPitch: 0, joyX: 0, joyY: 0 });
     G.iso.fly = null; G.iso.follow = null; G.mode = 'drive'; G.k = 0; soundT = 0;
     $('card').hidden = true; driveControls(true, v.ui);
     if (v.hello) toast(tr(v.hello));
@@ -42,8 +42,8 @@ const DRIVE = (() => {
     G.mode = 'dleave'; G.iso.fly = null; G.iso.target = [p[0], hAt(p[0], p[2]), p[2]]; G.iso.follow = V.follow || null;
     G.iso.halfGoal = G.iso.halfH = Math.min(G.iso.halfGoal, 18);
   }
-  // (the world changed under it: straight back to the map)
-  function abort() { if (!busy()) return; if (on()) driveControls(false); V = null; G.mode = 'iso'; G.k = 0; }
+  // (the world changed under it: straight back to the map; a vehicle the new world keeps, a train, let go of)
+  function abort() { if (!busy()) return; if (on()) driveControls(false); if (V.abort) V.abort(); V = null; G.mode = 'iso'; G.k = 0; }
 
   function update(dt) {
     if (!V) return;
@@ -53,17 +53,31 @@ const DRIVE = (() => {
       if (!G.pl.dragging) { G.pl.lookYaw *= Math.pow(0.4, dt); G.pl.lookPitch *= Math.pow(0.4, dt); }
       if (V.sound && (soundT -= dt) <= 0) { const s = V.sound(); soundT = s ? s[1] : 0.5; if (s) emit(s[0], V.pos()); }
     }
-    if (busy()) { const want = V.yaw() + G.pl.lookYaw; S.chYaw = S.chYaw == null ? want : angLerp(S.chYaw, want, 1 - Math.exp(-dt * 2.5)); }
+    if (busy()) {
+      const want = V.yaw() + G.pl.lookYaw; S.chYaw = S.chYaw == null ? want : angLerp(S.chYaw, want, 1 - Math.exp(-dt * 2.5));
+      const need = chaseLift(); S.lift = mix(S.lift, need, 1 - Math.exp(-dt * (need > S.lift ? 4 : 1.5)));
+    }
     else V = null;
   }
 
-  // the camera: behind and above the vehicle (pulled in where a tree or the slope is in the way), or the driver's seat
+  // the chase camera's own angle, and how far up (rad) it has to go to see over the slope behind: going downhill the
+  // snow behind is higher than the vehicle, and pulled in under it the camera had ended up 1.6 m behind the driver
+  const chaseA = () => clamp(V.chase.a - G.pl.lookPitch * 0.6, 0.05, 1.2);
+  const backOf = (yaw, a) => [-Math.sin(yaw) * Math.cos(a), Math.sin(a), -Math.cos(yaw) * Math.cos(a)];
+  function chaseLift() {
+    const ch = V.chase, F = add(V.pos(), [0, ch.up, 0]), yaw = S.chYaw ?? V.yaw(), a0 = chaseA();
+    let best = 0, bd = 0;
+    for (let l = 0; a0 + l <= 1.25; l += 0.1) { const d = clearance(F, backOf(yaw, a0 + l), ch.D); if (d >= ch.D * 0.9) return l; if (d > bd + 0.3) { bd = d; best = l; } }
+    return best;
+  }
+  // the camera: behind and above the vehicle (up over the slope behind, pulled in where a tree is in the way), or the
+  // driver's seat
   function eye() {
     const P = G.pl, C1 = V.cockpit();
     const E1 = { eye: C1.eye, yaw: C1.yaw + P.lookYaw, pitch: C1.pitch + P.lookPitch, roll: C1.roll || 0 };
     const own = V.chaseEye && V.chaseEye();   // (its own, where the usual one won't do: a train in a tunnel)
-    const ch = V.chase, p = V.pos(), yaw = S.chYaw ?? V.yaw(), a = clamp(ch.a - P.lookPitch * 0.6, 0.05, 1.2), F = add(p, [0, ch.up, 0]);
-    const back = [-Math.sin(yaw) * Math.cos(a), Math.sin(a), -Math.cos(yaw) * Math.cos(a)], D = Math.max(1.6, clearance(F, back, ch.D));
+    const ch = V.chase, p = V.pos(), yaw = S.chYaw ?? V.yaw(), a = Math.min(1.3, chaseA() + S.lift), F = add(p, [0, ch.up, 0]);
+    const back = backOf(yaw, a), D = Math.max(1.6, clearance(F, back, ch.D));
     const e = add(F, scl(back, D)); e[1] = Math.max(e[1], hAt(e[0], e[2]) + 0.6);
     const E3 = own || { eye: e, yaw, pitch: -Math.atan2(e[1] - F[1], Math.hypot(e[0] - F[0], e[2] - F[2])) + (ch.look || 0), roll: 0 };
     const k = G.vk; if (k <= 0.001) return E1; if (k >= 0.999) return E3;
