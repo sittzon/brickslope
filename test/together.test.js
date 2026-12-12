@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createGameServer } from '../server.js';
 import { Connection } from '../fieldkit/client/connection.js';
 import { Writer } from '../fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, MAX_TOYS, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, VEH, MAX_TOYS, worldMessage, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
 
 class Device extends Connection {
   constructor(port) {
@@ -26,6 +26,7 @@ class Device extends Connection {
       const kind = r.u8();
       if (kind === E.FIREWORKS) this.events.push({ kind, x: r.pos(), y: r.pos(), z: r.pos(), n: r.u8() });
       else if (kind === E.TAKEN) this.events.push({ kind, guest: r.u16() });
+      else if (kind === E.VTAKEN) this.events.push({ kind, veh: r.u8(), vi: r.u8() });
       else if (kind === E.MISSION_DO) this.events.push({ kind, id: r.u16(), part: r.u8(), slot: r.u8() });
       else this.events.push({ kind, slot: r.u8() });
     }
@@ -103,6 +104,45 @@ test('two devices share toys, weather, the time of day, fireworks and their skie
     await new Promise((r) => setTimeout(r, 1200));
     const saved = JSON.parse(readFileSync(join(dir, 'toys.json'), 'utf8'));
     assert.equal(saved.toys.length, MAX_TOYS); assert.equal(saved.sky, 1); assert.equal(saved.seeded, true);
+  } finally { a.close(); b.close(); await srv.close(); }
+});
+
+test('two devices share the world, the vehicles they drive and where they look', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'brickslope-'));
+  const srv = await createGameServer({ port: 0, host: '127.0.0.1', toysFile: join(dir, 'toys.json') });
+  const a = new Device(srv.port), b = new Device(srv.port);
+  try {
+    a.connect(''); b.connect(''); await until(() => a.welcomed && b.welcomed && a.last && b.last);
+    // the world: nobody has picked one, then a's goes for everyone (and is kept)
+    assert.equal(a.last.world, 255);
+    a.send(worldMessage(1));
+    await until(() => b.last.world === 1);
+    b.send(worldMessage(9));   // (no such world: ignored)
+
+    // a flies the helicopter: b sees where, tilted and banked
+    const heli = { guest: -1, x: 40.5, y: 22.25, z: 31, yaw: 2, jy: 0, pose: POSE.DRIVE, hat: -1, stars: 3, veh: VEH.HELI, vi: 0, a: 0.12, b: -0.3, v: 9.5 };
+    a.send(stateMessage(heli));
+    const fly = await until(() => [...b.last.players.values()].find((p) => p.veh === VEH.HELI));
+    assert.equal(fly.pose, POSE.DRIVE); assert.equal(fly.x, 40.5); assert.equal(fly.y, 22.25);
+    assert.ok(Math.abs(fly.a - 0.12) < 0.006 && Math.abs(fly.b + 0.3) < 0.006 && Math.abs(fly.v - 9.5) < 0.06);
+    // b may not take it too; a snowcat is fine
+    b.send(stateMessage({ ...heli, x: 1 }));
+    const vt = await until(() => b.events.find((e) => e.kind === E.VTAKEN));
+    assert.deepEqual([vt.veh, vt.vi], [VEH.HELI, 0]);
+    b.send(stateMessage({ ...heli, veh: VEH.CAT, vi: 1, a: -0.05, b: 0 }));
+    await until(() => [...a.last.players.values()].find((p) => p.veh === VEH.CAT && p.vi === 1));
+    // a train: where it is along the track
+    a.send(stateMessage({ ...heli, veh: VEH.TRAIN, vi: 2, ts: 612.36, v: 7 }));
+    const tr = await until(() => [...b.last.players.values()].find((p) => p.veh === VEH.TRAIN));
+    assert.equal(tr.vi, 2); assert.ok(Math.abs(tr.ts - 612.36) < 0.02);
+
+    // on the overview: where a looks
+    a.send(stateMessage({ guest: -1, x: 12, y: 3, z: 44, yaw: 0, jy: 0, pose: POSE.VIEW, hat: -1, stars: 3 }));
+    const look = await until(() => [...b.last.players.values()].find((p) => p.pose === POSE.VIEW && p.x === 12));
+    assert.equal(look.z, 44);
+
+    await new Promise((r) => setTimeout(r, 1200));
+    assert.equal(JSON.parse(readFileSync(join(dir, 'toys.json'), 'utf8')).world, 1, 'the world outlives the server');
   } finally { a.close(); b.close(); await srv.close(); }
 });
 

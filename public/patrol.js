@@ -71,7 +71,7 @@ const PATROL = (() => {
   }
   function crewStep(c, dt) {
     const g = c.who, waiting = g && g.state === 'fallen' && g.patrolBy === c && !g.ctrl && !g.remote;   // (a player who took the guest over: not ours any more)
-    if (c.mode === 'player') return;   // (the player drives it: drive.js)
+    if (c.mode === 'player' || c.mode === 'remote') return;   // (the player drives it, drive.js; or a friend, remote)
     if (c.mode === 'home') { c.yaw = angLerp(c.yaw, Math.PI / 2, Math.min(1, dt * 3)); return; }
     if (c.mode === 'toRun') { if (!waiting) return back(c); if (drive(c, runEnd(c.P), 7, dt)) { c.mode = 'up'; c.d = c.P.len; } return; }
     if (c.mode === 'up') { if (!waiting) return back(c); if (alongRun(c, Math.min(c.P.len, g.d + 1.5), 8, dt)) { c.mode = 'help'; c.t = 2.6; } return; }
@@ -117,6 +117,7 @@ const PATROL = (() => {
     H.spin = mix(H.spin, H.mode === 'pad' || H.mode === 'ground' && H.t > 3 ? 0 : 1, Math.min(1, dt * (H.spin < .5 ? 0.6 : 1.2)));
     H.rotor += dt * 32 * H.spin;
     if (H.mode === 'pilot') return pilotStep(dt);
+    if (H.mode === 'remote') return;   // (a friend flies it: remote)
     H.tilt = mix(H.tilt, H.mode === 'fly' ? 0.12 : 0, Math.min(1, dt * 2)); H.bank = mix(H.bank, 0, Math.min(1, dt * 2));
     if (H.mode === 'pad' || H.mode === 'ground') return;
     if (H.mode === 'spinup') { if ((H.t += dt) > 1.6) H.mode = 'climb'; return; }
@@ -213,6 +214,7 @@ const PATROL = (() => {
   function status() {
     const H = heli;
     if (PL.on) return tr('🎮 You are flying it');
+    if (H.mode === 'remote') return tr('🎮 {friend} is flying it', { friend: H.by ? H.by.animal : '🙂' });
     if (H.mode === 'pad') return tr('🚁 Ready on the helipad');
     return H.job === 'slide' ? tr('🚁 Flying to the snow slide') : H.job === 'home' ? tr('🚁 Flying home') : tr('🚁 Rescue flight for {name}', { name: H.who ? H.who.name : '' });
   }
@@ -341,7 +343,8 @@ const PATROL = (() => {
   const heliVeh = {
     get obj() { return heli; }, get follow() { return heli; }, icon: '🚁', hello: '🚁 You are the pilot! Up and away!',
     ui: { push: 'Up', pull: 'Down', keys: '◀ ▶ turn · ▲ ▼ fly · Space up · Shift down · E help · V camera · Esc back' },
-    take, release, pos: () => heli.p, yaw: () => heli.yaw, cockpit: heliSeat, chase: { D: 11, up: 1.6, a: 0.4, look: 0.02 }, action, hud,
+    take, release, pos: () => heli.p, yaw: () => heli.yaw, cockpit: heliSeat,
+    by: () => NET.driverOf('heli', 0), net: () => ({ veh: 1, vi: 0, p: heli.p, yaw: heli.yaw, a: heli.tilt, b: heli.bank, v: PL.v }), chase: { D: 11, up: 1.6, a: 0.4, look: 0.02 }, action, hud,
   };
   function pilot() { if (ready) DRIVE.start(heliVeh); }
   // a snowmobile: help fallen guests up; one riding on its sled is dropped off at the patrol hut
@@ -355,6 +358,7 @@ const PATROL = (() => {
       },
       release() { c.mode = 'home2'; c.v = 0; },   // (back to the hut by itself, a guest on the sled dropped off there)
       pos: () => c.p, yaw: () => c.yaw,
+      by: () => NET.driverOf('sled', c.i), net: () => ({ veh: 3, vi: c.i, p: c.p, yaw: c.yaw, a: c.pitch, v: c.v }),
       cockpit: () => ({ eye: add(c.p, add(scl(fwd(c.yaw), -0.2), [0, 1.45, 0])), yaw: c.yaw, pitch: -0.22 - (c.pitch || 0), roll: 0 }),
       chase: { D: 6, up: 1.3, a: 0.34, look: 0.08 },
       step(dt, inp) { DRIVE.ground(c, inp, dt, { vmax: 11, vback: 3, acc: 1.4, coast: 1.2, brake: 4, turn: 1.8, len: 1.6, climb: 0.9 }); carry(c); },
@@ -430,6 +434,33 @@ const PATROL = (() => {
     else { emit('honk', best.p); showVehCard(sledCard(best), x, y); }
     return true;
   }
+  // ---------- a friend drives it (net.js) ----------
+  // st: where it is on their device now ({ p, yaw, a: pitch or tilt, b: bank }), or null when they let go; who: their
+  // animal and colour. Our own pilots step aside while they have it, and take it back after.
+  function remote(kind, i, st, who) {
+    if (!ready) return;
+    if (kind === 'heli') {
+      const H = heli;
+      if (PL.on) return;   // (ours: the server tells them so)
+      if (st) {
+        if (H.mode !== 'remote') {
+          if (H.who && H.who.state !== 'carried') { if (H.who.patrolBy === 'heli') H.who.patrolBy = null; H.who = null; }
+          if (dog.mode === 'aboard') dog.mode = 'heli';
+          H.job = null; H.to = null; H.mode = 'remote';
+        }
+        H.p = st.p; H.yaw = st.yaw; H.tilt = st.a; H.bank = st.b; H.by = who;
+      } else if (H.mode === 'remote') { H.by = null; release(); }
+      return;
+    }
+    const c = crew.find((c) => c.i === i);
+    if (!c || c.mode === 'player') return;
+    if (st) {
+      if (c.mode !== 'remote') { if (c.who && c.who.state !== 'carried') { if (c.who.patrolBy === c) c.who.patrolBy = null; c.who = null; } c.mode = 'remote'; c.P = null; }
+      c.p = st.p; c.yaw = st.yaw; c.pitch = st.a; c.by = who;
+      if (c.who && c.who.state === 'carried') carry(c);
+    } else if (c.mode === 'remote') { c.by = null; c.mode = 'home2'; }
+  }
+
   // the cards a tap opens (game.js showVehCard): what it's doing, drive it, and for the helicopter a rescue to send
   const heliCard = {
     title: '🚁 Rescue helicopter', status, go: ['🚁 Fly it!', pilot],
@@ -439,7 +470,7 @@ const PATROL = (() => {
     title: '🛷 Snowmobile', go: ['🎮 Drive!', () => DRIVE.start(sledVeh(c))], extra: () => null,
     status() {
       const n = c.who ? c.who.name : '';
-      return c.mode === 'player' ? tr('🎮 You are driving it') : c.mode === 'home' ? tr('🚑 Waiting by the patrol hut') : c.mode === 'help' ? tr('🚑 Helping {name}', { name: n }) : c.who && c.who.state === 'carried' ? tr('🚑 Taking {name} down on the sled', { name: n }) : c.who ? tr('🚑 On the way to {name}', { name: n }) : tr('🚑 Going back to the hut');
+      return c.mode === 'player' ? tr('🎮 You are driving it') : c.mode === 'remote' ? tr('🎮 {friend} is driving it', { friend: c.by ? c.by.animal : '🙂' }) : c.mode === 'home' ? tr('🚑 Waiting by the patrol hut') : c.mode === 'help' ? tr('🚑 Helping {name}', { name: n }) : c.who && c.who.state === 'carried' ? tr('🚑 Taking {name} down on the sled', { name: n }) : c.who ? tr('🚑 On the way to {name}', { name: n }) : tr('🚑 Going back to the hut');
     },
   });
   // headlights and the helicopter's searchlight after dark (game.js pickLamps)
@@ -529,5 +560,5 @@ const PATROL = (() => {
     if (dog.mode !== 'heli' && dog.mode !== 'aboard' && vis(dog.p, 1)) drawDog();
   }
 
-  return { update, draw, tap, lights, send, rescueTarget, status, pilot, get flying() { return PL.on; }, get all() { return { crew, heli, dog }; } };
+  return { update, draw, tap, lights, send, rescueTarget, status, pilot, remote, get flying() { return PL.on; }, get all() { return { crew, heli, dog }; } };
 })();

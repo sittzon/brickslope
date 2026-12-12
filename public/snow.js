@@ -85,7 +85,7 @@ const SNOW = (() => {
   }
   function cat(c, dt) {
     if (c.honkT > 0) c.honkT -= dt;
-    if (c.mode === 'player') return;   // (the player drives it: catVeh)
+    if (c.mode === 'player' || c.mode === 'remote') return;   // (the player drives it, catVeh; or a friend, remote)
     if (c.mode === 'park') {
       if ((working() || c.called) && chooseRun(c)) emit('engine', c.p);
       // by day: out for a run a player roped off, if it needs it
@@ -165,8 +165,19 @@ const SNOW = (() => {
   const catCard = (c) => ({
     title: '🚜 Snowcat', go: ['🎮 Drive!', () => DRIVE.start(catVeh(c))],
     extra: () => (c.mode === 'park' && !working() ? ['🚜 Groom a run', null, () => sendOut(c)] : null),
-    status: () => (c.mode === 'player' ? tr('🎮 You are driving it') : c.mode === 'park' ? tr('🚜 Resting in its spot') : c.mode === 'home' || !c.P ? tr('🚜 Going home to rest') : tr('🚜 Grooming {run}', { run: tr(c.P.name) })),
+    status: () => (c.mode === 'player' ? tr('🎮 You are driving it') : c.mode === 'remote' ? tr('🎮 {friend} is driving it', { friend: c.by ? c.by.animal : '🙂' }) : c.mode === 'park' ? tr('🚜 Resting in its spot') : c.mode === 'home' || !c.P ? tr('🚜 Going home to rest') : tr('🚜 Grooming {run}', { run: tr(c.P.name) })),
   });
+
+  // ---------- a friend drives one (net.js): it goes where their device says, and grooms here too ----------
+  function remote(i, st, who) {
+    const c = cats.find((c) => c.id === i);
+    if (!c || c.mode === 'player') return;
+    if (!st) { if (c.mode === 'remote') { c.by = null; c.mode = 'home'; } return; }
+    if (c.mode !== 'remote') { c.mode = 'remote'; c.P = null; c.called = false; c.gd = 0; }
+    c.gd = (c.gd || 0) + flatD(st.p, c.p);
+    c.p = st.p; c.yaw = st.yaw; c.pitch = st.a; c.by = who;
+    if (c.gd > 0.8) { c.gd = 0; groomUnder(c); }
+  }
 
   // ---------- driving one yourself (drive.js) ----------
   // every run cell it passes over comes out fresh; the arrow points to the run that needs it most
@@ -192,6 +203,7 @@ const SNOW = (() => {
       take() { c.mode = 'player'; c.P = null; c.called = false; c.v = 0; emit('engine', c.p); },
       release() { c.mode = 'home'; c.v = 0; },   // (home to its spot by itself; out again if it's the grooming hours)
       pos: () => c.p, yaw: () => c.yaw,
+      by: () => NET.driverOf('cat', c.id), net: () => ({ veh: 2, vi: c.id, p: c.p, yaw: c.yaw, a: c.pitch, v: c.v }),
       cockpit: () => ({ eye: add(c.p, m3v(R(), [0, 1.9, 0.35])), yaw: c.yaw, pitch: -0.2 - (c.pitch || 0), roll: 0 }),
       chase: { D: 9, up: 2, a: 0.38, look: 0.06 },
       step(dt, inp) {
@@ -268,5 +280,5 @@ const SNOW = (() => {
     for (const c of cats) { if (!sphereIn(VW.P, add(c.p, [0, 1, 0]), 3)) continue; drawCat(c, VW.k / Math.max(1, len(sub(c.p, cam.pos))) < 6); }
   }
 
-  return { update, draw, tap, lights, speedK, fallK, appeal, get cats() { return cats; } };
+  return { update, draw, tap, lights, speedK, fallK, appeal, remote, get cats() { return cats; } };
 })();

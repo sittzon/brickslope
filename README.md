@@ -33,8 +33,8 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   points to the run that needs it most; the button honks). A **snowmobile** helps a fallen guest up (+3 stars) and
   takes one riding on its sled to the patrol hut. A **train** (tap it) goes with *Go* and *Stop*, through the hollow
   tunnels, never into the train ahead; stopped at a platform, passengers get off and on. The trains behind wait for
-  it, and after *Back* it catches up with the timetable. Vehicles stop at trees, houses and cliffs. Driving a train is
-  your own: other players see it on the timetable.
+  it, and after *Back* it catches up with the timetable. Vehicles stop at trees, houses and cliffs. Playing together,
+  the others see you drive (the train too, off its timetable), and a vehicle a friend drives is theirs until they let go.
 - **Ski school**: a teacher in red waits by the magic carpet. Beginners (skiers who aren't good yet) sometimes go to
   ski school after a run; when a few are waiting she blows her whistle and the class follows her in a line, three
   times round: walk to the carpet, ride it up, then snake down round four cones. Every pupil comes out a better
@@ -72,8 +72,10 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   guests, and a map of it all (🗺️ or M).
 
 - **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
-  network). Everyone is an animal (🦊🐻🐼🐸🐧🐰🦁🐯) and sees the others ski, ride the same chairs and help:
-  toys, fireworks, the weather, the time of day and the missions are shared (whoever digs out a skier gets the stars, and the others
+  network). Everyone is an animal (🦊 Fox, 🐻 Bear, 🐼 Panda, …) and sees the others ski, ride the same chairs, drive and help.
+  Friends wear a label in their colour with their name and what they do; off the screen, a pointer at its edge shows the
+  way and how far. They are on the map too, and a tap on one in the friends row flies there and follows them.
+  Toys, fireworks, the weather, the time of day, the world (island or mainland) and the missions are shared (whoever digs out a skier gets the stars, and the others
   see who helped). Up to eight players. Each device keeps its own background guests, animals, snow, ski patrol, ski school and litter.
 - **English or Swedish**: Swedish on a device set to Swedish, in Sweden, or on Stockholm time; English otherwise.
   ⚙️ switches it.
@@ -88,7 +90,8 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
   worker's version is a hash of every file, so each deploy updates installed copies and the game plays offline.
 - **Playing together** (`resort.js`, `shared/protocol.js`, `public/net.js`): fieldkit's WebSocket endpoint, snapshot
   sessions (deltas against what each device confirmed) and fixed 20 Hz loop on the server; its `Connection`
-  (reconnect, resume, clock sync) on the page. Each device is the authority on its own skier; the server keeps the
+  (reconnect, resume, clock sync) on the page. Each device is the authority on its own skier, the vehicle it drives (the server lets the first
+  one keep it) and where it looks on the overview; the server keeps the
   toys (in `TOYS_FILE` if set), the weather and the missions, and its clock runs the lifts and the time of day. One device (the player
   with the lowest id) plans the missions as small plans every device builds the same way; parts done go through the
   server. A copy of `public/` on a plain static host plays alone.

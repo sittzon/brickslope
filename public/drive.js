@@ -4,7 +4,7 @@
 //   a snowmobile     (patrol.js) helps fallen guests up; one on its sled goes to the patrol hut
 //   a train          (game.js) rolls along its rails: Go and Stop; at a platform the passengers get off and on
 // Each vehicle is an adapter: { obj, ui: { push, pull, keys }, hello, take(), release(), pos(), yaw(), cockpit(),
-// chase: { D, up, a, look }, chaseEye()?, abort()?, step(dt, input)?, action()?, hud()?, sound?, follow? }. DRIVE.start(adapter) hands the
+// chase: { D, up, a, look }, chaseEye()?, abort()?, by()? (the friend driving it), net()? (what net.js sends), step(dt, input)?, action()?, hud()?, sound?, follow? }. DRIVE.start(adapter) hands the
 // player the controls (G.mode 'drive', the camera gliding in as for skiing; G.vk picks third person or the cockpit),
 // Back or Esc hands it back (G.mode 'dleave', the camera gliding out) and its own driver takes over again.
 // Classic script, loaded after patrol.js; game.js calls DRIVE.update(dt), DRIVE.eye(), DRIVE.action(), DRIVE.hud().
@@ -29,6 +29,7 @@ const DRIVE = (() => {
 
   function start(v) {
     if (G.mode !== 'iso' || !v) return;
+    const by = v.by && v.by(); if (by) { toast(tr('🎮 {friend} is driving it!', { friend: by })); return; }   // (a friend has it)
     V = v; world = G.world; v.take();
     S.chYaw = v.yaw(); S.lift = 0; Object.assign(G.pl, { lookYaw: 0, lookPitch: 0, joyX: 0, joyY: 0 });
     G.iso.fly = null; G.iso.follow = null; G.mode = 'drive'; G.k = 0; soundT = 0;
@@ -122,6 +123,8 @@ const DRIVE = (() => {
     o.pitch = mix(o.pitch || 0, -Math.atan2(hf - hb, s.len), Math.min(1, dt * 8));
   }
 
-  return { start, stop, abort, update, input, eye, action, hud, arrow, drives, cockpit, ground,
+  // what this device tells the others while driving (net.js): { veh, vi, p, yaw, a, b, ts, v }
+  const netState = () => (on() && V.net ? V.net() : null);
+  return { start, stop, abort, update, input, eye, action, hud, arrow, drives, cockpit, ground, netState,
     get on() { return busy(); }, pos: () => V && V.pos(), yaw: () => V && V.yaw(), get icon() { return V ? V.icon || '🎮' : ''; } };
 })();

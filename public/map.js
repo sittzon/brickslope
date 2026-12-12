@@ -150,6 +150,16 @@ const MAP = (() => {
     if (roomy) for (const P of PISTES) { const q = P.s[Math.floor(P.s.length * .45)]; label(ctx, tr(P.label), mx(q[0]), my(q[1]), { color: css(P.col).replace('rgb(250,252,255)', '#0F172A'), size: 10 }); }
     if (roomy) for (const o of OFFPS) { const q = o.s[Math.floor(o.s.length * .5)]; label(ctx, tr(o.label), mx(q[0]), my(q[1]), { color: '#C2410C', size: 10 }); }
     LIFTS.forEach((l) => { const T = LIFT_TYPES[l.type]; label(ctx, roomy ? `${tr(l.name)} (${tr(T.label)})` : tr(l.name), mx((l.A[0] + l.B[0]) / 2), my((l.A[1] + l.B[1]) / 2) + 12, { color: '#fff', bg: 'rgba(15,23,42,.85)', size: 10 }); });
+    // friends (playing together): a dot in their colour with their animal, and their name
+    for (const f of NET.friends()) {
+      const x = mx(f.p[0]), y = my(f.p[2]);
+      ctx.globalAlpha = f.what === 'view' ? 0.7 : 1;
+      ctx.fillStyle = f.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x, y, 11, 0, 6.283); ctx.fill(); ctx.stroke();
+      ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.animal, x, y + 1);
+      label(ctx, `${f.name} ${f.icon}`, x, y + 22, { bg: f.color, color: '#fff', size: 11, bold: true });
+      ctx.globalAlpha = 1;
+    }
     // where you are: the rider, or the overview camera
     if (G.sel && G.mode !== 'iso') {
       const g = G.sel, x = mx(g.pos[0]), y = my(g.pos[2]), a = g.yaw;

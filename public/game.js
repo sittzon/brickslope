@@ -3,7 +3,7 @@
 // app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
 const HOOKS={frame:null,event:null};
 // playing together: app.js replaces these with the network's when a server answers (net.js); alone they do nothing
-const NET={online:false,toy:()=>false,untoy:()=>false,fireworks:()=>false,weather:()=>{},time:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
+const NET={online:false,world:()=>{},friends:()=>[],driverOf:()=>null,toy:()=>false,untoy:()=>false,fireworks:()=>false,weather:()=>{},time:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
 // ---------- math ----------
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -1453,7 +1453,9 @@ function alight(g,k,st){g.train=null;g.pos=doorAt(k,TRAINS[k].riders.indexOf(g),
 // to the timetable.
 const modL=d=>((d%TRACK.len)+TRACK.len)%TRACK.len;
 const TRAIN_GAP=9.5;// (engine front to the last wagon's back, and a little)
-function trainState(k,dt){const t=TRAINS[k];if(t.drive)return t.drive.S;const T=trainAt(k);let S=T;
+function trainState(k,dt){const t=TRAINS[k];if(t.drive)return t.drive.S;
+ if(t.rem){const r=t.rem;let at=-1;if(r.v<.4)STATIONS.forEach((st,j)=>{const o=modL(r.s-st.stop);if(Math.min(o,TRACK.len-o)<3.5)at=j;});return{s:r.s,v:r.v,at,left:at>=0?5:0};}// (a friend drives it)
+ const T=trainAt(k);let S=T;
  if(t.off){if(T.v>.3){const r=Math.min(Math.abs(t.off),dt*(t.off>0?2.5:T.v*.5));t.off-=Math.sign(t.off)*r;}if(Math.abs(t.off)<.05)t.off=0;
   S={s:modL(T.s-t.off),v:T.v,at:Math.abs(t.off)<.5?T.at:-1,left:T.left};}
  for(const o of TRAINS){if(o===t)continue;const os=o.drive?o.drive.S:o.S;if(!os)continue;const g=modL(os.s-S.s)-TRAIN_GAP;
@@ -1461,12 +1463,21 @@ function trainState(k,dt){const t=TRAINS[k];if(t.drive)return t.drive.S;const T=
  return S;}
 // free rails ahead of a train at s (to the back of the next one)
 function railAhead(k,s){let m=1e9;TRAINS.forEach((o,j)=>{if(j===k)return;const os=o.drive?o.drive.S:o.S;if(os)m=Math.min(m,modL(os.s-s)-TRAIN_GAP);});return m;}
+// a friend drives train k (net.js): where it is along the track on their device (st.ts, st.v), or null when they let
+// go, after which it catches up with the timetable here as after our own driving
+function trainRemote(k,st){const t=TRAINS[k];if(!t||t.drive)return;
+ if(st){t.rem={s:modL(st.ts),v:st.v};t.off=0;return;}
+ if(t.rem){let o=modL(trainAt(k).s-t.rem.s);if(o>TRACK.len/2)o-=TRACK.len;t.off=o;t.rem=null;}}
+// a vehicle a friend drives, on its way to the module that has it (net.js calls this every frame while they drive it,
+// and once with st null when they stop)
+function vehRemote(kind,i,st,who){if(kind==='heli'||kind==='sled')PATROL.remote(kind,i,st,who);else if(kind==='cat')SNOW.remote(i,st,who);else if(kind==='train')trainRemote(i,st);}
 // driving a train (drive.js): Go and Stop; stopped at a platform, the passengers get off and on
 function trainVeh(k){const t=TRAINS[k],eng=()=>carPose((t.S||trainAt(k)).s,0);
  return{obj:t,icon:'🚂',hello:'🚂 You drive the train! Stop at the stations for the passengers.',
   ui:{push:'Go',pull:'Stop',keys:'▲ go · ▼ stop · E whistle · V camera · Esc back'},
   take(){const S=t.S||trainAt(k);t.drive={s:S.s,v:S.v,at:-1,S:{s:S.s,v:S.v,at:-1,left:0}};t.off=0;emit('train',this.pos());},
   abort(){t.drive=null;t.off=0;},// (another world: back on the timetable at once)
+  by:()=>NET.driverOf('train',k),net(){const d=t.drive,c=eng();return{veh:4,vi:k,p:[c.x,c.y,c.z],yaw:c.yaw,ts:d.s,v:d.v};},
   release(){const d=t.drive;t.drive=null;let o=modL(trainAt(k).s-d.s);if(o>TRACK.len/2)o-=TRACK.len;t.off=o;t.S=trainState(k,0);},
   pos(){const c=eng();return[c.x,c.y,c.z];},yaw:()=>eng().yaw,
   cockpit(){const c=eng();return{eye:c.g.at([0,1.62,-.55]),yaw:c.yaw,pitch:-.12,roll:0};},
@@ -1490,7 +1501,7 @@ function trainVeh(k){const t=TRAINS[k],eng=()=>carPose((t.S||trainAt(k)).s,0);
 function trainTap(x,y){let best=-1,bd=56;TRAINS.forEach((t,k)=>{if(!t.S)return;const c=carPose(t.S.s,0),s=project([c.x,c.y+1,c.z]);const d=Math.hypot(s[0]-x,s[1]-y);if(s[2]<1&&d<bd){bd=d;best=k;}});
  if(best<0)return false;const t=TRAINS[best];emit('train',t.S?trainVeh(best).pos():null);
  showVehCard({title:'🚂 Train',go:['🎮 Drive!',()=>DRIVE.start(trainVeh(best))],extra:()=>null,
-  status:()=>{const S=t.S||{};return t.drive?tr('🎮 You are driving it'):S.at>=0?tr('🚉 At {station}',{station:tr(STATIONS[S.at].name)}):tr('🚂 On its way');}},x,y);return true;}
+  status:()=>{const S=t.S||{},by=NET.driverOf('train',best);return t.drive?tr('🎮 You are driving it'):by?tr('🎮 {friend} is driving it',{friend:by}):S.at>=0?tr('🚉 At {station}',{station:tr(STATIONS[S.at].name)}):tr('🚂 On its way');}},x,y);return true;}
 function railStep(dt){
  TRAINS.forEach((t,k)=>{const S=t.S=trainState(k,dt);
   t.riders.forEach((g,n)=>{if(!g)return;if(g.remote||g.train!==k||(g.state!=='train'&&g.state!=='boarding')){t.riders[n]=null;return;}
@@ -1687,7 +1698,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
   G.pl.joyX=dx;G.pl.joyY=0;knob.style.transform=`translateX(${dx*56}px)`;};
  joy.addEventListener('pointermove',moveJ);const endJ=e=>{if(e.pointerId!==jid)return;jid=null;G.pl.joyX=0;G.pl.joyY=0;knob.style.transform='';};joy.addEventListener('pointerup',endJ);joy.addEventListener('pointercancel',endJ);
  const hold=(id,key)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();G.pl[key]=true;});for(const ev of['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{G.pl[key]=false;});};
- hold('bPush','btnPush');hold('bBrake','btnBrake');$('bAct').onclick=doAction;$('bLeave').onclick=leave;$('bWalk').onclick=()=>setWalk(!G.pl.walk);addEventListener('langchange',walkButton);$('bView').onclick=()=>setView(G.view==='third'?'first':'third');setView(G.view);document.querySelectorAll('[data-world]').forEach(b=>{b.onclick=()=>setWorld(b.dataset.world);});setWorld(G.world);
+ hold('bPush','btnPush');hold('bBrake','btnBrake');$('bAct').onclick=doAction;$('bLeave').onclick=leave;$('bWalk').onclick=()=>setWalk(!G.pl.walk);addEventListener('langchange',walkButton);$('bView').onclick=()=>setView(G.view==='third'?'first':'third');setView(G.view);document.querySelectorAll('[data-world]').forEach(b=>{b.onclick=()=>{setWorld(b.dataset.world);NET.world(b.dataset.world);};});setWorld(G.world);
  $('cardGo').onclick=()=>{if(G.cardO)G.cardO.go[1]();else if(G.cardG)enter(G.cardG);};
  $('cardHeli').onclick=()=>{if(G.cardO){const x=G.cardX;if(x&&x[2]()!==false)$('card').hidden=true;}else if(G.cardG&&PATROL.send(G.cardG))$('card').hidden=true;};$('cardWave').onclick=()=>TOYS.wave(G.cardG);$('cardHat').onclick=()=>TOYS.hat(G.cardG);$('cardX').onclick=()=>$('card').hidden=true;
  $('weather').onclick=()=>setWeather(WEATHER[(WEATHER.indexOf(G.lookName)+1)%WEATHER.length],true);$('time').onclick=skipTime;addEventListener('langchange',()=>{timeShown='';timeButton();});
@@ -1726,6 +1737,19 @@ function lab(cls,text,s,col=''){let el=LABS[labN++];
  if(el._c!==cls){el.className=cls;el._c=cls;}if(el._t!==text){el.textContent=text;el._t=text;}if(el._col!==col){el.style.setProperty('--c',col);el._col=col;}
  const p=Math.round(s[0])+','+Math.round(s[1]);if(el._p!==p){el.style.transform=`translate(${p.replace(',','px,')}px) translate(-50%,-100%)`;el._p=p;}
  if(el.hidden)el.hidden=false;}
+// friends (net.js): over each one their animal and name in their colour (and what they're doing); off the screen, a
+// pointer at its edge, the way to them, with how far
+const ARROWS=['→','↘','↓','↙','←','↖','↑','↗'];
+function friendLabels(){const F=NET.friends();if(!F.length||G.mode==='enter')return;
+ const me=G.mode==='drive'?DRIVE.pos():G.sel&&G.mode==='fps'?G.sel.pos:null,W=innerWidth,H=innerHeight,m=34;
+ for(const f of F){if(f.g&&f.g===G.sel)continue;const s=project(add(f.p,[0,f.h,0])),on=s[2]<1&&s[0]>=0&&s[1]>=0&&s[0]<=W&&s[1]<=H;
+  const d=me?Math.hypot(f.p[0]-me[0],f.p[2]-me[2]):0,far=me&&d>30?` · ${Math.round(d)} m`:'';
+  if(on){lab(f.what==='view'?'lab friend look':'lab friend',`${f.animal} ${f.name} ${f.icon}${far}`,s,f.color);continue;}
+  if(f.what==='view'&&G.mode==='iso')continue;// (just looking around: on the map, not at the edge)
+  let dx=s[0]-W/2,dy=s[1]-H/2;if(s[2]>1){dx=-dx;dy=-dy;}if(!dx&&!dy)dy=1;// (behind: the other way)
+  // (inside the top bar and the buttons at the foot)
+  const top=74,bot=H-(G.mode==='iso'?96:150),cy=(top+bot)/2,k=Math.min((W/2-m)/Math.abs(dx||1e-6),(cy-top)/Math.abs(dy||1e-6)),a=Math.atan2(dy,dx),ar=ARROWS[((Math.round(a/(Math.PI/4))%8)+8)%8];
+  lab('lab friend edge',`${ar} ${f.animal}${far}`,[W/2+dx*k,cy+dy*k+12],f.color);}}
 function labsDone(){for(let i=labN;i<LABS.length;i++)if(!LABS[i].hidden)LABS[i].hidden=true;labN=0;}
 function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(G.clock%60);
  if(hudT%10===0){const cnt={ski:0,lift:0,lodge:0,queue:0,fallen:0};for(const g of G.guests){if(g.state==='ski'||g.state==='player')cnt.ski++;else if(g.state==='lift')cnt.lift++;else if(g.state==='inside'||g.state==='toLodge')cnt.lodge++;else if(g.state==='queue')cnt.queue++;else if(g.state==='fallen')cnt.fallen++;}
@@ -1733,7 +1757,7 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
   if(G.cardG&&!$('card').hidden){$('cardAct').textContent=activity(G.cardG);$('cardWant').textContent=wantsText(G.cardG);}if(G.cardO&&!$('card').hidden)$('cardAct').textContent=G.cardO.status();timeButton();}
  // fallen labels
  if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab',`🆘 ${g.name}`,s);}}
- for(const g of G.guests){if(!g.remote)continue;const s=project(add(g.pos,[0,2.4+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab friend',g.remote.animal,s,g.remote.color);}
+ friendLabels();
  // what guests want, over their heads: the ones nearest the middle of the screen, when close enough to see
  if(G.mode!=='enter'&&(G.mode!=='iso'||G.iso.halfH<40)){const B=[],cx=innerWidth/2,cy=innerHeight/2,me=G.mode==='iso'?null:G.sel;
   for(const g of G.guests){if(g.state==='inside'||g.state==='buried'||g.state==='fallen'||g===G.hover)continue;if(me&&flat2(g.pos,me.pos)>900)continue;const e=bubbleOf(g);if(!e)continue;

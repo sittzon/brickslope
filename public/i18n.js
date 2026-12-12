@@ -82,7 +82,9 @@ const I18N = (() => {
     'Play together': 'Spela tillsammans',
     'Open this on another device on the same network:': 'Öppna det här på en annan enhet i samma nätverk:',
     'Playing alone': 'Spelar ensam', 'Connecting…': 'Ansluter…',
-    'You are {animal}': 'Du är {animal}', '{animal} joined!': '{animal} är med!', '{animal} left': '{animal} gick',
+    'You are {animal}': 'Du är {animal}', 'Fox': 'Räven', 'Bear': 'Björnen', 'Panda': 'Pandan', 'Frog': 'Grodan', 'Penguin': 'Pingvinen', 'Bunny': 'Kaninen', 'Lion': 'Lejonet', 'Tiger': 'Tigern',
+    'Find {friend}': 'Hitta {friend}', '{n} m away': '{n} m bort', '🎮 {friend} is driving it': '🎮 {friend} kör den', '🎮 {friend} is driving it!': '🎮 {friend} kör den!', '🎮 {friend} is flying it': '🎮 {friend} flyger den',
+    '🏝️ Everyone is on the island': '🏝️ Alla är på ön', '🏔️ Everyone is on the mainland': '🏔️ Alla är på fastlandet', '{animal} joined!': '{animal} är med!', '{animal} left': '{animal} gick',
     // the map
     'Tap ✕ to close': 'Tryck ✕ för att stänga', 'Easy': 'Lätt', 'Intermediate': 'Medel', 'Advanced': 'Svår', 'Expert': 'Expert',
     'Off-piste (unmarked)': 'Offpist (omarkerad)', 'Gondola  ━   Chairlift  ┼   T-bar  ┄': 'Gondol  ━   Stollift  ┼   Ankarlift  ┄',
