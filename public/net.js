@@ -46,9 +46,10 @@ export function startNet() {
   const who = (slot) => ({ animal: ANIMALS[slot], name: tr(ANIMAL_NAMES[slot]), color: COLORS[slot] });
 
   const net = new ResortNet({
-    status: (state) => { NET.online = state === 'open'; showState(state); },
+    status: (state, attempt, delay) => { TELEMETRY.log('net', state, attempt ? `attempt ${attempt}` : '', delay ? `retry in ${Math.round(delay)} ms` : ''); NET.online = state === 'open'; showState(state); },
     welcome: (w) => {
       me = { id: w.id, slot: w.slot };
+      TELEMETRY.log('net', `welcome id ${w.id} ${ANIMAL_NAMES[w.slot]}${w.resumed ? ' (resumed)' : ''}, resort ${G ? 'built' : 'not built yet'}`);
       NET.online = true; showState('open');   // (first: fieldkit says 'open' only after this returns, so nothing below may leave it unsaid)
       firstMissions = true;
       if (w.fresh) toysHeld = performance.now() + 2000;
@@ -78,8 +79,8 @@ export function startNet() {
     vtaken: (veh, vi) => { const s = DRIVE.netState(); if (s && s.veh === veh && s.vi === vi) { leave(); toast(tr('🎮 {friend} is driving it!', { friend: NET.driverOf(VEH_KINDS[veh], vi) || '🙂' })); } },
     helped: (slot) => { if (slot !== me.slot) toast(`${ANIMALS[slot]} ${tr('helped!')}`); },
     joined: (yes, slot) => { if (slot !== me.slot) toast(tr(yes ? '{animal} joined!' : '{animal} left', { animal: ANIMALS[slot] })); },
-    kicked: () => { NET.online = false; showState('alone'); },
-    disconnected: () => { NET.online = false; release(); unDrive(); friends = []; },
+    kicked: (why) => { TELEMETRY.log('net', `kicked: ${why}`); NET.online = false; showState('alone'); },
+    disconnected: (code) => { TELEMETRY.log('net', `disconnected, code ${code}`); NET.online = false; release(); unDrive(); friends = []; },
   });
 
   // ---------- what the game calls while connected ----------
@@ -221,12 +222,14 @@ export function startNet() {
   // only when the page came from Brickslope's own server (a static copy has no /api/lan): then join
   fetch('/api/lan', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((lan) => {
     if (!lan) return;
+    TELEMETRY.log('net', `server found, ${lan.players} playing; connecting`);
     $('netAddr').textContent = (lan.addresses && lan.addresses[0]) || location.origin;
     net.connect('');
   }).catch(() => {});
   // the build the server runs, at the foot of ⚙️ (a static copy has none)
   fetch('/api/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((st) => {
     const b = st && st.build; if (!b || !b.short) return;
+    TELEMETRY.log('boot', `server build ${b.short}`);
     const el = $('build'); el.textContent = `build ${b.branch ? `${b.branch} · ` : ''}${b.short}`; el.title = b.commit; el.hidden = false;
   }).catch(() => {});
   const camPos = () => (G.mode === 'drive' ? DRIVE.pos() : G.sel ? G.sel.pos : G.iso.target);

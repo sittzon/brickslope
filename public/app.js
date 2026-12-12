@@ -304,7 +304,9 @@ showLang();
 // ---------- playing together (net.js; nothing happens without Brickslope's server) ----------
 const together = startNet();
 
+let firstFrame = true;
 HOOKS.frame = (dt) => {
+  if (firstFrame) { firstFrame = false; TELEMETRY.log('boot', `first frame after ${Math.round(performance.now())} ms`); }
   together.frame(dt);
   pad.pollGamepad(dt);
   pad.endFrame();

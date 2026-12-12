@@ -25,11 +25,12 @@ const NOBODY = { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, ha
 const GRACE_MS = 10000;   // a dropped device has this long to come back as the same player
 
 export class Resort {
-  constructor({ toysFile = null, log = () => {} } = {}) {
+  constructor({ toysFile = null, log = () => {}, telemetry = null } = {}) {
     this.tick = 0; this.players = new Map(); this.nextId = 1; this.nextToy = 1;
     this.toys = []; this.weather = 0; this.world = 255; this.dayOff = DAY_START; this.seeded = false; this.missions = []; this.nextMission = 1;
     this.events = new EventQueue(256); this.stats = createNetStats(); this.common = new Writer(1024);
     this.toysFile = toysFile; this.log = log; this.saveTimer = null;
+    this.tel = (kind, fields) => telemetry?.server(kind, fields);   // (what the server sees of each connection: telemetry.js)
     if (toysFile) this.load();
   }
 
@@ -127,32 +128,37 @@ export class Resort {
     else if (type === C.PING) conn.send(new Writer(17).u8(S.PONG).f64(r.f64()).f64(this.tick).bytes());
   }
 
-  connect(conn) {
-    let p = null;
+  connect(conn, ip = '?') {
+    let p = null; const born = Date.now();
+    this.tel('open', { ip, players: this.players.size });
     conn.on('message', (data, binary) => {
       if (!binary) return conn.close(1003, 'binary only');
       try {
         if (p) return this.message(p, data, conn);
         const r = new Reader(data);
-        if (r.u8() !== C.HELLO) return conn.close(4001, 'expected hello');
-        if (r.u8() !== VERSION) { conn.send(new Writer(16).u8(S.KICK).str('old').bytes()); return conn.close(4002, 'version'); }
+        if (r.u8() !== C.HELLO) { this.tel('refused', { ip, why: 'expected hello' }); return conn.close(4001, 'expected hello'); }
+        const v = r.u8();
+        if (v !== VERSION) { this.tel('refused', { ip, why: 'old page', version: v, want: VERSION }); conn.send(new Writer(16).u8(S.KICK).str('old').bytes()); return conn.close(4002, 'version'); }
         const token = r.str();
         p = [...this.players.values()].find((q) => q.token === token) || null;
+        const resumed = !!p;
         if (p) { p.conn = conn; p.grace = false; p.session = new SnapshotSession(conn, { types: TYPES, stats: this.stats }); }   // back after a drop
         else {
           const slot = this.freeSlot();
-          if (slot < 0) { conn.send(new Writer(16).u8(S.KICK).str('full').bytes()); return conn.close(4003, 'full'); }
+          if (slot < 0) { this.tel('refused', { ip, why: 'full', players: this.players.size }); conn.send(new Writer(16).u8(S.KICK).str('full').bytes()); return conn.close(4003, 'full'); }
           p = this.add(conn, slot);
           this.joinedEvent(p, E.JOINED);
         }
+        this.tel(resumed ? 'resumed' : 'joined', { ip, id: p.id, animal: p.slot, players: this.players.size });
         // fresh: the server has never had toys, so this device may send the ones it has saved
         conn.send(new Writer(64).u8(S.WELCOME).u8(p.id).u32(this.tick).str(p.token).u8(p.slot).u8(this.seeded ? 0 : 1).bytes());
-      } catch { conn.close(4000, 'bad message'); }
+      } catch (e) { this.tel('bad message', { ip, id: p ? p.id : '-', error: e && e.message }); conn.close(4000, 'bad message'); }
     });
-    conn.on('close', () => {
+    conn.on('close', (code) => {
+      this.tel('close', { ip, id: p ? p.id : '-', code, after: `${((Date.now() - born) / 1000).toFixed(1)}s`, stale: p && p.conn !== conn ? 1 : 0 });
       if (!p || p.conn !== conn) return;
       const gone = p; gone.conn = null; gone.grace = true;
-      setTimeout(() => { if (!gone.conn && this.players.get(gone.id) === gone) { this.players.delete(gone.id); this.joinedEvent(gone, E.LEFT); } }, GRACE_MS).unref?.();
+      setTimeout(() => { if (!gone.conn && this.players.get(gone.id) === gone) { this.players.delete(gone.id); this.joinedEvent(gone, E.LEFT); this.tel('left', { id: gone.id, animal: gone.slot, players: this.players.size }); } }, GRACE_MS).unref?.();
     });
   }
 }

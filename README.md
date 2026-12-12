@@ -77,6 +77,11 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   way and how far. They are on the map too, and a tap on one in the friends row flies there and follows them.
   Toys, fireworks, the weather, the time of day, the world (island or mainland) and the missions are shared (whoever digs out a skier gets the stars, and the others
   see who helped). Up to eight players. Each device keeps its own background guests, animals, snow, ski patrol, ski school and litter.
+- **Telemetry**: each page reports its errors, warnings, the connection's steps and how long the start took to its
+  server (`public/telemetry.js` → `POST /api/log`), and the server logs what it sees of each connection (opened,
+  joined or resumed, refused and why, closed with its code). All of it goes to the server's log
+  (`docker logs brickslope | grep -E '\[(client|server)\]'`) and, with `TELEMETRY_FILE` (in Docker
+  `/data/telemetry.jsonl`, kept under 5 MB), to a JSON-lines file. Nothing is read back over HTTP.
 - **English or Swedish**: Swedish on a device set to Swedish, in Sweden, or on Stockholm time; English otherwise.
   ⚙️ switches it.
 - **Slow devices welcome**: fieldkit's quality governor picks the frame rate, resolution, effects and detail for the
