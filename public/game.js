@@ -1,5 +1,6 @@
 // ===== Brick renderer: WebGL2, instanced, glossy rounded-edge plastic, shadows, SSAO, bloom, tilt-shift =====
 'use strict';
+TELEMETRY.mark('scripts to game.js');
 // app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
 const HOOKS={frame:null,event:null};
 // playing together: app.js replaces these with the network's when a server answers (net.js); alone they do nothing
@@ -1121,8 +1122,9 @@ function polyAt(Q,d){let i=1;while(i<Q.c.length-1&&Q.c[i]<d)i++;const u=clamp((d
 
 // ---------- setup ----------
 function setup(){
- buildWorld({game:true,golden:true});
- rt=new RT($('c'));rt.setStatic(SC,TM);rt.setStatic(FAR,FARM,'far');rt.setStatic(ISLE,ISLM,'isle');for(const S of[SC,FAR,ISLE])for(const k of['cast','nocast'])for(const t of TYPES)S[k][t]=[];TM.length=FARM.length=ISLM.length=0;
+ TELEMETRY.mark('app.js to the load event');
+ buildWorld({game:true,golden:true});TELEMETRY.mark('world built');
+ rt=new RT($('c'));TELEMETRY.mark('renderer');rt.setStatic(SC,TM);rt.setStatic(FAR,FARM,'far');rt.setStatic(ISLE,ISLM,'isle');TELEMETRY.mark('world to the GPU');for(const S of[SC,FAR,ISLE])for(const k of['cast','nocast'])for(const t of TYPES)S[k][t]=[];TM.length=FARM.length=ISLM.length=0;
  const lifts=LIFTL.map((L,li)=>{const yawL=Math.atan2(L.dir[0],L.dir[2]);
   const T=L.T;const up=polyMk(L.pts.map(p=>add(p,scl(L.perp,T.off)))),dn=polyMk(L.pts.map(p=>add(p,scl(L.perp,-T.off))).reverse());const loop=up.len+dn.len;
   const nCh=Math.floor(loop/T.gap);const chairs=[];for(let i=0;i<nCh;i++)chairs.push({s:i*loop/nCh,base:i*loop/nCh,riders:[],li,ci:i});
@@ -1643,13 +1645,13 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
  const[W2,H2]=HOOKS.renderSize?HOOKS.renderSize(cw,chh,Q.scale):[Math.round(cw*Q.scale),Math.round(chh*Q.scale)];if(cv.width!==W2||cv.height!==H2){cv.width=W2;cv.height=H2;}
  const IW=W2,IH=H2;G.renderH=IH;const k=G.k,e3=ease(smooth(0.3,1,k));
- const cam=camera();drawDynamic(cam);
+ const t1=performance.now();const cam=camera();drawDynamic(cam);
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
  const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,pcf:Q.pcf,taps:Q.taps,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
   tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5),
   lamps:(G.look.lampK||0)>0.01?pickLamps(cam.k>0.5?cam.pos:cam.target):null,lampN:Q.lamps};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
- if(HOOKS.after)HOOKS.after(raw,performance.now()-t0);}
+ const t2=performance.now();if(HOOKS.after)HOOKS.after(raw,t2-t0,t1-t0,t2-t1);}
 
 // ---------- input ----------
 function project(p){const q=m4p(G.VP,p);return[(q[0]*.5+.5)*innerWidth,(1-(q[1]*.5+.5))*innerHeight,q[2]];}
@@ -1774,5 +1776,6 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
 const flat2=(a,b)=>(a[0]-b[0])**2+(a[2]-b[2])**2;
 function toast(m){$('toast').textContent=m;if(!G)return;G.toastT=G.t+3;fadeHint();}// (before the resort is built, e.g. a slow device welcomed early: just the text)
 // ---------- boot ----------
-window.addEventListener('load',()=>{try{setup();TOYS.init();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});
+TELEMETRY.mark('game.js ran');
+window.addEventListener('load',()=>{try{setup();TELEMETRY.mark('game set up');TOYS.init();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});
 

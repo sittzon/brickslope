@@ -61,5 +61,20 @@ const TELEMETRY = (() => {
   // which cached version the service worker holds (a stale page shows here)
   try { if (window.caches) caches.keys().then((k) => log('boot', 'caches', k.join(',') || '-')).catch(() => {}); } catch { /* none */ }
 
-  return { log, flush: flushNow, dev };
+  // ---------- the start, in steps: mark(name) when one is done; report() once the game runs sends them as one line ----------
+  const marks = [];
+  function mark(name) { marks.push([name, performance.now()]); }
+  function bootReport(extra = '') {
+    let html = '', parts = [];
+    try {
+      const n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      if (n) html = `html ${Math.round(n.responseEnd)} ms · `;
+      else if (performance.timing) { const t = performance.timing; html = `html ${t.responseEnd - t.navigationStart} ms · `; }
+    } catch { /* none */ }
+    let prev = T0;
+    for (const [name, t] of marks) { parts.push(`${name} ${Math.round(t - prev)}`); prev = t; }
+    log('boot', `steps (ms): ${html}telemetry.js at ${Math.round(T0)} · ${parts.join(' · ')}${extra ? ` · ${extra}` : ''} · total ${Math.round(performance.now())}`);
+  }
+
+  return { log, flush: flushNow, dev, mark, bootReport };
 })();

@@ -8,6 +8,7 @@ import { QualityGovernor, deviceProfile, policyFor } from '/fieldkit/quality/ind
 import { deviceClass, renderSize } from '/fieldkit/gfx/device.js';
 import { extractPlanes, sphereVisible } from '/fieldkit/gfx/cull.js';
 import { startNet } from '/net.js';
+TELEMETRY.mark('the other scripts, app.js loaded');
 
 const $ = (id) => document.getElementById(id);
 const STARS_KEY = 'brickslope.stars';
@@ -286,7 +287,31 @@ const governor = new QualityGovernor({
 });
 HOOKS.gate = (now) => { governor.tick(now); return governor.shouldDraw(now); };
 // (a held frame says nothing about the next: the map, a camera flight, a hidden page)
-HOOKS.after = (interval, work) => governor.frame(interval, work, { hold: document.hidden || MAP.isOpen() || G.mode === 'enter' || G.mode === 'leave' });
+HOOKS.after = (interval, work, sim, draw) => { perf(interval, work, sim, draw); governor.frame(interval, work, { hold: document.hidden || MAP.isOpen() || G.mode === 'enter' || G.mode === 'leave' }); };
+
+// ---------- telemetry: the first frames (the shaders are made then), then every 30 s how the frames go ----------
+// work: this device's own time on a frame (sim: the game, draw: handing it to the GPU); a frame much longer than its
+// work waited on the GPU (or the governor paced it)
+const P = { n: 0, first: [], t: 0, frames: 0, work: 0, sim: 0, draw: 0, slow: 0, worst: 0 };
+function perf(interval, work, sim = 0, draw = 0) {
+  if (P.first.length < 5) {
+    P.first.push(Math.round(interval));
+    if (P.first.length === 5) TELEMETRY.bootReport(`first frames ${P.first.join('/')} ms · ${CLS}, picture ${picture}, starting at scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu}`);
+    return;
+  }
+  if (document.hidden) return;
+  P.frames++; P.work += work; P.sim += sim; P.draw += draw; P.t += interval;
+  if (interval > 50) P.slow++;
+  P.worst = Math.max(P.worst, interval);
+  if (P.t < 30000) return;
+  const c = $('c'), f = P.frames, r = (v) => (v / f).toFixed(1);
+  TELEMETRY.log('perf', `${(f / P.t * 1000).toFixed(1)} fps · work ${r(P.work)} ms (game ${r(P.sim)}, draw ${r(P.draw)}) · slow ${Math.round(P.slow / f * 100)}% · worst ${Math.round(P.worst)} ms`
+    + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
+  Object.assign(P, { t: 0, frames: 0, work: 0, sim: 0, draw: 0, slow: 0, worst: 0 });
+}
+// what the governor decides, as it decides it
+let lastQ = '';
+setInterval(() => { const q = `scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu}`; if (q !== lastQ) { if (lastQ) TELEMETRY.log('quality', `${lastQ} → ${q}`); lastQ = q; } }, 2000);
 HOOKS.renderSize = (cw, ch, scale) => renderSize(cw, ch, scale, CLS);
 $('qual').value = picture;
 $('qual').onchange = (e) => {

@@ -20,7 +20,7 @@ const lerpAngle = (a, b, t) => { const d = ((b - a + Math.PI) % (2 * Math.PI) + 
 class ResortNet extends Connection {
   constructor(handlers) { super(handlers, { types: { welcome: S.WELCOME, snapshot: S.SNAPSHOT, delta: S.DELTA, pong: S.PONG }, tickMs: TICK_MS, snapshotEvery: SNAPSHOT_EVERY, tokenKey: 'brickslope.token' }); }
   hello() { return helloMessage(this.token); }
-  readWelcome(r) { return { id: r.u8(), tick: r.u32(), token: r.str(), slot: r.u8(), fresh: !!r.u8() }; }
+  readWelcome(r) { return { id: r.u8(), tick: r.u32(), token: r.str(), slot: r.u8(), fresh: !!r.u8(), back: r.left > 0 ? !!r.u8() : false }; }
   ackMessage(tick) { return new Writer(5).u8(6).u32(tick).bytes(); }
   pingMessage() { return new Writer(9).u8(7).f64(performance.now()).bytes(); }
   message(type, r) {
@@ -49,8 +49,9 @@ export function startNet() {
     status: (state, attempt, delay) => { TELEMETRY.log('net', state, attempt ? `attempt ${attempt}` : '', delay ? `retry in ${Math.round(delay)} ms` : ''); NET.online = state === 'open'; showState(state); },
     welcome: (w) => {
       me = { id: w.id, slot: w.slot };
-      TELEMETRY.log('net', `welcome id ${w.id} ${ANIMAL_NAMES[w.slot]}${w.resumed ? ' (resumed)' : ''}, resort ${G ? 'built' : 'not built yet'}`);
-      NET.online = true; showState('open');   // (first: fieldkit says 'open' only after this returns, so nothing below may leave it unsaid)
+      TELEMETRY.log('net', `welcome id ${w.id} ${ANIMAL_NAMES[w.slot]}${w.back ? ' (back as the same player)' : w.resumed ? ' (a new player after a drop)' : ''}, resort ${G ? 'built' : 'not built yet'}`);
+      NET.online = true; showState('open');
+      try { sessionStorage.removeItem('brickslope.reloaded'); } catch { /* none */ }   // (first: fieldkit says 'open' only after this returns, so nothing below may leave it unsaid)
       firstMissions = true;
       if (w.fresh) toysHeld = performance.now() + 2000;
       try {
@@ -79,7 +80,15 @@ export function startNet() {
     vtaken: (veh, vi) => { const s = DRIVE.netState(); if (s && s.veh === veh && s.vi === vi) { leave(); toast(tr('🎮 {friend} is driving it!', { friend: NET.driverOf(VEH_KINDS[veh], vi) || '🙂' })); } },
     helped: (slot) => { if (slot !== me.slot) toast(`${ANIMALS[slot]} ${tr('helped!')}`); },
     joined: (yes, slot) => { if (slot !== me.slot) toast(tr(yes ? '{animal} joined!' : '{animal} left', { animal: ANIMALS[slot] })); },
-    kicked: (why) => { TELEMETRY.log('net', `kicked: ${why}`); NET.online = false; showState('alone'); },
+    kicked: (why) => {
+      TELEMETRY.log('net', `kicked: ${why}`); NET.online = false; showState('alone');
+      // this page is older than the server: once, a reload brings the new one (not again, if the cache still has the old)
+      if (why === 'old') {
+        let tried = false; try { tried = sessionStorage.getItem('brickslope.reloaded') === '1'; sessionStorage.setItem('brickslope.reloaded', '1'); } catch { /* none */ }
+        toast(tr('✨ A new version: reloading…'));
+        if (!tried) setTimeout(() => location.reload(), 1500);
+      }
+    },
     disconnected: (code) => { TELEMETRY.log('net', `disconnected, code ${code}`); NET.online = false; release(); unDrive(); friends = []; },
   });
 

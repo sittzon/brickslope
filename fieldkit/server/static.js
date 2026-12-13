@@ -24,7 +24,8 @@ const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '
 // mounts: [[urlPrefix, dir], ...], most specific first ('/' last)
 // sw: the service worker built from a template (fieldkit/pwa/sw.js unless `template` names another), served with
 //     Service-Worker-Allowed: / at `path`:
-//     { name (cache name prefix), path = '/sw.js', template, lazy = [] (URL prefixes downloaded on first use, not at
+//     { name (cache name prefix), path = '/sw.js', template, salt (anything else the cached responses depend on, such
+//     as the headers the server adds: a change makes a new version too), lazy = [] (URL prefixes downloaded on first use, not at
 //       install), bypass = ['/ws', '/api', '/healthz'] (URL prefixes the worker never answers), shell = '/index.html'
 //       (what navigations get) }
 //     The template's CONFIG placeholder becomes { name, version, assets, lazy, bypass, shell, tags } (tags: a content
@@ -123,6 +124,7 @@ export function createStaticHost({ mounts, dev = false, sw = null, headers = {},
   function buildServiceWorker() {
     const assets = [...files.keys()].filter((u) => u !== swPath).sort();
     const h = createHash('sha1');
+    if (swConf.salt) h.update(String(swConf.salt));   // (what the server sends besides the files: its headers)
     for (const u of assets) h.update(u + (dev ? statSync(files.get(u)).mtimeMs : cache.get(u).etag));
     const version = h.digest('hex').slice(0, 12);
     const { name, lazy, bypass, shell } = swConf;

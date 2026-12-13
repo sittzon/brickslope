@@ -22,10 +22,13 @@ import { VERSION, MAX_PLAYERS, MAX_TOYS, MAX_MISSIONS, C, S, E, TOY_KINDS, WEATH
 
 const TYPES = { events: S.EVENTS, snapshot: S.SNAPSHOT, delta: S.DELTA };
 const NOBODY = { guest: -1, x: 0, y: 0, z: 0, yaw: 0, jy: 0, pose: POSE.NONE, hat: -1, stars: 0, chair: -1, seat: 0, seats: 0, push: 0, veh: 0, vi: 0, a: 0, b: 0, ts: 0, v: 0 };
-const GRACE_MS = 10000;   // a dropped device has this long to come back as the same player
+// a dropped device (an iPad asleep, a page in the background) stays on the others' screens for SHOW_MS, then out of
+// sight; it may come back as the same player, the same animal, without a word to the others, for GRACE_MS
+const SHOW_MS = 10000, GRACE_MS = 3 * 60000;
 
 export class Resort {
-  constructor({ toysFile = null, log = () => {}, telemetry = null } = {}) {
+  constructor({ toysFile = null, log = () => {}, telemetry = null, showMs = SHOW_MS, graceMs = GRACE_MS } = {}) {
+    this.showMs = showMs; this.graceMs = graceMs;
     this.tick = 0; this.players = new Map(); this.nextId = 1; this.nextToy = 1;
     this.toys = []; this.weather = 0; this.world = 255; this.dayOff = DAY_START; this.seeded = false; this.missions = []; this.nextMission = 1;
     this.events = new EventQueue(256); this.stats = createNetStats(); this.common = new Writer(1024);
@@ -142,6 +145,7 @@ export class Resort {
         const token = r.str();
         p = [...this.players.values()].find((q) => q.token === token) || null;
         const resumed = !!p;
+        if (p) { clearTimeout(p.hideTimer); clearTimeout(p.leaveTimer); }
         if (p) { p.conn = conn; p.grace = false; p.session = new SnapshotSession(conn, { types: TYPES, stats: this.stats }); }   // back after a drop
         else {
           const slot = this.freeSlot();
@@ -151,14 +155,16 @@ export class Resort {
         }
         this.tel(resumed ? 'resumed' : 'joined', { ip, id: p.id, animal: p.slot, players: this.players.size });
         // fresh: the server has never had toys, so this device may send the ones it has saved
-        conn.send(new Writer(64).u8(S.WELCOME).u8(p.id).u32(this.tick).str(p.token).u8(p.slot).u8(this.seeded ? 0 : 1).bytes());
+        // (the last byte: back as the same player after a drop)
+        conn.send(new Writer(64).u8(S.WELCOME).u8(p.id).u32(this.tick).str(p.token).u8(p.slot).u8(this.seeded ? 0 : 1).u8(resumed ? 1 : 0).bytes());
       } catch (e) { this.tel('bad message', { ip, id: p ? p.id : '-', error: e && e.message }); conn.close(4000, 'bad message'); }
     });
     conn.on('close', (code) => {
       this.tel('close', { ip, id: p ? p.id : '-', code, after: `${((Date.now() - born) / 1000).toFixed(1)}s`, stale: p && p.conn !== conn ? 1 : 0 });
       if (!p || p.conn !== conn) return;
       const gone = p; gone.conn = null; gone.grace = true;
-      setTimeout(() => { if (!gone.conn && this.players.get(gone.id) === gone) { this.players.delete(gone.id); this.joinedEvent(gone, E.LEFT); this.tel('left', { id: gone.id, animal: gone.slot, players: this.players.size }); } }, GRACE_MS).unref?.();
+      gone.hideTimer = setTimeout(() => { if (!gone.conn) gone.grace = false; }, this.showMs); gone.hideTimer.unref?.();
+      gone.leaveTimer = setTimeout(() => { if (!gone.conn && this.players.get(gone.id) === gone) { this.players.delete(gone.id); this.joinedEvent(gone, E.LEFT); this.tel('left', { id: gone.id, animal: gone.slot, players: this.players.size }); } }, this.graceMs); gone.leaveTimer.unref?.();
     });
   }
 }

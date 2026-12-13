@@ -37,13 +37,14 @@ const SECURITY_HEADERS = {
 };
 
 export { CSP };
-export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, toysFile = null, publicUrl = null, telemetryFile = null, log = () => {} } = {}) {
+export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, toysFile = null, publicUrl = null, telemetryFile = null, grace = {}, log = () => {} } = {}) {
   const telemetry = createTelemetry({ file: telemetryFile, log });
-  const resort = new Resort({ toysFile, log, telemetry });
+  const resort = new Resort({ toysFile, log, telemetry, ...grace });
   const statics = createStaticHost({
     mounts: [...ENGINE_PARTS.map((d) => [`/fieldkit/${d}/`, join(ENGINE, d)]), ['/shared/', join(HERE, 'shared')], ['/', join(HERE, 'public')]],
     dev, log, headers: SECURITY_HEADERS,
-    sw: { name: 'brickslope', bypass: ['/healthz', '/api', '/ws'] },
+    // (the worker keeps each page with its headers: a new policy makes a new version, or installed copies keep the old)
+    sw: { name: 'brickslope', bypass: ['/healthz', '/api', '/ws'], salt: CSP('host') + JSON.stringify(SECURITY_HEADERS) },
   });
   const build = buildInfo(HERE);
   const server = http.createServer((req, res) => {

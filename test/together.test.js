@@ -16,7 +16,7 @@ class Device extends Connection {
     this.events = [];
   }
   hello() { return helloMessage(this.token); }
-  readWelcome(r) { return { id: r.u8(), tick: r.u32(), token: r.str(), slot: r.u8(), fresh: !!r.u8() }; }
+  readWelcome(r) { return { id: r.u8(), tick: r.u32(), token: r.str(), slot: r.u8(), fresh: !!r.u8(), back: !!r.u8() }; }
   ackMessage(tick) { return new Writer(5).u8(6).u32(tick).bytes(); }
   pingMessage() { return new Writer(9).u8(7).f64(performance.now()).bytes(); }
   message(type, r) {
@@ -143,6 +143,27 @@ test('two devices share the world, the vehicles they drive and where they look',
 
     await new Promise((r) => setTimeout(r, 1200));
     assert.equal(JSON.parse(readFileSync(join(dir, 'toys.json'), 'utf8')).world, 1, 'the world outlives the server');
+  } finally { a.close(); b.close(); await srv.close(); }
+});
+
+test('a dropped device stays the same player for a while, out of sight after a moment', async () => {
+  const srv = await createGameServer({ port: 0, host: '127.0.0.1', grace: { showMs: 300, graceMs: 1500 } });
+  const a = new Device(srv.port), b = new Device(srv.port);
+  try {
+    a.connect(''); b.connect(''); await until(() => a.welcomed && b.welcomed && a.last && b.last);
+    assert.equal(b.welcomed.back, false);
+    const slot = b.welcomed.slot, token = b.token, id = b.welcomed.id;
+    b.close();
+    await until(() => a.last.players.size === 1, 2000);   // (out of sight after showMs)
+    // back with the same token: the same player and animal, and nobody was told it left or joined again
+    const b2 = new Device(srv.port); b2.token = token; b2.connect('');
+    await until(() => b2.welcomed);
+    assert.equal(b2.welcomed.back, true); assert.equal(b2.welcomed.id, id); assert.equal(b2.welcomed.slot, slot);
+    await until(() => a.last.players.size === 2);
+    assert.ok(!a.events.some((e) => e.kind === E.LEFT), 'no word of it leaving');
+    // gone for good after graceMs
+    b2.close();
+    await until(() => a.events.some((e) => e.kind === E.LEFT && e.slot === slot), 3000);
   } finally { a.close(); b.close(); await srv.close(); }
 });
 

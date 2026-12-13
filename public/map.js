@@ -2,6 +2,14 @@
 // kind, peaks, buildings, guests, the player and the missions. Toggle with the Map button, M, or View/Back on a pad.
 // In the overview, clicking the map moves the camera there.
 'use strict';
+// (Safari before 16 has no roundRect on a canvas: one radius for every corner is all the map needs)
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r = 0) {
+    r = Math.max(0, Math.min(Array.isArray(r) ? r[0] || 0 : r, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
+}
 const MAP = (() => {
   const X0 = G0, Z0 = G0, SPAN = GS;           // the detailed grid: every lift and run is inside it
   const PX = 3;                                // base image pixels per cell
