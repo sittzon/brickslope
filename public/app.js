@@ -32,7 +32,11 @@ const showStars = (n) => {
   $('starN').textContent = n;
   const el = $('stat'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 };
-$('starN').textContent = starBase;
+// (shown: what is left to spend, after what has been built with them: build.js)
+const left = (n) => n - (typeof BUILD !== 'undefined' ? BUILD.spent : 0);
+$('starN').textContent = left(starBase);
+HOOKS.starTotal = () => starBase + (G ? G.stars : 0);
+HOOKS.showStars = () => showStars(left(starBase + (G ? G.stars : 0)));
 
 // ---------- sound ----------
 class SkiAudio extends AudioCore {
@@ -90,6 +94,15 @@ class SkiAudio extends AudioCore {
   plop(pos) {    // a toy put down, a hat put on
     const c = this._chain(pos, 0.5); if (!c) return;
     this._tone(c.out, c.when, 0.14, 660, 220, 0.35, 'sine'); this._tone(c.out, c.when + 0.09, 0.2, 990, 990, 0.2, 'triangle');
+  }
+  whoosh(pos) {  // a snowball thrown
+    const c = this._chain(pos, 0.3); if (!c) return;
+    this._noise(c.out, c.when, 0.2, { type: 'bandpass', freq: 800, q: 0.9, gain: 0.35, sweepTo: 2600 });
+  }
+  splat(pos) {   // a snowball landing on someone
+    const c = this._chain(pos, 0.6); if (!c) return;
+    this._noise(c.out, c.when, 0.16, { type: 'lowpass', freq: 2000, sweepTo: 280, gain: 0.85, buffer: this.brown });
+    this._noise(c.out, c.when, 0.08, { type: 'bandpass', freq: 2800, q: 0.7, gain: 0.3 });
   }
   hello(pos) {   // a wave
     const c = this._chain(pos, 0.4); if (!c) return;
@@ -184,7 +197,7 @@ HOOKS.event = (name, pos) => {
   if (name === 'stars') {
     const n = starBase + G.stars;
     try { localStorage.setItem(STARS_KEY, String(n)); } catch { /* no storage */ }
-    showStars(n);
+    showStars(left(n));
   } else if (name === 'star') audio.star(TOYS.streak);
   else if (name === 'boing') audio.boing(pos);
   else if (name === 'jump') audio.whee(pos);
@@ -196,6 +209,8 @@ HOOKS.event = (name, pos) => {
   else if (name === 'yay') audio.yay();
   else if (name === 'help' || name === 'mission' || name === 'catch') audio.chime(pos);
   else if (name === 'crash') audio.thud(pos);
+  else if (name === 'whoosh') audio.whoosh(pos);
+  else if (name === 'splat') audio.splat(pos);
   else if (name === 'queue' || name === 'top') audio.clack(pos);
   else if (name === 'avalanche') audio.rumble(pos);
   else if (name === 'charge') audio.boom(pos);
@@ -229,6 +244,7 @@ class Pad extends InputDevices {
       P.lookPitch = clamp(P.lookPitch - ly * 1.8 * dt, -0.8, 0.8);
       if (edge(0)) doAction();                                   // A: interact
       if (edge(1)) leave();                                      // B: back to the map
+      if (edge(2) && G.mode === 'fps') SNOWBALLS.throwAhead();   // X: a snowball
     } else if (G.mode === 'drive') {                             // a vehicle: left stick drives, RT up / go, LT down / stop
       P.padX = ax(0); P.padY = ax(1);
       P.padUp = g.buttons[7]?.value || 0; P.padDown = g.buttons[6]?.value || 0; P.padBrake = 0;

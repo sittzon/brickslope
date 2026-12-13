@@ -10,7 +10,7 @@
 /* The game is the content: one row of controls at the top, the toys at the bottom, and nothing else that stays on
    screen. Hints fade out; missions are one-line chips; settings live behind ⚙️. Sizes follow the viewport, and a
    short screen (a phone on its side) gets smaller controls without words. */
-:root{--sl:max(10px,env(safe-area-inset-left));--sr:max(10px,env(safe-area-inset-right));--st:max(10px,env(safe-area-inset-top));--sb:max(10px,env(safe-area-inset-bottom));--bh:46px;--row:calc(var(--st) + var(--bh) + 8px);--toy:clamp(48px,calc((100vw - 56px)/6),80px);--toyh:76px}
+:root{--sl:max(10px,env(safe-area-inset-left));--sr:max(10px,env(safe-area-inset-right));--st:max(10px,env(safe-area-inset-top));--sb:max(10px,env(safe-area-inset-bottom));--bh:46px;--row:calc(var(--st) + var(--bh) + 8px);--toy:clamp(44px,calc((100vw - 60px)/7),80px);--toyh:76px}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0F172A;color:#fff;font:14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
 .glass{background:rgba(15,23,42,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px}
@@ -60,6 +60,17 @@ body:has(#toolHint:not([hidden])) #hint{display:none}/* (apart: Safari before 15
 #cardName{font-size:22px;font-weight:800;padding-right:30px}#cardAct{color:#FDBA74;font-weight:700;font-size:15px}#cardSkill{color:#FACC15;font-size:15px}#cardWant{font-size:15px;font-weight:700}#cardWant:empty{display:none}
 #card.heli #cardName{font-size:18px}#cardHeli{background:#D3262C;color:#fff;font-weight:800;font-size:17px;min-height:46px}#cardGo{background:#F97316;color:#0F172A;font-weight:800;font-size:20px;min-height:52px;margin-top:4px}#cardX{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0}
 
+/* snow on the screen when a snowball hits you */
+#splat{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0}#splat.on{animation:splat 1.6s ease-out forwards}
+#splat i{position:absolute;border-radius:50%;background:radial-gradient(circle at 45% 40%,#fff 0 45%,rgba(255,255,255,.85) 60%,rgba(255,255,255,0) 72%);transform:translate(-50%,-50%)}
+@keyframes splat{0%{opacity:1}55%{opacity:.9}100%{opacity:0}}
+/* the build shop: what the stars can build */
+#shop{position:fixed;left:50%;bottom:calc(var(--sb) + var(--toyh) + 22px);transform:translateX(-50%);width:min(620px,calc(100vw - 20px));padding:10px;display:flex;flex-direction:column;gap:8px;z-index:6}
+#shopTop{display:flex;align-items:center;gap:10px;font-size:16px}#shopTop b{flex:1}#shopStars{font-weight:800;font-size:18px}#shopX{min-height:36px}
+#shopList{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+#shopList .sc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;min-height:110px;border-radius:14px;background:rgba(255,255,255,.1)}
+#shopList .si{font-size:34px;line-height:1}#shopList .sn{font-weight:700;font-size:13px;text-align:center;white-space:normal}#shopList .sp{font-weight:800;color:#FACC15}
+#shopList .sc.dear{opacity:.55}#shopList .sc.built{background:rgba(34,197,94,.25)}#shopList .sc.built .sp{color:#86EFAC}
 #labels{position:fixed;inset:0;pointer-events:none}.lab{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:4px 9px;border-radius:999px;background:#F97316;color:#0F172A;font-weight:700;font-size:13px;white-space:nowrap}
 .lab.bub{background:#fff;font-size:20px;line-height:24px;padding:3px 7px;border-radius:14px 14px 14px 4px;box-shadow:0 2px 6px rgba(15,23,42,.35)}.lab.bub.happy{background:#FDE68A}
 .lab.tip{background:rgba(15,23,42,.85);color:#fff;font-weight:600;box-shadow:0 0 0 2px #22D3EE}.lab.friend{background:#fff;font-size:15px;padding:3px 10px;box-shadow:0 0 0 3px var(--c),0 3px 8px rgba(15,23,42,.35);border-bottom:4px solid var(--c);z-index:2}
@@ -145,6 +156,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
  <button data-tool="cocoa" aria-pressed="false" data-t-aria="Cocoa"><span class="ti">☕</span><span data-t="Cocoa">Cocoa</span></button>
  <button data-tool="bonfire" aria-pressed="false" data-t-aria="Bonfire"><span class="ti">🔥</span><span data-t="Bonfire">Bonfire</span></button>
  <button data-tool="fireworks" aria-pressed="false" data-t-aria="Fireworks"><span class="ti">🎆</span><span data-t="Fireworks">Fireworks</span></button>
+ <button id="buildBtn" class="pg" aria-pressed="false" data-t-aria="Build"><span class="ti">🏗️</span><span data-t="Build">Build</span></button>
  <button id="toysMore" class="pg" data-t-aria="More toys"><span class="ti">▶️</span><span data-t="More">More</span></button>
  <button id="toysBack" class="p2 pg" data-t-aria="Back"><span class="ti">◀️</span><span data-t="Back">Back</span></button>
  <button data-tool="speaker" class="p2" aria-pressed="false" data-t-aria="Music"><span class="ti">🎵</span><span data-t="Music">Music</span></button>
@@ -154,13 +166,15 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
  <button id="time" class="p2" data-t-aria="Time of day"><span class="ti" id="timeI">🌅</span><span id="timeL">Evening</span></button>
 </div>
 
+<div id="shop" class="glass" hidden role="dialog" data-t-aria="Build"><div id="shopTop"><b data-t="🏗️ Build with your stars">🏗️ Build with your stars</b><span id="shopStars"></span><button id="shopX" data-t-aria="Close">✕</button></div><div id="shopList"></div></div>
 <div id="card" class="glass" hidden><button id="cardX" data-t-aria="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardWant"></span><span id="cardSkill"></span>
  <button id="cardGo" data-t="🎿 Ride!">🎿 Ride!</button><button id="cardHeli" hidden></button><div id="cardFun"><button id="cardWave" data-t="👋 Wave">👋 Wave</button><button id="cardHat" data-t="🎩 Hat">🎩 Hat</button></div></div>
+<div id="splat" aria-hidden="true"></div>
 <div id="toast" class="glass"></div>
 
 <div id="fpsHud" class="fps-only">
  <button id="bAct" hidden><span id="actLbl"></span></button>
- <div id="keys" class="glass" data-t="◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · V camera · Esc back">◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · V camera · Esc back</div>
+ <div id="keys" class="glass" data-t="◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · F snowball · V camera · Esc back">◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · F snowball · V camera · Esc back</div>
  <div id="touch"><div id="joy" data-t-aria="Steer left and right"><span aria-hidden="true">◀</span><span aria-hidden="true">▶</span><div id="knob"></div></div>
   <div id="tbtns"><button id="bPush">▲ <span data-t="Go">Go</span></button><button id="bBrake">✋ <span data-t="Stop">Stop</span></button></div></div>
 </div>
@@ -171,11 +185,15 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <script src="/missions.js"></script>
 <script src="/map.js"></script>
 <script src="/toys.js"></script>
+<script src="/build.js"></script>
 <script src="/animals.js"></script>
 <script src="/snow.js"></script>
 <script src="/patrol.js"></script>
 <script src="/drive.js"></script>
 <script src="/skischool.js"></script>
 <script src="/trash.js"></script>
+<script src="/sleds.js"></script>
+<script src="/snowballs.js"></script>
+<script src="/liftfix.js"></script>
 <script type="module" src="/app.js"></script>
 </body></html>

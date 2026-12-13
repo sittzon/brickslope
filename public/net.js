@@ -11,7 +11,7 @@
 // offline) the page never connects and the game plays alone, as before.
 import { Connection } from '/fieldkit/client/connection.js';
 import { Writer } from '/fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, VEH_KINDS, ANIMALS, ANIMAL_NAMES, COLORS, TOY_KINDS, WEATHERS, WORLDS, HATS, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, weatherMessage, worldMessage, timeMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, PULKA, VEH_KINDS, ANIMALS, ANIMAL_NAMES, COLORS, TOY_KINDS, WEATHERS, WORLDS, HATS, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, snowballMessage, buildMessage, weatherMessage, worldMessage, timeMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
 
 const $ = (id) => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -29,6 +29,7 @@ class ResortNet extends Connection {
       for (let n = r.u16(); n > 0; n--) {
         const kind = r.u8();
         if (kind === E.FIREWORKS) this.h.fireworks([r.pos(), r.pos(), r.pos()], r.u8());
+        else if (kind === E.SNOWBALL) { const id = r.u8(), slot = r.u8(); this.h.snowball(id, slot, [r.pos(), r.pos(), r.pos()], [r.pos(), r.pos(), r.pos()]); }
         else if (kind === E.TAKEN) this.h.taken(r.u16());
         else if (kind === E.VTAKEN) this.h.vtaken(r.u8(), r.u8());
         else if (kind === E.JOINED || kind === E.LEFT) this.h.joined(kind === E.JOINED, r.u8());
@@ -73,9 +74,11 @@ export function startNet() {
       if (snap.world === 255) { if (performance.now() > worldHeld) { worldHeld = performance.now() + 1500; net.send(worldMessage(Math.max(0, WORLDS.indexOf(G.world)))); } }
       else if (performance.now() > worldHeld && WORLDS[snap.world] && WORLDS[snap.world] !== G.world) { setWorld(WORLDS[snap.world]); toast(tr(G.world === 'isle' ? '🏝️ Everyone is on the island' : '🏔️ Everyone is on the mainland')); }
       MISSIONS.sync(snap.missions, firstMissions); firstMissions = false;
+      BUILD.sync(snap.builds);
       showFriends(snap);
     },
     fireworks: (p, n) => TOYS.show(p, n),
+    snowball: (id, slot, p, v) => { if (id !== me.id && G) SNOWBALLS.foreign(p, v, slot, id); },
     taken: (guest) => { if (G.sel && G.sel.id === guest && (G.mode === 'fps' || G.mode === 'enter')) { leave(); toast(tr("That's {friend}'s skier!", { friend: friendOn(guest) || '🙂' })); } },
     vtaken: (veh, vi) => { const s = DRIVE.netState(); if (s && s.veh === veh && s.vi === vi) { leave(); toast(tr('🎮 {friend} is driving it!', { friend: NET.driverOf(VEH_KINDS[veh], vi) || '🙂' })); } },
     helped: (slot) => { if (slot !== me.slot) toast(`${ANIMALS[slot]} ${tr('helped!')}`); },
@@ -95,6 +98,9 @@ export function startNet() {
   // ---------- what the game calls while connected ----------
   NET.toy = (t) => { if (!NET.online) return false; net.send(toyMessage({ kind: TOY_KINDS.indexOf(t.kind), x: t.x, z: t.z, yaw: t.yaw, col: Math.max(0, JACK.indexOf(t.col)) })); return true; };
   NET.untoy = (id) => { if (!NET.online) return false; net.send(untoyMessage(id)); return true; };
+  NET.build = (id) => { if (!NET.online) return false; net.send(buildMessage(id)); return true; };
+  NET.snowball = (p, v) => { if (!NET.online) return false; net.send(snowballMessage(p, v)); return true; };
+  NET.animal = (slot) => ANIMALS[slot] || '🙂';
   NET.fireworks = (p, n) => { if (!NET.online) return false; net.send(fireworksMessage(p[0], p[1], p[2], n)); return true; };
   NET.weather = (w) => { if (!NET.online) return; weatherHeld = performance.now() + 1500; net.send(weatherMessage(Math.max(0, WEATHERS.indexOf(w)))); };
   NET.world = (w) => { if (!NET.online) return; worldHeld = performance.now() + 1500; net.send(worldMessage(Math.max(0, WORLDS.indexOf(w)))); };
@@ -122,7 +128,7 @@ export function startNet() {
     const d = DRIVE.netState();
     if (d) return { guest: -1, x: d.p[0], y: d.p[1], z: d.p[2], yaw: d.yaw, jy: 0, pose: POSE.DRIVE, hat: -1, stars: G.stars, veh: d.veh, vi: d.vi, a: d.a, b: d.b, ts: d.ts, v: d.v };
     if (!riding) { const t = G.iso.target; return { guest: -1, x: t[0], y: t[1], z: t[2], yaw: 0, jy: 0, pose: POSE.VIEW, hat: -1, stars: G.stars }; }
-    const pose = g.state === 'player' ? (G.pl.walk ? POSE.WALK : POSE.SKI) : g.state === 'lift' ? POSE.LIFT | ((g.lift || 0) << 3) : g.state === 'train' ? POSE.TRAIN : POSE.STAND;
+    const pose = g.state === 'player' ? (G.pl.sled && g.sled ? POSE.WALK | ((g.sled.sit ? PULKA.SIT : PULKA.PULL) << 3) : G.pl.walk ? POSE.WALK : POSE.SKI) : g.state === 'lift' ? POSE.LIFT | ((g.lift || 0) << 3) : g.state === 'train' ? POSE.TRAIN : POSE.STAND;
     const c = g.state === 'lift' && g.chair;
     return { guest: g.id, x: g.pos[0], y: g.pos[1], z: g.pos[2], yaw: g.yaw, jy: G.pl.jy || 0, push: g.state === 'player' ? G.pl.pushK || 0 : 0, pose, hat: HATS.indexOf(g.app.hat), stars: G.stars,
       chair: c ? c.ci : -1, seat: c ? c.riders.indexOf(g) : 0, seats: c ? c.riders.length : 0 };
@@ -130,7 +136,7 @@ export function startNet() {
 
   // ---------- friends' skiers, in: each one takes over the guest it rides, drawn a little in the past ----------
   function release(keep = new Set()) {
-    for (const [id, g] of riders) if (!keep.has(id)) { g.remote = null; g.rv = 0; g.jy = 0; g.push = 0; g.walking = false; riders.delete(id); releaseToAI(g); }
+    for (const [id, g] of riders) if (!keep.has(id)) { g.remote = null; g.rv = 0; g.jy = 0; g.push = 0; g.walking = false; g.sled = null; riders.delete(id); releaseToAI(g); }
   }
   // ---------- friends' vehicles, in: the vehicle goes where their device says (game.js vehRemote) ----------
   function unDrive(keep = new Set()) {
@@ -184,6 +190,10 @@ export function startNet() {
       // their poles: the strength comes from their device, the stroke itself runs here
       g.push = lerp(p.push || 0, pb.push || 0, k); g.pushPh = g.push > 0.02 ? ((g.pushPh || 0) + dt * 1.4) % 1 : 0;
       g.walking = pose === POSE.WALK;
+      // on a pulka (or pulling one): theirs, not one off this device's rack
+      const pk = pose === POSE.WALK ? pb.pose >> 3 : 0;
+      if (pk) g.walking = false;
+      g.sled = pk ? { col: SLEDS.COLS[pb.slot % SLEDS.COLS.length], i: -1, sit: pk === PULKA.SIT } : null; g.sledMv = g.rv > 0.3;
       g.state = pose === POSE.LIFT ? 'lift' : pose === POSE.SKI || pose === POSE.WALK ? 'player' : pose === POSE.TRAIN ? 'train' : 'queue'; g.ready = true;   // (on the train: in the seat their device reports, which is where the train is here too)
       if (pose === POSE.LIFT) {   // in the chair their device reports, which is in the same place here
         g.lift = pb.pose >> 3;
@@ -195,7 +205,7 @@ export function startNet() {
         }
       }
       g.app.hat = HATS[pb.hat] ?? null;
-      list.push({ id, slot: pb.slot, ...who(pb.slot), p: g.pos, g, icon: pose === POSE.LIFT ? '🚡' : pose === POSE.TRAIN ? '🚂' : pose === POSE.WALK ? '🚶' : '⛷️', what: 'ride', h: 2.4 + (g.jy || 0) });
+      list.push({ id, slot: pb.slot, ...who(pb.slot), p: g.pos, g, icon: pose === POSE.LIFT ? '🚡' : pose === POSE.TRAIN ? '🚂' : pose === POSE.WALK ? ((pb.pose >> 3) ? '🛷' : '🚶') : '⛷️', what: 'ride', h: 2.4 + (g.jy || 0) });
     }
     release(keep);
     unDrive(keepV);

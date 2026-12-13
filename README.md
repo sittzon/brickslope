@@ -48,6 +48,29 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   goes back to his spot by the lodge.
 - **Walking**: while riding, 🥾 (or B) takes the skis off to walk about and explore: Go walks (slower uphill), the
   stick turns, you climb a brick step but not through trees or into houses. 🎿 puts them back on; so does the lift.
+- **Build with your stars**: 🏗️ on the toy bar opens the shop. The stars (every star collected on this device, less
+  what has been spent) build five things, each once and in its own place, dearer as they go: a giant snowman by the
+  lodge's terrace (5), a hot-dog stand by the Summit Express where hungry guests queue (10), an igloo café across the
+  railway from the sledding hill where cold guests go in to warm up (15), an ice rink on the pond with boards, lamps
+  and flags where guests come skating (20; on foot you slide on the ice anyway), and a terrain park on Sunny Side, an
+  arch and three jumps in a row (30). Building one flies the camera there and it pops up with fireworks. Playing
+  together the builds are the server's, so everyone sees the same resort; alone, the device keeps its own.
+- **Snowballs**: while riding, tap the snow (or F, or X on a gamepad) to throw one where you tapped; tap a guest and
+  it flies at them. A hit guest laughs, and one on foot throws back two or three times (sometimes a neighbour joins
+  in); a star for each guest hit, once a minute each. Hit, and there is snow on your screen. Now and then two guests
+  start a little fight of their own. Playing together, snowballs fly on every device, so friends can hit each other.
+- **Sledding**: a short hill south of the pond, below the little wood and above the railway, with a rack of four
+  plastic pulkas at the bottom.
+  Ride or walk up to the rack and press 🛷: Go pulls the pulka uphill behind you; turn downhill and Go sits you down
+  and pushes off; steer as you slide, Stop digs your heels in. A slide from the top to the bottom gives a star. 🥾
+  (or the lift) puts the pulka back. Guests come by now and then for a few runs of their own.
+- **Lift breakdowns**: now and then a lift stops. The chairs halt and swing on the cable with their riders, a light
+  blinks orange on the bottom station and a 🔧 hangs over it; nobody boards, so the queue grows, and after a while some
+  give up and walk to another lift. A mechanic in orange with a yellow hard hat comes out with a toolbox, climbs one of
+  the first towers, bangs away up there in a shower of sparks, climbs down, a thumbs up, and the lift starts again.
+  Ride up to the tower foot and hand up a spanner for a star; stuck in the queue, the button lets you leave it. When
+  and where comes from the lifts' clock, so everyone playing together sees the same lift stop and their chairs stay
+  in step.
 - **Animals**: reindeer graze at the edge of the forest, foxes trot across the runs (more at night), white snow
   hares hop about and bolt from skiers, blue tits sit on the lift towers and fly up when your chair comes by, and at
   night an owl with glowing eyes sits on a tree by the lodge. Guests wave at the animals they pass. Tap one and it
@@ -75,8 +98,8 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   network). Everyone is an animal (🦊 Fox, 🐻 Bear, 🐼 Panda, …) and sees the others ski, ride the same chairs, drive and help.
   Friends wear a label in their colour with their name and what they do; off the screen, a pointer at its edge shows the
   way and how far. They are on the map too, and a tap on one in the friends row flies there and follows them.
-  Toys, fireworks, the weather, the time of day, the world (island or mainland) and the missions are shared (whoever digs out a skier gets the stars, and the others
-  see who helped). Up to eight players. Each device keeps its own background guests, animals, snow, ski patrol, ski school and litter.
+  Toys, what is built with stars, snowballs, fireworks, the weather, the time of day, the world (island or mainland) and the missions are shared (whoever digs out a skier gets the stars, and the others
+  see who helped). Up to eight players. Each device keeps its own background guests, animals, snow, ski patrol, ski school, litter and guest sledders.
 - **Telemetry**: each page reports its errors, warnings, the connection's steps and how long the start took to its
   server (`public/telemetry.js` → `POST /api/log`), and the server logs what it sees of each connection (opened,
   joined or resumed, refused and why, closed with its code). All of it goes to the server's log
@@ -104,8 +127,8 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
   pixel budgets.
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
-- **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars,
-  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
+- **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars, what is built with stars (`public/build.js` the shop),
+  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail
@@ -157,7 +180,7 @@ address, which ⚙️ also shows under "Play together" (in a container the serve
 also serves it at https://brickslope.orb.local. `PORT=9000` (and `:9000` in `PUBLIC_URL`) changes the port.
 
 Or `docker build -t brickslope . && docker run -p 8642:8080 brickslope`. Health check: `GET /healthz`.
-The toys on the snow are kept in the `toys` volume. A reverse proxy needs to pass WebSocket upgrades on `/ws`.
+The toys on the snow and what has been built with stars are kept in the `toys` volume. A reverse proxy needs to pass WebSocket upgrades on `/ws`.
 
 Browsers only treat it as an installable, offline app over HTTPS (or on `localhost`), so put it behind your usual
 TLS reverse proxy when you host it.
@@ -167,7 +190,7 @@ TLS reverse proxy when you host it.
 | | Keyboard / mouse | Touch | Gamepad |
 |---|---|---|---|
 | Overview | drag to pan, wheel zoom, Q/E rotate (or the ⟲ ⟳ + − buttons), click a guest or a toy button then the snow, M map, Esc drop the toy | drag, pinch and twist, tap a guest or a toy button then the snow | left stick pan, right stick turn/zoom, A ride, X put a toy in the middle, Y find a fallen guest, View map |
-| Riding | A/D steer, W go, S stop, E help, B walk / skis on, M map, Esc back | stick, Go, Stop, 🥾, the big orange button to help | left stick, RT go, LT stop, A help, B back, View map |
+| Riding | A/D steer, W go, S stop, E help, B walk / skis on, F snowball, M map, Esc back | stick, Go, Stop, 🥾, tap the snow to throw a snowball, the big orange button to help | left stick, RT go, LT stop, A help, X snowball, B back, View map |
 
 ## fieldkit subtree
 

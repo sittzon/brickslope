@@ -1,8 +1,8 @@
 // Brickslope together: the messages between the server (server.js) and each device (public/net.js), on fieldkit's
 // wire codec. The same file runs in Node and in the browser (served at /shared/, beside /fieldkit/).
 //
-// What is shared: the toys on the snow, the weather, the time of day, the world (island or mainland), fireworks, the
-// missions, every player's own skier, and the vehicle each player drives (helicopter, snowcat, snowmobile, train: where
+// What is shared: the toys on the snow, what was built with stars, the weather, the time of day, the world (island or mainland), fireworks, snowballs,
+// the missions, every player's own skier, and the vehicle each player drives (helicopter, snowcat, snowmobile, train: where
 // it is, so it is in the same place everywhere). What is not: the resort's other guests, which each device simulates
 // for itself. Every device builds the same 180
 // guests from the same seed, so "riding guest 37" is enough to show a friend as that guest everywhere.
@@ -12,16 +12,16 @@
 // against what each device confirmed).
 import { Writer } from '../fieldkit/wire/codec.js';
 
-export const VERSION = 8;            // bump when a message changes: an old page is told to reload
+export const VERSION = 9;            // bump when a message changes: an old page is told to reload
 export const TICK_RATE = 20, TICK_MS = 1000 / TICK_RATE, SNAPSHOT_EVERY = 1;
 export const MAX_PLAYERS = 8, MAX_TOYS = 12, MAX_MISSIONS = 4;
 
 // device -> server
-export const C = { HELLO: 1, STATE: 2, TOY: 3, FIREWORKS: 4, WEATHER: 5, ACK: 6, PING: 7, MISSION: 8, MISSION_DO: 9, TIME: 16, UNTOY: 17, WORLD: 18 };
+export const C = { HELLO: 1, STATE: 2, TOY: 3, FIREWORKS: 4, WEATHER: 5, ACK: 6, PING: 7, MISSION: 8, MISSION_DO: 9, TIME: 16, UNTOY: 17, WORLD: 18, SNOWBALL: 19, BUILD: 20 };
 // server -> device (snapshot and delta are framed by fieldkit's SnapshotSession)
 export const S = { WELCOME: 10, SNAPSHOT: 11, DELTA: 12, EVENTS: 13, PONG: 14, KICK: 15 };
 // events
-export const E = { FIREWORKS: 1, TAKEN: 2, JOINED: 3, LEFT: 4, MISSION_DO: 5, VTAKEN: 6 };
+export const E = { FIREWORKS: 1, TAKEN: 2, JOINED: 3, LEFT: 4, MISSION_DO: 5, VTAKEN: 6, SNOWBALL: 7 };
 
 // who a player is: an animal and a colour, so nobody has to read or type a name
 export const ANIMALS = ['🦊', '🐻', '🐼', '🐸', '🐧', '🐰', '🦁', '🐯'];
@@ -40,6 +40,8 @@ export const POSE = { NONE: 0, SKI: 1, STAND: 2, LIFT: 3, TRAIN: 4, WALK: 5, VIE
 // the vehicle a player drives (veh), and which of its kind (vi: a snowcat's id, a snowmobile's, a train's index)
 export const VEH = { NONE: 0, HELI: 1, CAT: 2, SLED: 3, TRAIN: 4 };
 export const VEH_KINDS = [null, 'heli', 'cat', 'sled', 'train'];
+// on foot with a pulka (sleds.js): WALK with this above the low 3 bits (sitting on it, or pulling it behind)
+export const PULKA = { SIT: 1, PULL: 2 };
 
 const TAU = Math.PI * 2;
 const angle = (a) => Math.round(((a % TAU) + TAU) % TAU / TAU * 65535);
@@ -71,7 +73,11 @@ export const readToyRequest = (r) => ({ kind: r.u8(), x: r.pos(), z: r.pos(), ya
 // taking a toy away (a rope, to open the run again), by its id
 export const untoyMessage = (id) => new Writer(3).u8(C.UNTOY).u16(id).bytes();
 
+// a snowball: where it left the hand and how fast it flies (the server passes it on with who threw it)
+export const snowballMessage = (p, v) => new Writer(13).u8(C.SNOWBALL).pos(p[0]).pos(p[1]).pos(p[2]).pos(v[0]).pos(v[1]).pos(v[2]).bytes();
 export const fireworksMessage = (x, y, z, n) => new Writer(10).u8(C.FIREWORKS).pos(x).pos(y).pos(z).u8(n).bytes();
+// building something with stars (a bit each: build.js's list)
+export const buildMessage = (id) => new Writer(2).u8(C.BUILD).u8(id).bytes();
 export const weatherMessage = (w) => new Writer(2).u8(C.WEATHER).u8(w).bytes();
 export const worldMessage = (w) => new Writer(2).u8(C.WORLD).u8(w).bytes();
 const dayU = (s) => Math.round((((s % DAY_S) + DAY_S) % DAY_S) * 50) % (DAY_S * 50);
@@ -86,10 +92,10 @@ export const missionDoMessage = (id, part) => new Writer(4).u8(C.MISSION_DO).u16
 export const planParts = (plan) => (plan && plan.k === 'slide' && Array.isArray(plan.v) ? Math.min(8, Math.max(1, plan.v.length)) : 1);
 
 // The snapshot body: the receiving player's id, then the part shared by all (written once a tick):
-//   u8 weather, u8 world (255 none yet), u16 time of day offset, u8 toys, toys..., u8 missions, missions: u16 id, u8 done parts, str plan,
+//   u8 weather, u8 world (255 none yet), u16 time of day offset, u16 builds (a bit each), u8 toys, toys..., u8 missions, missions: u16 id, u8 done parts, str plan,
 //   u8 players, players: u8 id, u8 slot (animal), state
 export function writeCommon(w, world) {
-  w.u8(world.weather).u8(world.world).u16(dayU(world.dayOff)).u8(world.toys.length);
+  w.u8(world.weather).u8(world.world).u16(dayU(world.dayOff)).u16(world.builds || 0).u8(world.toys.length);
   for (const t of world.toys) writeToy(w, t);
   w.u8(world.missions.length);
   for (const m of world.missions) w.u16(m.id).u8(m.mask).str(m.plan);
@@ -98,9 +104,9 @@ export function writeCommon(w, world) {
   for (const p of ps) { w.u8(p.id).u8(p.slot); writeState(w, p.state); }
 }
 export function readSnapshot(r) {
-  const tick = r.u32(), me = r.u8(), weather = r.u8(), world = r.u8(), dayOff = r.u16() / 50, toys = [], missions = [], players = new Map();
+  const tick = r.u32(), me = r.u8(), weather = r.u8(), world = r.u8(), dayOff = r.u16() / 50, builds = r.u16(), toys = [], missions = [], players = new Map();
   for (let n = r.u8(); n > 0; n--) toys.push(readToy(r));
   for (let n = r.u8(); n > 0; n--) { const id = r.u16(), mask = r.u8(), text = r.str(); let plan = null; try { plan = JSON.parse(text); } catch { /* a bad plan: skipped */ } if (plan) missions.push({ id, mask, plan }); }
   for (let n = r.u8(); n > 0; n--) { const id = r.u8(), slot = r.u8(); players.set(id, { id, slot, ...readState(r) }); }
-  return { tick, me, weather, world, dayOff, toys, missions, players };
+  return { tick, me, weather, world, dayOff, builds, toys, missions, players };
 }

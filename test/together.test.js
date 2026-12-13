@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createGameServer } from '../server.js';
 import { Connection } from '../fieldkit/client/connection.js';
 import { Writer } from '../fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, VEH, MAX_TOYS, worldMessage, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, VEH, MAX_TOYS, worldMessage, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, snowballMessage, buildMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
 
 class Device extends Connection {
   constructor(port) {
@@ -25,6 +25,7 @@ class Device extends Connection {
     for (let n = r.u16(); n > 0; n--) {
       const kind = r.u8();
       if (kind === E.FIREWORKS) this.events.push({ kind, x: r.pos(), y: r.pos(), z: r.pos(), n: r.u8() });
+      else if (kind === E.SNOWBALL) this.events.push({ kind, id: r.u8(), slot: r.u8(), p: [r.pos(), r.pos(), r.pos()], v: [r.pos(), r.pos(), r.pos()] });
       else if (kind === E.TAKEN) this.events.push({ kind, guest: r.u16() });
       else if (kind === E.VTAKEN) this.events.push({ kind, veh: r.u8(), vi: r.u8() });
       else if (kind === E.MISSION_DO) this.events.push({ kind, id: r.u16(), part: r.u8(), slot: r.u8() });
@@ -35,7 +36,7 @@ class Device extends Connection {
 const until = async (what, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = what(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timed out'); };
 const riding = (guest, x) => ({ guest, x, y: 2, z: 30, yaw: 1, jy: 0.5, pose: POSE.SKI, hat: 1, stars: 7, push: 0.6 });
 
-test('two devices share toys, weather, the time of day, fireworks and their skiers', async () => {
+test('two devices share toys, weather, the time of day, fireworks, snowballs and their skiers', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'brickslope-'));
   const srv = await createGameServer({ port: 0, host: '127.0.0.1', toysFile: join(dir, 'toys.json') });
   const a = new Device(srv.port), b = new Device(srv.port);
@@ -71,6 +72,15 @@ test('two devices share toys, weather, the time of day, fireworks and their skie
     a.send(fireworksMessage(10, 5, 12, 7));
     const fw = await until(() => b.events.find((e) => e.kind === E.FIREWORKS));
     assert.deepEqual([fw.x, fw.y, fw.z, fw.n], [10, 5, 12, 7]);
+    // what a builds with stars, b sees built (a bit each)
+    assert.equal(b.last.builds, 0);
+    a.send(buildMessage(3)); a.send(buildMessage(0));
+    await until(() => b.last.builds === 0b1001);
+    // a snowball from a flies on b's screen too, with who threw it
+    a.send(snowballMessage([20.5, 4.25, 30], [-12, 6.5, 3.75]));
+    const sb = await until(() => b.events.find((e) => e.kind === E.SNOWBALL));
+    assert.deepEqual([sb.p, sb.v], [[20.5, 4.25, 30], [-12, 6.5, 3.75]]);
+    assert.notEqual(sb.id, [...b.last.players.keys()].find((id) => id === b.last.me), 'thrown by the other device');
 
     // a's skier, seen by b; b may not ride the same guest
     a.send(stateMessage(riding(37, 21)));

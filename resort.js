@@ -6,13 +6,14 @@
 //             file when one is given
 //   weather   changed by anyone, for everyone
 //   world     the island or the mainland: picked by anyone, for everyone (the first device to join brings its own)
+//   builds    what has been built with stars (a bit each), kept with the toys
 //   time      of day: the server's clock plus an offset anyone can move (the time button), for everyone
 //   players   up to MAX_PLAYERS, each an animal; a device reports its own skier and the server passes it on, and
 //             tells a device whose skier someone else already rides (E.TAKEN), or whose vehicle someone else already
 //             drives (E.VTAKEN)
 //   missions  planned by one device (the leader), kept here with the parts done; ended 15 s after the last part,
 //             or after 10 minutes
-//   events    fireworks, joined, left, a part of a mission done (and by whom)
+//   events    fireworks, snowballs (and who threw them), joined, left, a part of a mission done (and by whom)
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -30,7 +31,7 @@ export class Resort {
   constructor({ toysFile = null, log = () => {}, telemetry = null, showMs = SHOW_MS, graceMs = GRACE_MS } = {}) {
     this.showMs = showMs; this.graceMs = graceMs;
     this.tick = 0; this.players = new Map(); this.nextId = 1; this.nextToy = 1;
-    this.toys = []; this.weather = 0; this.world = 255; this.dayOff = DAY_START; this.seeded = false; this.missions = []; this.nextMission = 1;
+    this.toys = []; this.builds = 0; this.weather = 0; this.world = 255; this.dayOff = DAY_START; this.seeded = false; this.missions = []; this.nextMission = 1;
     this.events = new EventQueue(256); this.stats = createNetStats(); this.common = new Writer(1024);
     this.toysFile = toysFile; this.log = log; this.saveTimer = null;
     this.tel = (kind, fields) => telemetry?.server(kind, fields);   // (what the server sees of each connection: telemetry.js)
@@ -43,7 +44,7 @@ export class Resort {
       const d = JSON.parse(readFileSync(this.toysFile, 'utf8'));
       this.toys = (d.toys || []).slice(-MAX_TOYS).map((t) => ({ ...t, id: this.nextToy++ }));
       // (sky: sunny or snowing; an older file's weather had a sunset between them)
-      this.weather = d.sky != null ? (WEATHERS[d.sky] ? d.sky : 0) : d.weather === 2 ? 1 : 0; this.seeded = !!d.seeded;
+      this.weather = d.sky != null ? (WEATHERS[d.sky] ? d.sky : 0) : d.weather === 2 ? 1 : 0; this.seeded = !!d.seeded; this.builds = (d.builds | 0) & 0xffff;
       if (WORLDS[d.world]) this.world = d.world;
     } catch { /* none yet */ }
   }
@@ -51,7 +52,7 @@ export class Resort {
     if (!this.toysFile || this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
-      try { mkdirSync(dirname(this.toysFile), { recursive: true }); writeFileSync(this.toysFile, JSON.stringify({ seeded: this.seeded, sky: this.weather, world: this.world === 255 ? undefined : this.world, toys: this.toys.map(({ id, ...t }) => t) })); } catch (e) { this.log('[resort] could not save toys', e.message); }
+      try { mkdirSync(dirname(this.toysFile), { recursive: true }); writeFileSync(this.toysFile, JSON.stringify({ seeded: this.seeded, sky: this.weather, builds: this.builds, world: this.world === 255 ? undefined : this.world, toys: this.toys.map(({ id, ...t }) => t) })); } catch (e) { this.log('[resort] could not save toys', e.message); }
     }, 1000);
     this.saveTimer.unref?.();
   }
@@ -122,8 +123,10 @@ export class Resort {
     } else if (type === C.TOY) this.addToy(readToyRequest(r));
     else if (type === C.UNTOY) { const id = r.u16(), i = this.toys.findIndex((t) => t.id === id); if (i >= 0) { this.toys.splice(i, 1); this.save(); } }
     else if (type === C.FIREWORKS) { const x = r.pos(), y = r.pos(), z = r.pos(), n = Math.min(12, r.u8()); this.events.push().u8(E.FIREWORKS).pos(x).pos(y).pos(z).u8(n); }
+    else if (type === C.SNOWBALL) { const e = this.events.push().u8(E.SNOWBALL).u8(p.id).u8(p.slot); for (let i = 0; i < 6; i++) e.pos(r.pos()); }
     else if (type === C.MISSION) { const parts = r.u8(); this.addMission(r.str(), parts); }
     else if (type === C.MISSION_DO) { const id = r.u16(); this.missionDo(p, id, r.u8()); }
+    else if (type === C.BUILD) { const id = r.u8(); if (id < 16) { this.builds |= 1 << id; this.save(); } }
     else if (type === C.WEATHER) { const v = r.u8(); if (WEATHERS[v]) { this.weather = v; this.save(); } }
     else if (type === C.TIME) this.dayOff = readTime(r);
     else if (type === C.WORLD) { const v = r.u8(); if (WORLDS[v]) { this.world = v; this.save(); } }

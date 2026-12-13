@@ -49,7 +49,7 @@ const I18N = (() => {
     '🎮 A ride · X toy · Y help': '🎮 A åk · X leksak · Y hjälp',
     '🎿 Ride!': '🎿 Åk!', '👋 Wave': '👋 Vinka', '🎩 Hat': '🎩 Hatt',
     'Go': 'Åk', 'Stop': 'Stopp', 'Steer left and right': 'Styr åt vänster och höger',
-    '◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · V camera · Esc back': '◀ ▶ styr · ▲ åk · ▼ stanna · E hjälp · B gå · V kamera · Esc tillbaka',
+    '◀ ▶ steer · ▲ go · ▼ stop · E help · B walk · F snowball · V camera · Esc back': '◀ ▶ styr · ▲ åk · ▼ stanna · E hjälp · B gå · F snöboll · V kamera · Esc tillbaka',
     'Switch camera': 'Byt kamera',
     '🎮 Stick steer · RT go · LT stop · A help · B back': '🎮 Spak styr · RT åk · LT stanna · A hjälp · B tillbaka',
     'Show me': 'Visa',
@@ -137,6 +137,22 @@ const I18N = (() => {
     'Thanks for keeping the mountain clean!': 'Tack för att du håller berget rent!',
     '🧹 Jansson the janitor picks up the litter nobody else does.': '🧹 Vaktmästare Jansson plockar upp skräpet som ingen annan tar.',
     '🗑️ Litter! Ride a skier over here and pick it up.': '🗑️ Skräp! Åk hit med en åkare och plocka upp det.',
+    // snowballs and sleds
+    '❄️ Snowball! Hit a guest for a star.': '❄️ Snöboll! Träffa en gäst för en stjärna.', '😆 {who} got you!': '😆 {who} träffade dig!', '😆 Got you!': '😆 Träff!',
+    '❄️ You got {friend}!': '❄️ Du träffade {friend}!', '❄️ Bullseye!': '❄️ Mitt i prick!',
+    '🛷 Put the sled back': '🛷 Ställ tillbaka pulkan', '🛷 Thanks! Back on the rack.': '🛷 Tack! Tillbaka i stället.', '🛷 Take a sled': '🛷 Ta en pulka',
+    '🛷 Go pulls it up the hill. Turn round, Go again: wheee!': '🛷 Åk drar den uppför backen. Vänd dig om, Åk igen: wiii!',
+    '🛷 Wheee! What a ride!': '🛷 Wiii! Vilken åktur!', '🛷 Sledding': '🛷 Åker pulka',
+    '🛷 The sledding hill! Ride a skier over here and take a pulka.': '🛷 Pulkabacken! Åk hit med en åkare och ta en pulka.',
+    // lift breakdowns
+    '🔧 {lift} has stopped! A mechanic is on the way.': '🔧 {lift} har stannat! En mekaniker är på väg.',
+    '✅ {lift} is running again!': '✅ {lift} går igen!', '🚶 Leave the queue': '🚶 Gå ur kön',
+    '🔧 Hand up a spanner': '🔧 Räck upp en skiftnyckel', '🔧 Thanks! Just what I needed.': '🔧 Tack! Precis vad jag behövde.',
+    '🔧 {lift} has stopped. The mechanic is fixing it!': '🔧 {lift} har stannat. Mekanikern lagar den!', '🔧 The lift has stopped': '🔧 Liften har stannat',
+    // building with stars
+    'Build': 'Bygg', '🏗️ Build with your stars': '🏗️ Bygg med dina stjärnor', '✅ Built': '✅ Byggd',
+    'Giant snowman': 'Jättesnögubbe', 'Hot-dog stand': 'Korvkiosk', 'Igloo café': 'Igloo-kafé', 'Ice rink': 'Skridskobana', 'Terrain park': 'Hopp-park',
+    'New: {what}!': 'Nytt: {what}!', '⭐ {n} more stars to build that!': '⭐ {n} stjärnor till så kan du bygga den!',
   };
 
   function detect() {
