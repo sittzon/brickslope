@@ -295,7 +295,7 @@ const TOYS = (() => {
         }
       }
       // a wave at the snowmen
-      if (!(g.waveT > 0) && G.t > (g.waveCd || 0) && ['ski', 'toQueue', 'queue', 'toLodge', 'toPiste'].includes(g.state)) {
+      if (!(g.waveT > 0) && G.t > (g.waveCd || 0) && ['ski', 'toQueue', 'queue', 'toLodge', 'toPiste', 'regroup', 'tag'].includes(g.state)) {
         for (const t of snowmen) if (flat(g.pos, t.p) < 5) { g.waveT = 2; g.waveCd = G.t + 25; t.waveT = 2; break; }
       }
       // at a cocoa stand, a fire or the music
@@ -340,7 +340,7 @@ const TOYS = (() => {
       if (!STAY[t.kind] || (t.callT = (t.callT || 2) - dt) > 0) continue;
       t.callT = (t.kind === 'speaker' ? 3.5 : 2.5) + rnd() * 2;
       // (the rink: anyone walking by in the village too)
-      const free = (g) => !g.ctrl && !g.remote && !g.hiding && (g.state === 'ski' || (t.kind === 'rink' && g.state === 'toQueue' && !G.night));
+      const free = (g) => !g.ctrl && !g.remote && !g.hiding && !g.lostNext && (g.state === 'ski' || (t.kind === 'rink' && g.state === 'toQueue' && !G.night));
       const wants = (g) => t.kind === 'cocoa' ? needsOf(g).cold > 0.45 || needsOf(g).hungry > 0.45 : t.kind === 'hotdog' ? needsOf(g).hungry > 0.45 : t.kind === 'bonfire' ? needsOf(g).cold > 0.4 : false;
       const needy = G.guests.filter((g) => free(g) && flat(g.pos, t.p) < 40 && wants(g));
       const pool = needy.length ? needy : G.guests.filter((g) => free(g) && flat(g.pos, t.p) < (t.kind === 'rink' ? 40 : t.kind === 'bonfire' && G.night ? 30 : 22));

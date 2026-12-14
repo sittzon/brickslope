@@ -71,6 +71,15 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   Ride up to the tower foot and hand up a spanner for a star; stuck in the queue, the button lets you leave it. When
   and where comes from the lifts' clock, so everyone playing together sees the same lift stop and their chairs stay
   in step.
+- **Families and friends**: about half the guests came with someone. A family is one or two grown-ups and one to
+  three children (small skiers who stick to the easy runs), all in the same jacket; friends are two to four in the
+  same helmet with a white stripe. The guest card says who they're with. A group queues for the lift together, waits
+  at the top for whoever is on the chairs behind, then skis the same run in a line at the slowest one's speed. At the
+  bottom they stand in a circle by the next lift until everyone is down, then decide together: lunch, bed, or up
+  again. Now and then a child takes the wrong run and ends up alone and crying (🧒 over their head) while the family
+  waits, worried. Ride someone to the child and press 🧒: they follow you, a marker shows the way, and when they're
+  back with the family you get stars. Ride someone who has a group and the others come along: behind you down the
+  runs, into the queue after you and off at the top after you.
 - **Animals**: reindeer graze at the edge of the forest, foxes trot across the runs (more at night), white snow
   hares hop about and bolt from skiers, blue tits sit on the lift towers and fly up when your chair comes by, and at
   night an owl with glowing eyes sits on a tree by the lodge. Guests wave at the animals they pass. Tap one and it
@@ -128,7 +137,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
 - **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars, what is built with stars (`public/build.js` the shop),
-  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
+  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail

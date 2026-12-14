@@ -57,7 +57,7 @@ body:has(#toolHint:not([hidden])) #hint{display:none}/* (apart: Safari before 15
 /* the guest card */
 #card{position:fixed;width:230px;padding:12px;display:flex;flex-direction:column;gap:6px;z-index:4}body.fps #card{display:none}
 #cardFun{display:flex;gap:6px}#cardFun button{flex:1;min-height:44px;font-size:16px;font-weight:700}
-#cardName{font-size:22px;font-weight:800;padding-right:30px}#cardAct{color:#FDBA74;font-weight:700;font-size:15px}#cardSkill{color:#FACC15;font-size:15px}#cardWant{font-size:15px;font-weight:700}#cardWant:empty{display:none}
+#cardName{font-size:22px;font-weight:800;padding-right:30px}#cardAct{color:#FDBA74;font-weight:700;font-size:15px}#cardSkill{color:#FACC15;font-size:15px}#cardWant{font-size:15px;font-weight:700}#cardWant:empty{display:none}#cardGrp{font-size:14px;color:#BAE6FD}#cardGrp:empty{display:none}
 #card.heli #cardName{font-size:18px}#cardHeli{background:#D3262C;color:#fff;font-weight:800;font-size:17px;min-height:46px}#cardGo{background:#F97316;color:#0F172A;font-weight:800;font-size:20px;min-height:52px;margin-top:4px}#cardX{position:absolute;right:6px;top:6px;min-height:32px;width:32px;padding:0}
 
 /* snow on the screen when a snowball hits you */
@@ -167,7 +167,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 </div>
 
 <div id="shop" class="glass" hidden role="dialog" data-t-aria="Build"><div id="shopTop"><b data-t="🏗️ Build with your stars">🏗️ Build with your stars</b><span id="shopStars"></span><button id="shopX" data-t-aria="Close">✕</button></div><div id="shopList"></div></div>
-<div id="card" class="glass" hidden><button id="cardX" data-t-aria="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardWant"></span><span id="cardSkill"></span>
+<div id="card" class="glass" hidden><button id="cardX" data-t-aria="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardWant"></span><span id="cardSkill"></span><span id="cardGrp"></span>
  <button id="cardGo" data-t="🎿 Ride!">🎿 Ride!</button><button id="cardHeli" hidden></button><div id="cardFun"><button id="cardWave" data-t="👋 Wave">👋 Wave</button><button id="cardHat" data-t="🎩 Hat">🎩 Hat</button></div></div>
 <div id="splat" aria-hidden="true"></div>
 <div id="toast" class="glass"></div>
@@ -195,5 +195,6 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <script src="/sleds.js"></script>
 <script src="/snowballs.js"></script>
 <script src="/liftfix.js"></script>
+<script src="/groups.js"></script>
 <script type="module" src="/app.js"></script>
 </body></html>

@@ -1183,7 +1183,7 @@ function doorsOf(){if(!G.doors){G.doors=[G.door,...HUTS.map(([x0,z0,w,d],i)=>{co
 function goInside(g,why,maxD=60){let best=null,bd=G.night?1e9:maxD;for(const d of doorsOf()){const k=Math.hypot(d[0]-g.pos[0],d[2]-g.pos[2]);if(k<bd){bd=k;best=d;}}
  if(!best)return false;unqueue(g);g.door=best;g.goal=why;g.state='toLodge';return true;}
 // the bottom of a run: bed, something wanted badly, now and then a break anyway, else the next lift
-function afterRun(g,P){const t=topNeed(g);
+function afterRun(g,P){if(GROUPS.afterRun(g))return;const t=topNeed(g);
  if(G.night&&!g.owl&&goInside(g,'bed'))return;
  if(t.v<.6&&SKISCHOOL.wants(g))return;
  if(t.v>.7){if((t.k==='cold'||t.k==='hungry')&&TOYS.visitNear&&TOYS.visitNear(g,45,t.k)){g.goal=t.k;return;}if(goInside(g,t.k))return;}
@@ -1212,7 +1212,7 @@ function simulate(dt){G.t+=dt;
  // (less the time a lift has stood still: liftfix.js, from the same clock, so every device agrees)
  for(const lf of G.lifts){const up=lf.up.len,speed=lf.T.speed,run=G.liftT-LIFTFIX.lost(lf.li,G.liftT);for(const c of lf.chairs){const prev=c.s;c.s=(c.base+speed*run)%lf.loop;
   if(prev<up&&c.s>=up){for(const g of c.riders){g.chair=null;g.pos=add(lf.topOut,scl(lf.L.perp,(grng()-.5)*1.6));g.pos[1]=hAt(g.pos[0],g.pos[2]);g.yaw=lf.yawL;
-    if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[pickPath(g,lf.li)].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast(tr('⛷️ Off you go!'));emit('top',g.pos);}else{g.state='toPiste';g.path=pickPath(g,lf.li);}}c.riders=[];}
+    if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[pickPath(g,lf.li)].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast(tr('⛷️ Off you go!'));emit('top',g.pos);}else{g.state='toPiste';g.path=GROUPS.path(g,lf.li)??pickPath(g,lf.li);GROUPS.top(g);}}c.riders=[];}
   if(c.s<prev){// passed the base: board
    // the first guests already standing in the queue board; anyone still walking up keeps their place
    if(c.friends)for(const[fg,f]of c.friends)if(G.t-f.t>0.5)c.friends.delete(fg);
@@ -1221,12 +1221,12 @@ function simulate(dt){G.t+=dt;
  railStep(dt);
  let fallen=0;for(const g of G.guests)if(g.state==='fallen')fallen++;
  if(G.crowd!==Q.crowd){const grow=Q.crowd>G.crowd;G.crowd=Q.crowd;if(grow)for(const g of G.guests)if(g.state==='inside'&&g.id<G.crowd)g.timer=gr(1,20);}
- for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle','toTrain','platform','boarding','school','toSchool','sled'].includes(g.state)){unqueue(g);leaveTrain(g);g.toy=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
-  if(g.ctrl&&G.mode==='fps'&&['ski','toPiste','toQueue','toLodge','idle','toy','sled'].includes(g.state)){unqueue(g);g.toy=null;G.pl.v=g.state==='ski'?g.v:0;g.state='player';}
+ for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle','toTrain','platform','boarding','school','toSchool','sled','regroup','lost','tag'].includes(g.state)){unqueue(g);leaveTrain(g);g.toy=null;g.holding=false;g.help=false;g.lead=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
+  if(g.ctrl&&G.mode==='fps'&&['ski','toPiste','toQueue','toLodge','idle','toy','sled','regroup','lost','tag'].includes(g.state)){unqueue(g);g.toy=null;g.holding=false;g.help=false;g.lead=null;g.lostNext=false;G.pl.v=g.state==='ski'?g.v:0;g.state='player';}
   if(g.ctrl&&g.state==='player')continue;if(g.remote)continue;// (a friend rides it: net.js moves it)
   needStep(g,dt);
   switch(g.state){
-   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*SNOW.speedK(g,P);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&!G.night&&topNeed(g).v<.7&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(g.ctrl)joinQueue(g,nextLift(g.pos));else afterRun(g,P);break;}
+   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*SNOW.speedK(g,P);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&!g.grp&&!G.night&&topNeed(g).v<.7&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(g.ctrl)joinQueue(g,nextLift(g.pos));else afterRun(g,P);break;}
     const a=pathAt(P,g.d);const n=[-a.d[1],a.d[0]];const off=P.w*0.55*Math.sin(g.phase+g.d*g.freq);const x=a.p[0]+n[0]*off,z=a.p[1]+n[1]*off;
     g.pos=[x,hAt(x,z),z];const mv=[x-prevPos[0],z-prevPos[2]];if(Math.hypot(mv[0],mv[1])>1e-4)g.yaw=angLerp(g.yaw,Math.atan2(mv[0],mv[1]),Math.min(1,dt*10));
     const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*Math.min(3,(1+2*needsOf(g).tired)*SNOW.fallK(g,P))*dt){// (tired, bumps, powder: at most three times as likely)
@@ -1234,13 +1234,13 @@ g.state='fallen';g.fallT=0;fallen++;}break;}
    case 'toQueue':case 'queue':{const lf=G.lifts[g.lift||0];if(!lf.queue.includes(g))lf.queue.push(g);g.state='queue';const s=slotPos(lf,lf.queue.indexOf(g));g.ready=stepTo(g,s,2.2,dt);if(g.ready)g.yaw=angLerp(g.yaw,lf.yawL,Math.min(1,dt*6));break;}
    case 'toLodge':{if(stepTo(g,g.door||G.door,2.0,dt)){g.state='inside';g.timer=gr(12,30);}break;}
    // (asleep through the night unless a night owl: out again in the morning, a few at a time)
-   case 'inside':{if(g.id>=G.crowd)break;if(G.night&&!g.owl){g.timer=Math.max(g.timer,2+g.id%40);break;}g.timer-=dt;if(g.timer<=0&&topNeed(g).v<.3)leaveInside(g);break;}
+   case 'inside':{if(g.id>=G.crowd)break;if(G.night&&!g.owl){g.timer=Math.max(g.timer,2+g.id%40);break;}g.timer-=dt;if(g.timer<=0&&topNeed(g).v<.3){const d=g.door;leaveInside(g);GROUPS.out(g,d);}break;}
    case 'lift':{if(!g.chair){g.state='toQueue';break;}const c=g.chair,fr=c.friends&&c.friends.size?c.friends:null;
     if(!fr){seatOn(g,c,c.riders.indexOf(g),c.riders.length);break;}
     // friends sit where their devices put them; this device's riders take the seats left over
     const taken=new Set([...fr.values()].map(f=>f.seat));let k=c.riders.indexOf(g),seat=0;for(;seat<8;seat++){if(taken.has(seat))continue;if(k--<=0)break;}
     seatOn(g,c,seat,Math.max(G.lifts[c.li].T.seats,seat+1));break;}
-   case 'toPiste':{const P=G.paths[g.path];const s=P.s[0];if(stepTo(g,[s[0],0,s[1]],2.4,dt))startSki(g,g.path,0);break;}
+   case 'toPiste':{const P=G.paths[g.path];const s=P.s[0];if((g.holding||stepTo(g,[s[0],0,s[1]],2.4,dt))&&!GROUPS.hold(g,dt))startSki(g,g.path,0);break;}
    case 'toTrain':{if(stepTo(g,g.spot,2.2,dt))g.state='platform';onPlat(g);break;}
    case 'platform':{const st=STATIONS[g.st];g.yaw=angLerp(g.yaw,Math.atan2(-st.side[0],-st.side[1]),Math.min(1,dt*4));g.pos[1]=st.y+.35;
     if(!g.ctrl&&(g.wait+=dt)>100)joinQueue(g,nearestLift(g.pos));break;}
@@ -1249,7 +1249,7 @@ g.state='fallen';g.fallT=0;fallen++;}break;}
    case 'train':break;// (railStep keeps them in their seats)
    // (up again after a while, unless the ski patrol is on its way: then they wait for it)
    case 'fallen':{g.fallT+=dt;if(g.fallT>55&&!g.patrolBy){g.state='ski';}break;}
-   case 'buried':case 'scripted':case 'toy':case 'hidden':case 'carried':case 'school':case 'toSchool':case 'sled':break;// (missions.js, toys.js, patrol.js, skischool.js and sleds.js move these)
+   case 'buried':case 'scripted':case 'toy':case 'hidden':case 'carried':case 'school':case 'toSchool':case 'sled':case 'regroup':case 'lost':case 'tag':break;// (missions.js, toys.js, patrol.js, skischool.js, sleds.js and groups.js move these)
    case 'idle':default:{g.state='toQueue';}
   }}
 }
@@ -1346,7 +1346,7 @@ function runAhead(p,f){let best=null;for(const P of G.paths){if(P.off)continue;f
 function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='school')return SKISCHOOL.nearby(g);if(g.state==='queue')return LIFTFIX.nearby(g);if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
  if(best)return{type:'help',who:best,label:tr('🤝 Help {name}',{name:best.name})};
- {const t=TRASH.nearby(g);if(t)return t;}{const f=LIFTFIX.nearby(g);if(f)return f;}{const s=SLEDS.nearby(g);if(s)return s;}{const s=SKISCHOOL.nearby(g);if(s)return s;}
+ {const k=GROUPS.nearby(g);if(k)return k;}{const t=TRASH.nearby(g);if(t)return t;}{const f=LIFTFIX.nearby(g);if(f)return f;}{const s=SLEDS.nearby(g);if(s)return s;}{const s=SKISCHOOL.nearby(g);if(s)return s;}
  {const li=nearLiftBase(g.pos,9);if(li!=null)return{type:'lift',li,label:tr('🚡 Ride the lift')};}
  {const j=nearStation(g.pos,7);if(j>=0)return{type:'train',st:j,label:tr('🚂 Take the train')};}return null;}
 // the lift nearest p whose bottom station is within r metres, or null
@@ -1413,7 +1413,7 @@ function eyeOf(g){const f=playerFwd(g);const P=G.pl;const mine=g===G.sel&&P.eyeY
  const o=g.off||[0,0,0];if(g.state==='lift'||g.state==='train')return{eye:[g.pos[0]+o[0],(mine?P.eyeY:g.pos[1]+o[1])+1.25,g.pos[2]+o[2]],yaw:g.yaw+(g.yo||0)+(g.ctrl?P.lookYaw:0),pitch:-0.12+(g.ctrl?P.lookPitch:0),roll:0};
  const sit=g.ctrl&&P.crash>0?Math.sin(Math.min(P.crash,1.8)/1.8*Math.PI)*0.25:0;
  const base=mine?[g.pos[0]+o[0],P.eyeY+(P.jy||0),g.pos[2]+o[2]]:add(g.pos,[o[0],o[1]+(g.jy||0),o[2]]);
- return{eye:add(add(base,[0,1.12-sit+(g.walking?.14:0)-(g.sled?g.sled.sit?.42:-.14:0),0]),scl(f,g.walking?.12:.3)),yaw:g.yaw+(g.yo||0)+(g.ctrl?P.lookYaw:0),pitch:-0.22+(mine?P.tilt:-Math.atan(0.35)*KID.tilt)+(g.ctrl?P.lookPitch:0),roll:g.ctrl?P.roll:0};}
+ return{eye:add(add(base,[0,1.12*(g.app.scale||1)-sit+(g.walking?.14:0)-(g.sled?g.sled.sit?.42:-.14:0),0]),scl(f,g.walking?.12:.3)),yaw:g.yaw+(g.yo||0)+(g.ctrl?P.lookYaw:0),pitch:-0.22+(mine?P.tilt:-Math.atan(0.35)*KID.tilt)+(g.ctrl?P.lookPitch:0),roll:g.ctrl?P.roll:0};}
 function camera(){const k=G.k,I=isoCam();
  let target=I.target,dir=I.dir,halfH=I.halfH,fov=2.6,up=[0,1,0];
  const drv=G.mode==='drive'||G.mode==='dleave';if(k>0&&(G.sel||drv)){const E=drv?DRIVE.eye():viewEye(G.sel);const look=[Math.sin(E.yaw)*Math.cos(E.pitch),Math.sin(E.pitch),Math.cos(E.yaw)*Math.cos(E.pitch)];
@@ -1553,21 +1553,21 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   if(!sphereIn(VW.P,[g.pos[0],g.pos[1]+.9,g.pos[2]],1.8))continue;
   const ppm=VW.k/Math.max(1,len(sub(g.pos,cam.pos)))/fb,lod=g.remote||g===G.hover||g===G.sel?0:ppm<5?2:ppm<13?1:0;
   // a headlamp after dark (the player's own and friends' too)
-  if(G.night&&g.state!=='fallen'&&g.state!=='lift'&&g.state!=='train'&&(g.lampOn||g.ctrl||g.remote)){const f=[Math.sin(g.yaw),0,Math.cos(g.yaw)];W.box(add(g.pos,add(scl(f,.2),[0,1.3+(g.jy||0),0])),[.16,.1,.08],C.warm,MAT(.6,2.4),rY(g.yaw),false);}
+  if(G.night&&g.state!=='fallen'&&g.state!=='lift'&&g.state!=='train'&&(g.lampOn||g.ctrl||g.remote)){const f=[Math.sin(g.yaw),0,Math.cos(g.yaw)];W.box(add(g.pos,add(scl(f,.2),[0,1.3*(A.scale||1)+(g.jy||0),0])),[.16,.1,.08],C.warm,MAT(.6,2.4),rY(g.yaw),false);}
   if(lod){if(g.state==='lift'&&G.lifts[g.lift||0].T.kind==='gondola')continue;simpleGuest(g,lod);if(g.state==='fallen'){const b=.5+.5*Math.sin(G.t*4);bang(add(g.pos,[0,2.4+b*.15,0]),C.orange);}continue;}
-  if(g.state==='train'){figure(g.pos,g.yaw,Object.assign({},A,{pose:'sit',skis:false,board:null,arms:g.arms||undefined}));continue;}
-  if(g.state==='lift'){const kind=G.lifts[g.lift||0].T.kind;if(kind==='gondola')continue;if(kind==='tbar'){rider(g.pos,g.yaw,Object.assign({},A,{board:null,lean:.12,arms:[[-.9,.2],[-.9,.2]]}));continue;}figure(g.pos,g.yaw,Object.assign({},A,{pose:'sit',skis:!g.board,board:null,arms:g.arms||undefined}));continue;}
+  if(g.state==='train'){figure(add(g.pos,[0,.5*(1-(A.scale||1)),0]),g.yaw,Object.assign({},A,{pose:'sit',skis:false,board:null,arms:g.arms||undefined}));continue;}
+  if(g.state==='lift'){const kind=G.lifts[g.lift||0].T.kind;if(kind==='gondola')continue;if(kind==='tbar'){rider(g.pos,g.yaw,Object.assign({},A,{board:null,lean:.12,arms:[[-.9,.2],[-.9,.2]]}));continue;}figure(add(g.pos,[0,.5*(1-(A.scale||1)),0]),g.yaw,Object.assign({},A,{pose:'sit',skis:!g.board,board:null,arms:g.arms||undefined}));continue;}
   if(g.state==='fallen'){figure(add(g.pos,[0,.2,0]),g.yaw,Object.assign({},A,{R:rX(-Math.PI/2),skis:false,board:null,arms:[[-2.6,.3],[-.2,.6]]}));
    W.box(add(g.pos,[1.1,.03,.5]),[.09,.03,1.3],A.skiCol,MAT(.95),rY(.4+g.id));W.box(add(g.pos,[-.7,.03,1.1]),[.09,.03,1.3],A.skiCol,MAT(.95),rY(-.9+g.id));
    const b=.5+.5*Math.sin(G.t*4);ring([g.pos[0],g.pos[1]+.15,g.pos[2]],1.4+b*.15,C.orange,1.5+b*1.5,28);bang(add(g.pos,[0,2.4+b*.15,0]),C.orange);continue;}
-  const moving=g.state==='ski'||(g.ctrl&&G.pl.v>0.5)||(g.remote&&g.state==='player'&&g.rv>0.5)||(g.state==='school'&&g.sp==='ski');const walk=(g.walking&&moving)||(g.sled&&!g.sled.sit&&(g===G.sel?G.pl.v>0.3:g.sledMv))||g.state==='toSchool'||(g.state==='school'&&g.sp==='walk')||g.state==='toQueue'||g.state==='toLodge'||g.state==='toPiste'||g.state==='scripted'||g.state==='toTrain'||g.state==='boarding'||(g.state==='queue'&&!g.ready)||(g.state==='toy'&&g.toy&&g.toy.phase==='walk');
+  const moving=g.state==='ski'||(g.state==='tag'&&g.tagV>0.5)||(g.ctrl&&G.pl.v>0.5)||(g.remote&&g.state==='player'&&g.rv>0.5)||(g.state==='school'&&g.sp==='ski');const walk=(g.walking&&moving)||(g.sled&&!g.sled.sit&&(g===G.sel?G.pl.v>0.3:g.sledMv))||g.state==='toSchool'||(g.state==='school'&&g.sp==='walk')||g.state==='toQueue'||g.state==='toLodge'||(g.state==='toPiste'&&!g.holding)||(g.state==='regroup'&&!g.at)||g.state==='scripted'||g.state==='toTrain'||g.state==='boarding'||(g.state==='queue'&&!g.ready)||(g.state==='toy'&&g.toy&&g.toy.phase==='walk');
   const bob=walk?Math.abs(Math.sin(G.t*7+g.id))*0.05:0;const p=add(g.pos,[0,bob+(g.jy||0),0]),yw=g.yaw+(g.spinA||0);
   let fr=null;// (throwing a snowball: the right arm up)
   const ARM=(g===G.sel?G.pl.throwT:g.throwT)>G.t?[[-.3,.1],[-2.8,.35]]:null;
   if(g.state==='toy'){fr=figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:ARM||g.arms||undefined}));}
   else if(g.sled&&g.sled.sit){const pj=g===G.sel?G.pl.jy||0:0;fr=figure(add(p,[0,pj-.34,0]),yw,Object.assign({},A,{pose:'sit',skis:false,board:null,arms:ARM||g.arms||[[-.55,.42],[-.55,.42]]}));}
   else if(g.sled){const sw=walk?Math.sin(G.t*7+g.id)*.45:0;fr=figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:ARM||g.arms||[[sw,.08],[.45,.12]]}));}
-  else if(g.walking&&g.state==='player'){const sw=moving?Math.sin(G.t*7+g.id)*.55:0;fr=figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:ARM||g.arms||[[sw,.08],[-sw,.08]]}));}
+  else if(g.walking&&(g.state==='player'||g.state==='tag')){const sw=moving?Math.sin(G.t*7+g.id)*.55:0;fr=figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:ARM||g.arms||[[sw,.08],[-sw,.08]]}));}
   else if(A.board)fr=figure(p,yw-Math.PI/2,Object.assign({},A,{pose:'stand',spread:.08,arms:ARM||g.arms||[[-.2,.9],[-.2,.9]],lean:moving?.1:0,skis:false}));
   else if(g.ctrl&&G.pl.pushK>0.02)fr=rider(p,yw,Object.assign({},A,{board:null},pushPose(G.pl.pushK,G.pl.pushPh)));
   else if(g.remote&&g.state==='player'&&g.push>0.02)fr=rider(p,yw,Object.assign({},A,{board:null},pushPose(g.push,g.pushPh)));
@@ -1600,8 +1600,10 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
  TGT=SC;rt.setDynamic(DYN);}
 
 // a guest far away: a few boxes (lod 1) or a body and a head (lod 2), in the same colours as the full figure
-function simpleGuest(g,lod){const A=g.app,fall=g.state==='fallen',sit=g.state==='lift'||g.state==='train',y=g.jy||0;
- const gg=new Grp(add(g.pos,[0,fall?.2:y,0]),fall?m3mul(rY(g.yaw),rX(-Math.PI/2)):rY(g.yaw+(g.spinA||0))),M=MAT(.6);
+function simpleGuest(g,lod){const A=g.app,fall=g.state==='fallen',sit=g.state==='lift'||g.state==='train',y=g.jy||0,ks=A.scale||1;
+ const g0=new Grp(add(g.pos,[0,(fall?.2:y)+(sit?.5*(1-ks):0),0]),fall?m3mul(rY(g.yaw),rX(-Math.PI/2)):rY(g.yaw+(g.spinA||0))),M=MAT(.6);
+ // (a child: every box at its size)
+ const k=v=>v.map(x=>x*ks),gg=ks===1?g0:{box:(p,s,c,m,R)=>g0.box(k(p),k(s),c,m,R),sph:(p,s,c,m)=>g0.sph(k(p),k(s),c,m),cyl:(p,s,c,m)=>g0.cyl(k(p),k(s),c,m)};
  if(lod===2){gg.box([0,sit?.55:.6,0],[.42,sit?.6:.95,.3],A.jacket,M);gg.sph([0,sit?1.0:1.27,0],[.36,.36,.36],A.helmet,MAT(.9));return;}
  if(sit)gg.box([0,.48,.18],[.36,.18,.5],A.pants,M);else gg.box([0,.27,0],[.36,.52,.22],A.pants,M);
  gg.box([0,sit?.8:.78,0],[.44,.5,.26],A.jacket,M);gg.sph([0,sit?1.15:1.24,0],[.36,.34,.36],A.helmet,MAT(.9));
@@ -1648,7 +1650,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  flight(dt);I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
  G.snowK=mix(G.snowK,G.lookName==='snow'?1:0,Math.min(1,dt*1.2));lerpLook(G.look,dayLook(G.clock,G.snowK),Math.min(1,dt*3));
  // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
@@ -1717,7 +1719,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
  $('zin').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal/1.4,4,62));$('zout').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal*1.4,4,62));
  $('help').onclick=()=>{const f=G.guests.find(g=>g.state==='fallen');if(f&&G.mode==='iso'){flyTo(f.pos,8,()=>showCard(f,innerWidth/2,innerHeight/2));}};}
-function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});{const w=LIFTFIX.why(g);if(w)return w;}switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr({bed:'🌙 Going to bed',cold:'🥶 Going in to warm up',hungry:'🍲 Going for lunch',tired:'😴 Going for a rest',loo:'🚻 Off to the loo'}[g.goal]||'🏠 Going inside');case 'inside':return G.night&&!g.owl?tr('🛏️ Sleeping'):tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return g.patrolBy?tr('🚑 The ski patrol is coming'):tr('🆘 Fell over!');case 'carried':return tr('🚑 With the ski patrol');case 'player':return g.sled?tr('🛷 Sledding'):g.walking?tr('🥾 Out for a walk'):tr('⭐ You');case 'sled':return tr('🛷 Sledding');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr({bonfire:'🔥 Warming up by the fire',speaker:'🎶 Dancing'}[g.toy&&g.toy.t.kind]||'☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toSchool':return tr('🎓 Going to ski school');case 'school':return g.sp==='wait'?tr('🎓 Waiting for the ski class'):tr('🎓 At ski school');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');default:return'';}}
+function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});{const w=LIFTFIX.why(g)||GROUPS.why(g);if(w)return w;}switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr({bed:'🌙 Going to bed',cold:'🥶 Going in to warm up',hungry:'🍲 Going for lunch',tired:'😴 Going for a rest',loo:'🚻 Off to the loo'}[g.goal]||'🏠 Going inside');case 'inside':return G.night&&!g.owl?tr('🛏️ Sleeping'):tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return g.patrolBy?tr('🚑 The ski patrol is coming'):tr('🆘 Fell over!');case 'carried':return tr('🚑 With the ski patrol');case 'player':return g.sled?tr('🛷 Sledding'):g.walking?tr('🥾 Out for a walk'):tr('⭐ You');case 'sled':return tr('🛷 Sledding');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr({bonfire:'🔥 Warming up by the fire',speaker:'🎶 Dancing'}[g.toy&&g.toy.t.kind]||'☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toSchool':return tr('🎓 Going to ski school');case 'school':return g.sp==='wait'?tr('🎓 Waiting for the ski class'):tr('🎓 At ski school');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');default:return'';}}
 // the weather: everyone playing together shares it (NET sends a change made here)
 const WEATHER=['day','snow'],WEATHER_ICON={day:'☀️',snow:'❄️'};
 function setWeather(w,mine){if(!WEATHER.includes(w))return;G.lookName=w;$('weatherI').textContent=WEATHER_ICON[w];if(mine){NET.weather(w);emit('place',null);}}
@@ -1735,7 +1737,7 @@ setTimeout(fadeHint,14000);
 function cardButtons(go,extra){const b=$('cardGo');b.dataset.t=go;b.textContent=tr(go);const h=$('cardHeli');h.hidden=!extra;if(extra){h.dataset.t=extra[0];h.textContent=tr(extra[0],extra[1]||undefined);}}
 function showVehCard(spec,x,y){G.cardG=null;G.cardO=spec;const c=$('card');c.classList.add('heli');$('cardName').textContent=tr(spec.title);$('cardAct').textContent=spec.status();$('cardWant').textContent='';$('cardSkill').textContent='';$('cardFun').hidden=true;
  G.cardX=spec.extra?spec.extra():null;cardButtons(spec.go[0],G.cardX);c.hidden=false;placeCard(c,x,y);}
-function showCard(g,x,y){G.cardG=g;G.cardO=null;const c=$('card');c.classList.remove('heli');$('cardFun').hidden=false;cardButtons('🎿 Ride!',g.state==='fallen'&&!g.remote?['🚁 Send the helicopter']:null);$('cardName').textContent=g.name;$('cardAct').textContent=activity(g);$('cardWant').textContent=wantsText(g);$('cardSkill').textContent=(g.board?'🏂 ':'⛷️ ')+(g.skill>0.7?'★★★':g.skill>0.35?'★★☆':'★☆☆');
+function showCard(g,x,y){G.cardG=g;G.cardO=null;const c=$('card');c.classList.remove('heli');$('cardFun').hidden=false;cardButtons('🎿 Ride!',g.state==='fallen'&&!g.remote?['🚁 Send the helicopter']:null);$('cardName').textContent=g.name;$('cardAct').textContent=activity(g);$('cardWant').textContent=wantsText(g);$('cardSkill').textContent=(g.board?'🏂 ':'⛷️ ')+(g.skill>0.7?'★★★':g.skill>0.35?'★★☆':'★☆☆');$('cardGrp').textContent=GROUPS.card(g);
  c.hidden=false;placeCard(c,x,y);}
 // beside the guest, on whichever side has room, never under the top row or off the screen
 function placeCard(c,x,y){const w=c.offsetWidth,h=c.offsetHeight,lx=x+16+w<innerWidth-8?x+16:x-16-w;c.style.left=clamp(lx,8,innerWidth-w-8)+'px';c.style.top=clamp(y-h/2,58,Math.max(58,innerHeight-h-8))+'px';}
@@ -1775,7 +1777,7 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
   for(const g of G.guests){if(g.state==='inside'||g.state==='buried'||g.state==='fallen'||g===G.hover)continue;if(me&&flat2(g.pos,me.pos)>900)continue;const e=bubbleOf(g);if(!e)continue;
    const s=project(add(g.pos,[0,2.35+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;B.push([Math.hypot(s[0]-cx,s[1]-cy),s,e,g.mood?' happy':'']);}
   B.sort((a,b)=>a[0]-b[0]);for(const[,s,e,c]of B.slice(0,14))lab('lab bub'+c,e,s);}
- LIFTFIX.hud();
+ LIFTFIX.hud();GROUPS.hud();
  if(G.hover&&G.mode==='iso'){const s=project(add(G.hover.pos,[0,2.2,0]));lab('lab tip',`${G.hover.name} · ${activity(G.hover)}`,s);}
  labsDone();
  if(G.mode==='fps'||G.mode==='leave'||G.mode==='enter'){const g=G.sel;
@@ -1788,5 +1790,5 @@ const flat2=(a,b)=>(a[0]-b[0])**2+(a[2]-b[2])**2;
 function toast(m){$('toast').textContent=m;if(!G)return;G.toastT=G.t+3;fadeHint();}// (before the resort is built, e.g. a slow device welcomed early: just the text)
 // ---------- boot ----------
 TELEMETRY.mark('game.js ran');
-window.addEventListener('load',()=>{try{setup();TELEMETRY.mark('game set up');TOYS.init();BUILD.init();BUILD.wire();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});
+window.addEventListener('load',()=>{try{setup();GROUPS.init();TELEMETRY.mark('game set up');TOYS.init();BUILD.init();BUILD.wire();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});
 

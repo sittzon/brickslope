@@ -153,6 +153,18 @@ const I18N = (() => {
     'Build': 'Bygg', '🏗️ Build with your stars': '🏗️ Bygg med dina stjärnor', '✅ Built': '✅ Byggd',
     'Giant snowman': 'Jättesnögubbe', 'Hot-dog stand': 'Korvkiosk', 'Igloo café': 'Igloo-kafé', 'Ice rink': 'Skridskobana', 'Terrain park': 'Hopp-park',
     'New: {what}!': 'Nytt: {what}!', '⭐ {n} more stars to build that!': '⭐ {n} stjärnor till så kan du bygga den!',
+    // families and friends
+    '👨‍👩‍👧 With {names}': '👨‍👩‍👧 Med {names}', '👫 With {names}': '👫 Med {names}',
+    '👨‍👩‍👧 Waiting for the family': '👨‍👩‍👧 Väntar på familjen', '👫 Waiting for friends': '👫 Väntar på kompisarna',
+    '😟 Waiting for {name}': '😟 Väntar på {name}', '⏳ Waiting for the others': '⏳ Väntar på de andra',
+    '😢 Lost! Looking for the family': '😢 Vilse! Letar efter familjen', '🧒 Following you to the family': '🧒 Följer dig till familjen',
+    '👨‍👩‍👧 Skiing with you': '👨‍👩‍👧 Åker med dig', '👫 Skiing with you': '👫 Åker med dig',
+    '👨‍👩‍👧 Your family skis with you!': '👨‍👩‍👧 Familjen åker med dig!', '👫 Your friends ski with you!': '👫 Kompisarna åker med dig!',
+    '😢 {name} has lost their family! Can you help?': '😢 {name} har kommit bort från sin familj! Kan du hjälpa till?',
+    '🧒 Help {name} find the family': '🧒 Hjälp {name} hitta familjen',
+    "👨‍👩‍👧 {name}'s family is waiting by the {lift}.": '👨‍👩‍👧 Familjen till {name} väntar vid {lift}.',
+    "👨‍👩‍👧 Find {name}'s family: {names}": '👨‍👩‍👧 Hitta familjen till {name}: {names}',
+    '👨‍👩‍👧 {name} is back with the family!': '👨‍👩‍👧 {name} är tillbaka hos familjen!',
   };
 
   function detect() {
