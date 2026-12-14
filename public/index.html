@@ -14,7 +14,9 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0F172A;color:#fff;font:14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab}
 .glass{background:rgba(15,23,42,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px}
-button,select{font:inherit;color:#fff;background:rgba(255,255,255,.08);border:0;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+/* (touch-action here and on #settings: Safari ignores user-scalable=no, and a scrolling box drops the page's
+   touch-action:none for all inside it, so two quick taps on a button in the settings had zoomed the page) */
+button,select{font:inherit;color:#fff;background:rgba(255,255,255,.08);border:0;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer;touch-action:manipulation}
 button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{background:#F97316;color:#0F172A;font-weight:700}
 [hidden]{display:none!important}
 .fps-only{display:none!important}body.fps .fps-only{display:flex!important}body.fps .iso-only{display:none!important}
@@ -30,7 +32,7 @@ button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{backgrou
 #bLeave .w{font-size:16px;margin-left:4px}
 
 /* settings sheet */
-#settings{position:fixed;right:var(--sr);top:var(--row);width:min(320px,calc(100vw - 20px));max-height:calc(100vh - var(--row) - 10px);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;z-index:6}
+#settings{position:fixed;right:var(--sr);top:var(--row);width:min(320px,calc(100vw - 20px));max-height:calc(100vh - var(--row) - 10px);overflow:auto;touch-action:pan-y;padding:12px;display:flex;flex-direction:column;gap:10px;z-index:6}
 #settings .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#settings .lbl{color:#CBD5E1;font-size:13px;min-width:64px}
 #settings select{min-height:40px}#netBox{font-size:13px;color:#CBD5E1;border-top:1px solid rgba(255,255,255,.12);padding-top:10px}#netAddr{font-size:16px;color:#fff;font-weight:700;word-break:break-all;margin-top:4px}
 body.fps.drive #bWalk{display:none!important}#fpsN,#build{color:#64748B;font-size:11px}#build{text-align:right;font-family:ui-monospace,Menlo,monospace;user-select:text}#install{background:#F97316;color:#0F172A;font-weight:700}
