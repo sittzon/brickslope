@@ -59,7 +59,13 @@ function gput(type,g,l,s,lR,c,m,cast){const R=g.R,p=g.p,a=(cast?TGT.cast:TGT.noc
  a.push(p[0]+R[0]*l0+R[3]*l1+R[6]*l2,p[1]+R[1]*l0+R[4]*l1+R[7]*l2,p[2]+R[2]*l0+R[5]*l1+R[8]*l2,s[0],s[1],s[2]);
  if(lR===I3)a.push(R[0],R[1],R[2],R[3],R[4],R[5],R[6],R[7],R[8]);
  else for(let k=0;k<9;k+=3){const b0=lR[k],b1=lR[k+1],b2=lR[k+2];a.push(R[0]*b0+R[3]*b1+R[6]*b2,R[1]*b0+R[4]*b1+R[7]*b2,R[2]*b0+R[5]*b1+R[8]*b2);}
- a.push(c[0],c[1],c[2],m[0],m[1],m[2]);}
+ a.push(c[0],c[1],c[2],m[0],m[1],m[2]);
+ // (no mirrored pieces, so the back faces can be culled: a negative size becomes a turned axis, and a turn that is
+ // still a mirror is mirrored back across the piece's own x, which every mesh is the same either side of)
+ const o=a.length-21;
+ for(let k=0;k<3;k++)if(a[o+3+k]<0){a[o+3+k]=-a[o+3+k];const q=o+6+k*3;a[q]=-a[q];a[q+1]=-a[q+1];a[q+2]=-a[q+2];}
+ const d=a[o+6]*(a[o+10]*a[o+14]-a[o+11]*a[o+13])-a[o+7]*(a[o+9]*a[o+14]-a[o+11]*a[o+12])+a[o+8]*(a[o+9]*a[o+13]-a[o+10]*a[o+12]);
+ if(d<0){a[o+6]=-a[o+6];a[o+7]=-a[o+7];a[o+8]=-a[o+8];}}
 class Grp{constructor(p=[0,0,0],R=I3){this.p=p;this.R=R;}
  at(l){return add(this.p,m3v(this.R,l));}
  sub(l,lR=I3){return new Grp(this.at(l),m3mul(this.R,lR));}
@@ -75,17 +81,23 @@ function beamR(A,B){const d=sub(B,A),L=len(d),n=scl(d,1/L);return{R:m3mul(rY(Mat
 function wbeam(A,B,t,c,m=MAT(),type='box',cast=true){const b=beamR(A,B);if(type==='box')put('box',b.mid,[t,t,b.L],b.R,c,m,cast);else put('cyl',b.mid,[t,b.L,t],m3mul(b.R,rX(Math.PI/2)),c,m,cast);}
 
 // ---------- meshes ----------
+// every triangle turned to face the way its corners' normals do (counter-clockwise from outside), so the back faces
+// can be left out (CULL_FACE: the GPU never sets up the far side of a brick)
+function orient(m){const{P,N,I}=m;for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3;
+ const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];
+ const d=(uy*vz-uz*vy)*(N[a]+N[b]+N[c])+(uz*vx-ux*vz)*(N[a+1]+N[b+1]+N[c+1])+(ux*vy-uy*vx)*(N[a+2]+N[b+2]+N[c+2]);
+ if(d<0){const t=I[i+1];I[i+1]=I[i+2];I[i+2]=t;}}return m;}
 function meshBox(){const P=[],N=[],I=[];const F=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,1]],[[0,1,0],[1,0,0],[0,0,1]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[1,0,0],[0,1,0]]];
- for(const[n,u,v]of F){const b=P.length/3;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(n[0]*.5+u[0]*a*.5+v[0]*c*.5,n[1]*.5+u[1]*a*.5+v[1]*c*.5,n[2]*.5+u[2]*a*.5+v[2]*c*.5);N.push(...n);}I.push(b,b+1,b+2,b,b+2,b+3);}return{P,N,I};}
+ for(const[n,u,v]of F){const b=P.length/3;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(n[0]*.5+u[0]*a*.5+v[0]*c*.5,n[1]*.5+u[1]*a*.5+v[1]*c*.5,n[2]*.5+u[2]*a*.5+v[2]*c*.5);N.push(...n);}I.push(b,b+1,b+2,b,b+2,b+3);}return orient({P,N,I});}
 function meshCyl(S=14,cone=false){const P=[],N=[],I=[];
  for(let i=0;i<=S;i++){const a=i/S*Math.PI*2,c=Math.cos(a),s=Math.sin(a);const nn=cone?norm([c,0.5,s]):[c,0,s];
   P.push(c*.5,-.5,s*.5);N.push(...nn);P.push(cone?0:c*.5,.5,cone?0:s*.5);N.push(...nn);}
  for(let i=0;i<S;i++){const a=i*2;I.push(a,a+1,a+3,a,a+3,a+2);}
  const caps=cone?[-1]:[1,-1];
  for(const y of caps){const b=P.length/3;P.push(0,y*.5,0);N.push(0,y,0);for(let i=0;i<=S;i++){const a=i/S*Math.PI*2;P.push(Math.cos(a)*.5,y*.5,Math.sin(a)*.5);N.push(0,y,0);}for(let i=0;i<S;i++)I.push(b,b+1+i,b+2+i);}
- return{P,N,I};}
+ return orient({P,N,I});}
 function meshSph(A=16,B=10){const P=[],N=[],I=[];for(let j=0;j<=B;j++){const t=j/B*Math.PI;for(let i=0;i<=A;i++){const p=i/A*Math.PI*2;const n=[Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)];P.push(...scl(n,.5));N.push(...n);}}
- for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=j*(A+1)+i,b=a+A+1;I.push(a,b,a+1,a+1,b,b+1);}return{P,N,I};}
+ for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=j*(A+1)+i,b=a+A+1;I.push(a,b,a+1,a+1,b,b+1);}return orient({P,N,I});}
 
 // ---------- shaders ----------
 // DIRECT: straight to the screen (the cheapest levels: no bloom, blur or ambient occlusion to do after), so the
@@ -122,6 +134,37 @@ out vec3 vW,vN,vL,vH,vC,vM,vR0,vR1,vR2,vV;
 void main(){mat3 R=mat3(iR0,iR1,iR2);vec3 lp=aPos*iSize;vec3 w=iPos+R*lp;
 vW=w;vN=normalize(R*(aNor/iSize));vL=lp;vH=iSize*.5;vC=iCol;vM=iMat;vR0=iR0;vR1=iR1;vR2=iR2;vV=(uView*vec4(w,1)).xyz;
 gl_Position=uVP*vec4(w,1);}`;
+// LITE: the cheapest level (straight to the screen, no shadows, no lamps): the light worked out at each corner and
+// only the colour handed on. An old iPad's tile GPU writes every corner's outputs to memory and reads them back,
+// so ten highp vec3 a corner (FS_SCENE's) cost it more than all its pixels; this is one mediump vec3. (No rounded
+// box edges, glitter or sharp highlights: at that size they don't show.)
+const VS_LITE=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNor;
+layout(location=2) in vec3 iPos;layout(location=3) in vec3 iSize;layout(location=4) in vec3 iR0;layout(location=5) in vec3 iR1;layout(location=6) in vec3 iR2;layout(location=7) in vec3 iCol;layout(location=8) in vec3 iMat;
+uniform mat4 uVP;uniform vec3 uCamPos,uCamDir;uniform int uOrtho;uniform float uAmb,uFog,uGlow,uFogStart,uGlowBase;uniform vec3 uFogCol;
+${SKYFN}
+out mediump vec3 vCol;
+void main(){mat3 R=mat3(iR0,iR1,iR2);vec3 w=iPos+R*(aPos*iSize);gl_Position=uVP*vec4(w,1);
+ vec3 N=normalize(R*(aNor/iSize));
+ vec3 alb=pow(iCol,vec3(2.2));float gloss=iMat.x,emit=iMat.y;int sp=int(iMat.z+0.5);
+ vec3 V=uOrtho==1?-uCamDir:normalize(uCamPos-w);
+ if(sp==1||sp==2)alb*=0.965+0.035*hash3(floor(iPos*5.));
+ float ndl=max(dot(N,uSun),0.);vec3 hemi=mix(uGround,uSkyTop,N.y*.5+.5);float wrap=max((dot(N,uSun)+0.25)/1.25,0.);
+ vec3 col=alb*hemi*uAmb+alb*uSunCol*mix(ndl,wrap,0.25);
+ vec3 H=normalize(uSun+V);float pw=min(mix(8.,520.,gloss*gloss),48.);float F=0.04+0.96*pow(1.-max(dot(N,V),0.),5.);
+ col+=uSunCol*pow(max(dot(N,H),0.),pw)*(pw+8.)/40.*ndl*gloss*0.55;
+ vec3 Rf=reflect(-V,N);col+=sky(Rf)*F*gloss*0.85;
+ if(sp==3)col=mix(col,sky(Rf)*1.05,0.55);
+ col+=alb*emit*(3.0*uGlow+0.6*uGlowBase);
+ if(uFog>0.){float d=uOrtho==1?max(dot(w-uCamPos,uCamDir)-uFogStart,0.):max(length(w-uCamPos)-uFogStart,0.);col=mix(col,uFogCol,1.-exp(-d*uFog));}
+ vCol=col;}`;
+const FS_LITE=`#version 300 es
+precision mediump float;
+in vec3 vCol;
+${GRADE}
+layout(location=0) out vec4 oCol;
+void main(){oCol=vec4(grade(vCol),1.);}`;
 const FS_DEPTH=`#version 300 es
 precision highp float;out vec4 o;void main(){o=vec4(1);}`;
 // PCF: the shadow filter's radius in texels (-1: no shadows, 0: one hardware-filtered tap); GBUF 1: colour only
@@ -537,7 +580,7 @@ const hAt=(x,z)=>surfAt(x,z)+(studded(cellAt(Math.floor(x),Math.floor(z)))?0.12:
 // (the land round the resort and the floating island's cliffs go in layers of their own: ⚙️ World shows one or the other)
 const TM=[],FARM=[],ISLM=[];let TMT=TM;
 const FAR={...mkStore(),T:{...mkStore(),list:[]}},ISLE={...mkStore(),T:{...mkStore(),list:[]}};
-function tri(a,b,c,col,m){let n=norm(cross(sub(b,a),sub(c,a)));if(n[1]<0)n=scl(n,-1);for(const p of[a,b,c])TMT.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2],m[0],m[1],m[2]);}
+function tri(a,b,c,col,m){let n=norm(cross(sub(b,a),sub(c,a)));if(n[1]<0){n=scl(n,-1);const t=b;b=c;c=t;}for(const p of[a,b,c])TMT.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2],m[0],m[1],m[2]);}
 function quad(a,b,c,d,col,m,nrm){for(const[p,q,r]of[[a,b,c],[a,c,d]]){for(const pt of[p,q,r])TMT.push(pt[0],pt[1],pt[2],nrm[0],nrm[1],nrm[2],col[0],col[1],col[2],m[0],m[1],m[2]);}}
 const jit=(c,x,z,k=.035)=>{const f=1-k+k*2*h2(x*.73,z*1.31);return[c[0]*f,c[1]*f,c[2]*f];};
 function capStyle(t,x,z){if(t==='piste')return[C.piste,MAT(0.3,0,2)];if(t==='rock')return[jit(((x*7+z*3)%5===0)?C.rock2:C.rock,x,z,.06),MAT(0.3)];
@@ -1063,8 +1106,16 @@ class RT{
     ch.items.push({type:t,cast:g==='cast',box:t==='box'?1:0,inst:idx.length,sz,vaos:[0,1,2].map(l=>this.mkVAO(t,null,0,l,bi))});}
    this.chunks.push(ch);c.ch=ch;}
   if(trees)this.treeBoards(cells,trees,CH);
-  if(mesh&&mesh.length){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
-   for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:mesh.length/12,tag});}}
+  // the ground in tiles of 24 m, row by row (parts: each one's run of corners and its bounding sphere), so a frame
+  // draws only the tiles in view, the runs of neighbours together
+  if(mesh&&mesh.length){const TS=24,tiles=new Map();
+   for(let i=0;i<mesh.length;i+=36){const k=Math.floor((mesh[i+2]+mesh[i+14]+mesh[i+26])/3/TS)*4096+Math.floor((mesh[i]+mesh[i+12]+mesh[i+24])/3/TS);let t=tiles.get(k);if(!t)tiles.set(k,t=[]);t.push(i);}
+   const out=new Float32Array(mesh.length),parts=[];let n=0;
+   for(const k of[...tiles.keys()].sort((a,b)=>a-b)){const first=n/12,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+    for(const i of tiles.get(k)){for(let j=0;j<36;j++)out[n+j]=mesh[i+j];for(let v=0;v<36;v+=12)for(let a=0;a<3;a++){const x=mesh[i+v+a];if(x<mn[a])mn[a]=x;if(x>mx[a])mx[a]=x;}n+=36;}
+    const c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];parts.push({first,count:n/12-first,c,r:Math.hypot(mx[0]-c[0],mx[1]-c[1],mx[2]-c[2])});}
+   const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);
+   for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:mesh.length/12,tag,parts});}}
  // each square of trees gets its trees as pictures too (a tree's pieces all stand at its x,z: the same square)
  treeBoards(cells,T,CH){const gl=this.gl;if(!this.bbQuad){this.bakeTrees();const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,.42,1,.42,-.32,1,.32,1]),gl.STATIC_DRAW);this.bbQuad=b;}
   const by=new Map();for(let i=0;i<T.length;i+=5){const k=Math.floor(T[i]/CH)+','+Math.floor(T[i+2]/CH);if(!by.has(k))by.set(k,[]);by.get(k).push(T[i],T[i+1],T[i+2],T[i+3],T[i+4]);}
@@ -1098,16 +1149,19 @@ class RT{
  setDynamic(store){this.dynStore=store;}
  // each moving piece by the pixels a metre covers where it is (the same levels as the static squares): pieces too
  // small to see are left out, far ones get the coarser meshes, the farthest lose their studs
- sortDynamic(pos,kpx,bias,smallPx){const gl=this.gl,S=this.stats,store=this.dynStore,B={};S.dyn=[0,0,0];if(!store)return;
+ sortDynamic(pos,kpx,bias,smallPx,P=null,margin=0){const gl=this.gl,S=this.stats,store=this.dynStore,B={};S.dyn=[0,0,0];S.dynOut=0;if(!store)return;
   for(const d of this.dyn){d.inst=0;B[d.group+'|'+d.type+'|'+d.lod]=d;}
   for(const g of['cast','nocast'])for(const t of TYPES){const a=store[g][t],bs=[0,1,2].map(l=>B[g+'|'+t+'|'+l]);
    for(let o=0;o<a.length;o+=21){const ppm=kpx/Math.max(1,Math.hypot(a[o]-pos[0],a[o+1]-pos[1],a[o+2]-pos[2]));
-    if(Math.max(Math.abs(a[o+3]),Math.abs(a[o+4]),Math.abs(a[o+5]))*ppm<smallPx){S.small++;continue;}
+    const big=Math.max(Math.abs(a[o+3]),Math.abs(a[o+4]),Math.abs(a[o+5]));if(big*ppm<smallPx){S.small++;continue;}
+    // (out of view: left out; margin: room for a shadow cast into view)
+    if(P&&!CULL.visible(P,a[o],a[o+1],a[o+2],big+margin)){S.dynOut++;continue;}
     const l=ppm>20*bias?0:ppm>6*bias?1:2,d=bs[l];if(!d){S.small++;continue;}
     if((d.inst+1)*21>d.f.length){const f=new Float32Array(d.f.length*2);f.set(d.f);d.f=f;}
     for(let j=0;j<21;j++)d.f[d.inst*21+j]=a[o+j];d.inst++;S.dyn[l]++;}}
-  for(const d of this.dyn){if(!d.inst)continue;const n=d.inst*21;gl.bindBuffer(gl.ARRAY_BUFFER,d.bi);
-   if(n>d.cap){gl.bufferData(gl.ARRAY_BUFFER,d.f.length*4,gl.DYNAMIC_DRAW);d.cap=d.f.length;}gl.bufferSubData(gl.ARRAY_BUFFER,0,d.f,0,n);}}
+  // (new storage every frame, not written over: the GPU may still be drawing last frame's from it, and an old
+  // iPad's driver then held the page until it was done, so the game's time and the GPU's added up)
+  for(const d of this.dyn){if(!d.inst)continue;gl.bindBuffer(gl.ARRAY_BUFFER,d.bi);gl.bufferData(gl.ARRAY_BUFFER,d.f.subarray(0,d.inst*21),gl.STREAM_DRAW);}}
  tex(w,h,ifmt,fmt,type,filter){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,ifmt,w,h,0,fmt,type,null);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;}
  fbo(ts,depth){const gl=this.gl,f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);ts.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0));
@@ -1140,7 +1194,10 @@ class RT{
     if(!castOnly){S.inst+=n;S.small+=d.inst-n;}if(!n)continue;
     if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,n);}}
   for(const d of this.dyn){if(!d.inst||(castOnly&&(!d.cast||d.type==='stud')))continue;if(!castOnly)S.inst+=d.inst;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(castOnly?d.vaoSh:d.vao);gl.drawElementsInstanced(gl.TRIANGLES,castOnly?d.countSh:d.count,gl.UNSIGNED_SHORT,0,d.inst);}
-  for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);gl.drawArrays(gl.TRIANGLES,0,t.count);}
+  for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);
+   if(!P){gl.drawArrays(gl.TRIANGLES,0,t.count);continue;}
+   let s=-1,e=0;for(const q of t.parts){if(!sphereIn(P,q.c,q.r))continue;if(s>=0&&q.first===e)e+=q.count;else{if(s>=0)gl.drawArrays(gl.TRIANGLES,s,e-s);s=q.first;e=q.first+q.count;}}
+   if(s>=0)gl.drawArrays(gl.TRIANGLES,s,e-s);}
   gl.bindVertexArray(null);}
  // cam:{pos,target,up,fov,near,far} L: look, F: fx {shadowRes,shCenter,shHalf,ao,aoRad,tilt:{y,w,r,amt},depth:{z,range,r,amt},speed,time,fade}
  frame(cam,L,F,IW,IH){const gl=this.gl,OW=this.c.width,OH=this.c.height;this.targets(IW,IH);const R=this.res;
@@ -1149,14 +1206,14 @@ class RT{
   // (ppm: the true pixels a metre covers, for leaving out pieces smaller than F.smallPx pixels; the quality raises that)
   planesOf(VP,this.Pc);const kpx=IH/(2*Math.tan(cam.fov*Math.PI/360)),bias=Math.pow(2,F.lodBias||0);this.stats.chunks=0;this.stats.inst=0;this.stats.small=0;this.stats.boards=0;this.bbQ.length=0;
   for(const ch of this.chunks){const ppm=ch.ppm=kpx/Math.max(1,len(sub(ch.c,cam.pos))-ch.r);ch.lod=ppm>20*bias?0:ppm>6*bias?1:2;}
-  this.sortDynamic(cam.pos,kpx,bias,F.smallPx||0);
+  this.sortDynamic(cam.pos,kpx,bias,F.smallPx||0,this.Pc,F.shadows===false?0.5:10);
   // shadow
   this.shadow(F.shadowRes);const SS=this.shRes;const c=F.shCenter,h=F.shHalf;const lv0=lookAt(add(c,scl(L.sun,150)),c,[0,1,0]);
   const unit=2*h/SS;let q=m4p(lv0,c);const snap=[Math.round(q[0]/unit)*unit-q[0],Math.round(q[1]/unit)*unit-q[1]];
   const lp=ortho(-h+snap[0],h+snap[0],-h+snap[1],h+snap[1],150-90,150+90);const LVP=m4mul(lp,lv0);
   gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.viewport(0,0,SS,SS);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
   // (no shadows: the map stays cleared, so everything is lit)
-  if(F.shadows!==false){planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1),(F.smallPx||0)*2);}gl.disable(gl.POLYGON_OFFSET_FILL);
+  if(F.shadows!==false){planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);gl.enable(gl.CULL_FACE);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1),(F.smallPx||0)*2);gl.disable(gl.CULL_FACE);}gl.disable(gl.POLYGON_OFFSET_FILL);
   // scene: colour, position and normal for ambient occlusion and depth blur; colour alone without them (thin)
   const thin=!F.ao&&!(F.depth&&F.depth.amt>0);
   // straight to the screen when nothing comes after the scene (no bloom, no blur, no speed lines; the canvas its size)
@@ -1171,11 +1228,11 @@ class RT{
   const sd=gb+`#define PCF ${F.shadows===false?-1:F.pcf??2}\n`,lampDefs=F.lampN?sd+`#define LAMPS ${F.lampN}\n`:null;
   let nl=F.lamps&&(L.lampK||0)>0.01?F.lamps.length/4:0;
   const pl=lampDefs?this.soon(VS_SCENE,FS_SCENE,lampDefs):null;if(!pl)nl=0;
-  gl.enable(gl.DEPTH_TEST);p=nl?pl:this.variant(VS_SCENE,FS_SCENE,sd+`#define LAMPS 0\n`);const u=p.u;gl.useProgram(p.p);setSky(u);setGrade(u);
+  gl.enable(gl.DEPTH_TEST);this.lite=direct&&F.shadows===false&&!nl&&!G.noLite;p=nl?pl:this.lite?this.variant(VS_LITE,FS_LITE,sd):this.variant(VS_SCENE,FS_SCENE,sd+`#define LAMPS 0\n`);const u=p.u;gl.useProgram(p.p);setSky(u);setGrade(u);
   if(nl){gl.uniform4fv(u.uLamp,F.lamps);gl.uniform1f(u.uLampK,L.lampK*1.1);}
   gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uLightVP,false,LVP);gl.uniform3fv(u.uCamPos,cam.pos);gl.uniform3fv(u.uCamDir,norm(sub(cam.target,cam.pos)));gl.uniform1i(u.uOrtho,0);
   gl.uniform1f(u.uTexel,1/SS);gl.uniform1f(u.uAmb,L.amb);gl.uniform1f(u.uFog,L.fog||0);gl.uniform3fv(u.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(u.uGlow,L.glow||0);gl.uniform1f(u.uFogStart,L.fogStart||0);gl.uniform1f(u.uGlowBase,L.glowBase??1);
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod,F.smallPx||0);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);gl.enable(gl.CULL_FACE);this.drawAll(u,false,this.Pc,ch=>ch.lod,F.smallPx||0);gl.disable(gl.CULL_FACE);   // (back faces left out: orient(), gput)
   if(this.bbQ.length){const b=this.variant(VS_BB,FS_BB,sd),v=b.u;gl.useProgram(b.p);setSky(v);setGrade(v);
    gl.uniformMatrix4fv(v.uVP,false,VP);gl.uniformMatrix4fv(v.uView,false,view);gl.uniformMatrix4fv(v.uLightVP,false,LVP);gl.uniform3fv(v.uCamPos,cam.pos);gl.uniform3f(v.uBox,TREEW,TREEV[0],TREEV[1]);
    gl.uniform1f(v.uTexel,1/SS);gl.uniform1f(v.uAmb,L.amb);gl.uniform1f(v.uFog,L.fog||0);gl.uniform3fv(v.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(v.uFogStart,L.fogStart||0);gl.uniform1i(v.uShadow,0);
@@ -1830,7 +1887,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   lamps:(G.look.lampK||0)>0.01?pickLamps(cam.k>0.5?cam.pos:cam.target):null,lampN:Q.lamps};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
  // every 60th frame: wait for the GPU to finish it (a one-pixel read), for the frame report's GPU time
- if((G.probeN=(G.probeN||0)+1)%60===0){const gl=rt.gl,px=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);(G.gpuMs||(G.gpuMs=[])).push(performance.now()-t1);}
+ if((G.probeN=(G.probeN||0)+1)%60===0){const gl=rt.gl,px=new Uint8Array(4),tw=performance.now();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);const te=performance.now();(G.gpuMs||(G.gpuMs=[])).push(te-t1);(G.gpuWait||(G.gpuWait=[])).push(te-tw);}   // (gpu: from the start of the drawing, the handing over included; wait: only after it)
  const t2=performance.now();if(HOOKS.after)HOOKS.after(raw,t2-t0,t1-t0,t2-t1);}
 
 // ---------- input ----------
