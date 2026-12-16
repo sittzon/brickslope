@@ -322,7 +322,7 @@ function perf(interval, work, sim = 0, draw = 0) {
   if (P.t < 30000) return;
   const c = $('c'), f = P.frames, r = (v) => (v / f).toFixed(1);
   TELEMETRY.log('perf', `${(f / P.t * 1000).toFixed(1)} fps · work ${r(P.work)} ms (game ${r(P.sim)}, draw ${r(P.draw)}) · slow ${Math.round(P.slow / f * 100)}% · worst ${Math.round(P.worst)} ms`
-    + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
+    + ` · ${rt.stats.inst} pieces, ${rt.stats.boards} far trees` + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
   Object.assign(P, { t: 0, frames: 0, work: 0, sim: 0, draw: 0, slow: 0, worst: 0 });
 }
 // what the governor decides, as it decides it

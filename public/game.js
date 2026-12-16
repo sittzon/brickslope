@@ -45,7 +45,9 @@ const lin=c=>c.map(x=>Math.pow(x,2.2));
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 
 // ---------- scene store ----------
-const SC={cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]},tags:[]};let TGT=SC;
+const mkStore=()=>({cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]}});
+// T: each store's trees, apart from the rest so far ones can be drawn as flat pictures (list: x,y,z,size,colour per tree)
+const SC={...mkStore(),tags:[],T:{...mkStore(),list:[]}};let TGT=SC;
 const MAT=(g=0.55,e=0,s=0)=>[g,e,s];
 // the lamps that light the snow at night: where each light is and how far it reaches (game.js picks the nearest each frame)
 const LAMPS=[];const lit=(p,r=7)=>LAMPS.push([p[0],p[1],p[2],r]);
@@ -500,7 +502,7 @@ const hAt=(x,z)=>surfAt(x,z)+(studded(cellAt(Math.floor(x),Math.floor(z)))?0.12:
 // mesh helpers
 // (the land round the resort and the floating island's cliffs go in layers of their own: ⚙️ World shows one or the other)
 const TM=[],FARM=[],ISLM=[];let TMT=TM;
-const FAR={cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]}},ISLE={cast:{box:[],cyl:[],cone:[],sph:[],stud:[]},nocast:{box:[],cyl:[],cone:[],sph:[],stud:[]}};
+const FAR={...mkStore(),T:{...mkStore(),list:[]}},ISLE={...mkStore(),T:{...mkStore(),list:[]}};
 function tri(a,b,c,col,m){let n=norm(cross(sub(b,a),sub(c,a)));if(n[1]<0)n=scl(n,-1);for(const p of[a,b,c])TMT.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2],m[0],m[1],m[2]);}
 function quad(a,b,c,d,col,m,nrm){for(const[p,q,r]of[[a,b,c],[a,c,d]]){for(const pt of[p,q,r])TMT.push(pt[0],pt[1],pt[2],nrm[0],nrm[1],nrm[2],col[0],col[1],col[2],m[0],m[1],m[2]);}}
 const jit=(c,x,z,k=.035)=>{const f=1-k+k*2*h2(x*.73,z*1.31);return[c[0]*f,c[1]*f,c[2]*f];};
@@ -566,7 +568,11 @@ function buildIsle(){TGT=ISLE;TMT=ISLM;const RH=1.2,B0=-6,rk=(x,z)=>!inFine(x,z)
   const cx=32+ux/f*80*rr,cz=32+uz/f*80*rr,cy=-3-R()*12,s=.8+R()*.9;
   for(let j=0;j<7;j++){const sz=(1.6+R()*2.4)*s;W.sph([cx+(R()-.5)*8*s,cy+(R()-.3)*1.6*s,cz+(R()-.5)*8*s],[sz*1.5,sz,sz*1.4],C.white,MAT(.05,.15),I3,false);}}
  TGT=SC;TMT=TM;}
-const TREES=[];function tree(x,y,z,s=1){TREES.push([x,z,s]);const g=new Grp([x,y,z]);const c=rnd()<.5?C.pine:C.pine2;
+const TREES=[];function tree(x,y,z,s=1){TREES.push([x,z,s]);const v=rnd()<.5?0:1,T=TGT.T,o=TGT;
+ if(T){T.list.push(x,y,z,s,v);TGT=T;}treeParts(new Grp([x,y,z]),s,v);TGT=o;}
+// one tree's pieces (v: which green); the renderer also bakes its far picture from these
+const TREEW=.7,TREEV=[-.6,2.2];
+function treeParts(g,s,v){const c=v?C.pine2:C.pine;
  g.cyl([0,.25*s,0],[.24*s,.5*s,.24*s],C.trunk,MAT(.4));
  g.cone([0,.85*s,0],[1.3*s,.85*s,1.3*s],c,MAT(.55));g.cone([0,1.3*s,0],[1.0*s,.75*s,1.0*s],c,MAT(.55));g.cone([0,1.72*s,0],[.68*s,.62*s,.68*s],c,MAT(.55));
  g.cone([0,1.98*s,0],[.34*s,.32*s,.34*s],C.white,MAT(.4,0,1));
@@ -912,6 +918,53 @@ const TYPES=['box','cyl','cone','sph','stud'];
 // culling: fieldkit/gfx/cull.js's extractPlanes and sphereVisible (app.js hands them over before the game starts)
 const CULL={planes:null,visible:null};
 const planesOf=(m,P)=>CULL.planes(m,P),sphereIn=(P,c,r)=>CULL.visible(P,c[0],c[1],c[2],r);
+// Far trees as flat pictures: one quad per tree, turned to the camera, from a sheet baked once from the real
+// pieces (columns: four heights to look from, rows: the two greens; colour in one texture, the surface's direction
+// across, up and towards the eye in the other), lit by the same sun, sky and fog as the pieces.
+const BB_EL=[0,22,44,66].map(d=>d*Math.PI/180);
+const FS_BAKE=`#version 300 es
+precision highp float;
+in vec3 vW,vN,vL,vH,vC,vM,vR0,vR1,vR2,vV;uniform vec3 uBR,uBU,uBF;
+layout(location=0) out vec4 oA;layout(location=1) out vec4 oN;
+void main(){vec3 N=normalize(vN);oA=vec4(vC,1.);oN=vec4(vec3(dot(N,uBR),dot(N,uBU),dot(N,uBF))*.5+.5,1.);}`;
+const VS_BB=`#version 300 es
+precision highp float;
+layout(location=0) in vec2 aQ;layout(location=1) in vec4 iT;layout(location=2) in float iV;
+uniform mat4 uVP,uView;uniform vec3 uCamPos;uniform vec3 uBox;
+out vec3 vW,vR,vU,vF,vV;out vec2 vUV;
+void main(){vec3 b=iT.xyz;float s=iT.w;vec3 d=uCamPos-b;float h=length(d.xz);vec3 F=normalize(d);
+ vec3 R=h>1e-4?vec3(d.z,0.,-d.x)/h:vec3(1.,0.,0.);vec3 U=cross(F,R);
+ float e=asin(clamp(F.y,0.,1.));float k=clamp(floor(e/${(22*Math.PI/180).toFixed(5)}+.5),0.,3.);
+ vec3 w=b+R*(aQ.x*uBox.x*s)+U*(mix(uBox.y,uBox.z,aQ.y)*s);
+ vUV=vec2((k+aQ.x*.5+.5)*.25,(iV+aQ.y)*.5);vR=R;vU=U;vF=F;vW=w;vV=(uView*vec4(w,1)).xyz;gl_Position=uVP*vec4(w,1);}`;
+const FS_BB=`#version 300 es
+#ifndef PCF
+#define PCF 2
+#endif
+#ifndef GBUF
+#define GBUF 3
+#endif
+precision highp float;precision highp sampler2DShadow;
+in vec3 vW,vR,vU,vF,vV;in vec2 vUV;
+uniform sampler2D uAlb,uNrm;uniform sampler2DShadow uShadow;uniform mat4 uLightVP,uView;uniform float uTexel,uAmb,uFog,uFogStart;uniform vec3 uCamPos,uFogCol;
+layout(location=0) out vec4 oCol;
+#if GBUF==3
+layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
+#endif
+${SKYFN}
+void main(){vec4 a=texture(uAlb,vUV);if(a.a<.5)discard;vec3 n=texture(uNrm,vUV).xyz*2.-1.;vec3 N=normalize(n.x*vR+n.y*vU+n.z*vF);
+ vec3 alb=pow(a.rgb,vec3(2.2));float ndl=max(dot(N,uSun),0.);float sh=1.;
+#if PCF>=0
+ if(ndl>0.){vec4 lp=uLightVP*vec4(vW+N*0.06,1.);vec3 p=lp.xyz/lp.w*.5+.5;if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.&&p.z<1.)sh=texture(uShadow,vec3(p.xy,p.z-0.0015));}
+#endif
+ vec3 hemi=mix(uGround,uSkyTop,N.y*.5+.5);float wrap=max((dot(N,uSun)+0.25)/1.25,0.);
+ vec3 col=alb*hemi*uAmb+alb*uSunCol*mix(ndl,wrap,0.25)*sh;
+ if(uFog>0.){float d=max(length(vW-uCamPos)-uFogStart,0.);col=mix(col,uFogCol,1.-exp(-d*uFog));}
+ oCol=vec4(col,1.);
+#if GBUF==3
+ oPos=vec4(vV,1.);oNor=vec4(normalize(mat3(uView)*N),1.);
+#endif
+}`;
 class RT{
  constructor(canvas){this.c=canvas;const gl=this.gl=canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance'});
   if(!gl)throw new Error('This browser has no WebGL2 support.');
@@ -941,7 +994,7 @@ class RT{
   for(const t of TYPES)this.M[t]=M[t].map(m=>{const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
    const bn=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.N),gl.STATIC_DRAW);
    const be=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,be);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.I),gl.STATIC_DRAW);return{bp,bn,be,count:m.I.length};});
-  this.chunks=[];this.terrs=[];this.hide=new Set();this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0,small:0,dyn:[0,0,0]};
+  this.chunks=[];this.terrs=[];this.hide=new Set();this.dyn=[];this.Pc=new Float32Array(24);this.Pl=new Float32Array(24);this.stats={chunks:0,inst:0,small:0,boards:0,dyn:[0,0,0]};this.bbQ=[];
   // moving things: per kind, one instance buffer for each level of detail (vaoSh: the next coarser mesh, for the shadow map)
   for(const g of['cast','nocast'])for(const t of TYPES)for(const l of[0,1,2]){if(l===2&&t==='stud')continue;const d=this.mkVAO(t,null,gl.DYNAMIC_DRAW,l);const sv=this.mkVAO(t,null,0,Math.min(2,l+1),d.bi);d.vaoSh=sv.vao;d.countSh=sv.count;
    Object.assign(d,{cast:g==='cast',type:t,group:g,lod:l,inst:0,cap:0,f:new Float32Array(21*64)});this.dyn.push(d);}
@@ -956,7 +1009,8 @@ class RT{
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.be);gl.bindVertexArray(null);return{vao,bi,count:m.count,box:t==='box'?1:0,inst:data?data.length/21:0};}
  // The static scene in 32 m squares: each gets its own instance buffers and bounds, so a frame draws only the squares
  // in view (and, for the shadow map, the ones in the light's box), each at the detail its size on screen calls for.
- setStatic(store,mesh,tag=null){const gl=this.gl,CH=32,cells=new Map();
+ // trees: the store's tree list, for squares of trees (CH 16) that draw as flat pictures when far
+ setStatic(store,mesh,tag=null,trees=null,CH=32){const gl=this.gl,cells=new Map();
   for(const g of['cast','nocast'])for(const t of TYPES){const d=store[g][t];for(let o=0;o<d.length;o+=21){const key=Math.floor(d[o]/CH)+','+Math.floor(d[o+2]/CH);
    let c=cells.get(key);if(!c){c={lists:{},min:[1e9,1e9,1e9],max:[-1e9,-1e9,-1e9]};cells.set(key,c);}(c.lists[g+'|'+t]||(c.lists[g+'|'+t]=[])).push(o);
    const r=0.5*Math.hypot(d[o+3],d[o+4],d[o+5]);for(let i=0;i<3;i++){c.min[i]=Math.min(c.min[i],d[o+i]-r);c.max[i]=Math.max(c.max[i],d[o+i]+r);}}}
@@ -966,9 +1020,39 @@ class RT{
     const idx=c.lists[key].sort((a,b)=>big(b)-big(a)),f=new Float32Array(idx.length*21),sz=new Float32Array(idx.length);idx.forEach((o,i)=>{sz[i]=big(o);for(let j=0;j<21;j++)f[i*21+j]=src[o+j];});
     const bi=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bi);gl.bufferData(gl.ARRAY_BUFFER,f,gl.STATIC_DRAW);
     ch.items.push({type:t,cast:g==='cast',box:t==='box'?1:0,inst:idx.length,sz,vaos:[0,1,2].map(l=>this.mkVAO(t,null,0,l,bi))});}
-   this.chunks.push(ch);}
+   this.chunks.push(ch);c.ch=ch;}
+  if(trees)this.treeBoards(cells,trees,CH);
   if(mesh&&mesh.length){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
    for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:mesh.length/12,tag});}}
+ // each square of trees gets its trees as pictures too (a tree's pieces all stand at its x,z: the same square)
+ treeBoards(cells,T,CH){const gl=this.gl;if(!this.bbQuad){this.bakeTrees();const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,1,1,1]),gl.STATIC_DRAW);this.bbQuad=b;}
+  const by=new Map();for(let i=0;i<T.length;i+=5){const k=Math.floor(T[i]/CH)+','+Math.floor(T[i+2]/CH);if(!by.has(k))by.set(k,[]);by.get(k).push(T[i],T[i+1],T[i+2],T[i+3],T[i+4]);}
+  for(const[k,a]of by){const c=cells.get(k);if(!c||!c.ch)continue;const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+   gl.bindBuffer(gl.ARRAY_BUFFER,this.bbQuad);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.STATIC_DRAW);
+   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,20,0);gl.vertexAttribDivisor(1,1);
+   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,20,16);gl.vertexAttribDivisor(2,1);
+   for(let l=3;l<9;l++)gl.disableVertexAttribArray(l);gl.bindVertexArray(null);c.ch.bb={vao,n:a.length/5};}}
+ // the sheet of tree pictures: each green from each height, drawn from the real pieces with an orthographic camera
+ bakeTrees(){const gl=this.gl,TW=64,TH=128,NW=BB_EL.length*TW,NH=2*TH;
+  const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,NW,NH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);return t;};
+  const A=mk(),Nm=mk(),db=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,db);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,NW,NH);
+  const f=this.fbo([A,Nm],db);gl.viewport(0,0,NW,NH);
+  // (the empty parts in the trees' own green and a facing normal, so the smaller mip levels fade to the right colour)
+  gl.clearBufferfv(gl.COLOR,0,[...C.pine,0]);gl.clearBufferfv(gl.COLOR,1,[.5,.5,1,0]);gl.clear(gl.DEPTH_BUFFER_BIT);
+  const p=this.variant(VS_SCENE,FS_BAKE,'');gl.useProgram(p.p);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+  const made=[];
+  for(let v=0;v<2;v++){const st=mkStore(),o=TGT;TGT=st;treeParts(new Grp([0,0,0]),1,v);TGT=o;
+   const parts=[];for(const g of['cast','nocast'])for(const t of TYPES){const d=st[g][t];if(d.length){const m=this.mkVAO(t,d,gl.STATIC_DRAW,0);parts.push(m);made.push(m);}}
+   BB_EL.forEach((e,k)=>{const F=[0,Math.sin(e),Math.cos(e)],R=[1,0,0],U=cross(F,R);
+    const VP=m4mul(ortho(-TREEW,TREEW,TREEV[0],TREEV[1],0.1,20),lookAt(scl(F,10),[0,0,0],[0,1,0]));
+    gl.viewport(k*TW,v*TH,TW,TH);gl.uniformMatrix4fv(p.u.uVP,false,VP);gl.uniformMatrix4fv(p.u.uView,false,VP);gl.uniform3fv(p.u.uBR,R);gl.uniform3fv(p.u.uBU,U);gl.uniform3fv(p.u.uBF,F);
+    for(const m of parts){gl.bindVertexArray(m.vao);gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,m.inst);}});}
+  gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);gl.deleteRenderbuffer(db);for(const m of made){gl.deleteVertexArray(m.vao);gl.deleteBuffer(m.bi);}
+  for(const t of[A,Nm]){gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);gl.generateMipmap(gl.TEXTURE_2D);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
+  this.bbTex=[A,Nm];}
  // this frame's moving things; frame() sorts them by detail once it knows the camera
  setDynamic(store){this.dynStore=store;}
  // each moving piece by the pixels a metre covers where it is (the same levels as the static squares): pieces too
@@ -1008,6 +1092,8 @@ class RT{
  // px: the fewest pixels a piece must cover to be drawn (a square's pieces are largest first: draw the leading run)
  drawAll(u,castOnly,P,lod,px=0){const gl=this.gl,S=this.stats;
   for(const ch of this.chunks){if(ch.tag&&this.hide.has(ch.tag))continue;if(P&&!sphereIn(P,ch.c,ch.r))continue;const l=lod?lod(ch):0;if(!castOnly)S.chunks++;const min=px/ch.ppm;
+   // (far trees: as pictures, after the pieces; the shadow map keeps the pieces)
+   if(ch.bb&&!castOnly&&l>=2){if(u){this.bbQ.push(ch);S.boards+=ch.bb.n;}continue;}
    for(const d of ch.items){if(castOnly&&(!d.cast||d.type==='stud'))continue;if(l>=2&&d.type==='stud')continue;const v=d.vaos[l];
     let n=d.inst;if(min>0&&d.sz[n-1]<min){let a=0,b=n;while(a<b){const m=(a+b)>>1;if(d.sz[m]>=min)a=m+1;else b=m;}n=a;}
     if(!castOnly){S.inst+=n;S.small+=d.inst-n;}if(!n)continue;
@@ -1020,7 +1106,7 @@ class RT{
   const view=lookAt(cam.pos,cam.target,cam.up||[0,1,0]),proj=persp(cam.fov*Math.PI/180,OW/OH,cam.near,cam.far);const VP=m4mul(proj,view),inv=m4inv(VP);this.VP=VP;
   // each square's detail from how many pixels a metre covers there (a higher bias: lower detail sooner)
   // (ppm: the true pixels a metre covers, for leaving out pieces smaller than F.smallPx pixels; the quality raises that)
-  planesOf(VP,this.Pc);const kpx=IH/(2*Math.tan(cam.fov*Math.PI/360)),bias=Math.pow(2,F.lodBias||0);this.stats.chunks=0;this.stats.inst=0;this.stats.small=0;
+  planesOf(VP,this.Pc);const kpx=IH/(2*Math.tan(cam.fov*Math.PI/360)),bias=Math.pow(2,F.lodBias||0);this.stats.chunks=0;this.stats.inst=0;this.stats.small=0;this.stats.boards=0;this.bbQ.length=0;
   for(const ch of this.chunks){const ppm=ch.ppm=kpx/Math.max(1,len(sub(ch.c,cam.pos))-ch.r);ch.lod=ppm>20*bias?0:ppm>6*bias?1:2;}
   this.sortDynamic(cam.pos,kpx,bias,F.smallPx||0);
   // shadow
@@ -1044,7 +1130,13 @@ class RT{
   if(nl){gl.uniform4fv(u.uLamp,F.lamps);gl.uniform1f(u.uLampK,L.lampK*1.1);}
   gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uLightVP,false,LVP);gl.uniform3fv(u.uCamPos,cam.pos);gl.uniform3fv(u.uCamDir,norm(sub(cam.target,cam.pos)));gl.uniform1i(u.uOrtho,0);
   gl.uniform1f(u.uTexel,1/SS);gl.uniform1f(u.uAmb,L.amb);gl.uniform1f(u.uFog,L.fog||0);gl.uniform3fv(u.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(u.uGlow,L.glow||0);gl.uniform1f(u.uFogStart,L.fogStart||0);gl.uniform1f(u.uGlowBase,L.glowBase??1);
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod,F.smallPx||0);gl.disable(gl.DEPTH_TEST);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod,F.smallPx||0);
+  if(this.bbQ.length){const b=this.variant(VS_BB,FS_BB,sd),v=b.u;gl.useProgram(b.p);setSky(v);
+   gl.uniformMatrix4fv(v.uVP,false,VP);gl.uniformMatrix4fv(v.uView,false,view);gl.uniformMatrix4fv(v.uLightVP,false,LVP);gl.uniform3fv(v.uCamPos,cam.pos);gl.uniform3f(v.uBox,TREEW,TREEV[0],TREEV[1]);
+   gl.uniform1f(v.uTexel,1/SS);gl.uniform1f(v.uAmb,L.amb);gl.uniform1f(v.uFog,L.fog||0);gl.uniform3fv(v.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(v.uFogStart,L.fogStart||0);gl.uniform1i(v.uShadow,0);
+   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.bbTex[0]);gl.uniform1i(v.uAlb,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.bbTex[1]);gl.uniform1i(v.uNrm,2);
+   for(const ch of this.bbQ){gl.bindVertexArray(ch.bb.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,ch.bb.n);}gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);}
+  gl.disable(gl.DEPTH_TEST);
   const pass=(p,f,w,h,srcs,set)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.useProgram(p.p);srcs.forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(p.u[n],i);});gl.uniform2f(p.u.uRes,w,h);set&&set(p.u);gl.drawArrays(gl.TRIANGLES,0,3);};
   if(F.ao)pass(this.P.ao,R.fAO,R.AW,R.AH,[['uPos',R.pos],['uNor',R.nor]],u=>{gl.uniform3fv(u.uK,this.K);gl.uniformMatrix4fv(u.uProj,false,proj);gl.uniform1f(u.uRad,F.aoRad);});
   // (without ambient occlusion there is nothing to put on the colour: the passes after read it as it is)
@@ -1128,7 +1220,7 @@ function polyAt(Q,d){let i=1;while(i<Q.c.length-1&&Q.c[i]<d)i++;const u=clamp((d
 function setup(){
  TELEMETRY.mark('app.js to the load event');
  buildWorld({game:true,golden:true});TELEMETRY.mark('world built');
- rt=new RT($('c'));TELEMETRY.mark('renderer');rt.setStatic(SC,TM);rt.setStatic(FAR,FARM,'far');rt.setStatic(ISLE,ISLM,'isle');TELEMETRY.mark('world to the GPU');for(const S of[SC,FAR,ISLE])for(const k of['cast','nocast'])for(const t of TYPES)S[k][t]=[];TM.length=FARM.length=ISLM.length=0;
+ rt=new RT($('c'));TELEMETRY.mark('renderer');rt.setStatic(SC,TM);rt.setStatic(FAR,FARM,'far');rt.setStatic(ISLE,ISLM,'isle');for(const[S,tag]of[[SC,null],[FAR,'far'],[ISLE,'isle']])rt.setStatic(S.T,null,tag,S.T.list,16);TELEMETRY.mark('world to the GPU');for(const S of[SC,FAR,ISLE,SC.T,FAR.T,ISLE.T])for(const k of['cast','nocast'])for(const t of TYPES)S[k][t]=[];for(const S of[SC,FAR,ISLE])S.T.list=[];TM.length=FARM.length=ISLM.length=0;
  const lifts=LIFTL.map((L,li)=>{const yawL=Math.atan2(L.dir[0],L.dir[2]);
   const T=L.T;const up=polyMk(L.pts.map(p=>add(p,scl(L.perp,T.off)))),dn=polyMk(L.pts.map(p=>add(p,scl(L.perp,-T.off))).reverse());const loop=up.len+dn.len;
   const nCh=Math.floor(loop/T.gap);const chairs=[];for(let i=0;i<nCh;i++)chairs.push({s:i*loop/nCh,base:i*loop/nCh,riders:[],li,ci:i});
@@ -1771,7 +1863,7 @@ function friendLabels(){const F=NET.friends();if(!F.length||G.mode==='enter')ret
 function labsDone(){for(let i=labN;i<LABS.length;i++)if(!LABS[i].hidden)LABS[i].hidden=true;labN=0;}
 function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(G.clock%60);
  if(hudT%10===0){const cnt={ski:0,lift:0,lodge:0,queue:0,fallen:0};for(const g of G.guests){if(g.state==='ski'||g.state==='player')cnt.ski++;else if(g.state==='lift')cnt.lift++;else if(g.state==='inside'||g.state==='toLodge')cnt.lodge++;else if(g.state==='queue')cnt.queue++;else if(g.state==='fallen')cnt.fallen++;}
-  $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k −${Math.round(rt.stats.small/1000)}k`;
+  $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k −${Math.round(rt.stats.small/1000)}k 🌲${rt.stats.boards}`;
   if(G.cardG&&!$('card').hidden){$('cardAct').textContent=activity(G.cardG);$('cardWant').textContent=wantsText(G.cardG);}if(G.cardO&&!$('card').hidden)$('cardAct').textContent=G.cardO.status();timeButton();}
  // fallen labels
  if(G.mode!=='enter'){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab',`🆘 ${g.name}`,s);}}
