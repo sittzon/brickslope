@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_land",
+  "original_idea": "We need to improve sound effects and music (Brickslope: skis landing after a jump)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, skis landing on packed snow after a small jump, single soft impact, quick crunchy thump then a short scrape of skis settling, dry cold snow, crisp crunch, soft low thud, outdoors on a mountain, close-up, dry.",
+  "sound_fields": {
+    "source": "skis landing on packed snow after a small jump",
+    "action": "single soft impact, quick crunchy thump then a short scrape of skis settling",
+    "material": "dry cold snow, crisp crunch, soft low thud",
+    "space": "outdoors on a mountain, close-up, dry"
+  },
+  "bpm": null,
+  "seconds": 1.5,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 5103,
+  "candidate": 4,
+  "file": "bs_land_v4.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:01:06",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -6.9,
+  "raw_peak_dbfs": -6.9,
+  "ceiling_gain_db": 0.0
+}

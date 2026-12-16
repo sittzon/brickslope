@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_rotor",
+  "original_idea": "We need to improve sound effects and music (Brickslope: rescue helicopter)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a small rescue helicopter, rotor blades thumping steadily as it flies past, rising then falling away, rhythmic blade chop, turbine whine underneath, outdoors over snowy mountains, medium distance.",
+  "sound_fields": {
+    "source": "a small rescue helicopter",
+    "action": "rotor blades thumping steadily as it flies past, rising then falling away",
+    "material": "rhythmic blade chop, turbine whine underneath",
+    "space": "outdoors over snowy mountains, medium distance"
+  },
+  "bpm": null,
+  "seconds": 2.5,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 6002,
+  "candidate": 3,
+  "file": "bs_rotor_v3.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:03:54",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -16.23,
+  "raw_peak_dbfs": -16.23,
+  "ceiling_gain_db": 0.0
+}

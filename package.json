@@ -10,6 +10,7 @@
     "start": "node server.js",
     "dev": "DEV=1 node server.js",
     "icons": "node scripts/make-icons.js",
+    "sounds": "node scripts/sound/import.js",
     "test": "node --test test/*.test.js"
   }
 }

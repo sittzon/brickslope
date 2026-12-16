@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_gate",
+  "original_idea": "We need to improve sound effects and music (Brickslope: lift gate)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, ski lift turnstile gate, single mechanical clack as the gate arm swings open and latches, steel and plastic turnstile, bright metallic click, short ring, outdoors, close-up, dry.",
+  "sound_fields": {
+    "source": "ski lift turnstile gate",
+    "action": "single mechanical clack as the gate arm swings open and latches",
+    "material": "steel and plastic turnstile, bright metallic click, short ring",
+    "space": "outdoors, close-up, dry"
+  },
+  "bpm": null,
+  "seconds": 1.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 5503,
+  "candidate": 4,
+  "file": "bs_gate_v4.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:02:08",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -1.0,
+  "raw_peak_dbfs": 1.01,
+  "ceiling_gain_db": -2.01
+}

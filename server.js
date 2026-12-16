@@ -44,7 +44,8 @@ export function createGameServer({ port = 8080, host = '0.0.0.0', dev = false, t
     mounts: [...ENGINE_PARTS.map((d) => [`/fieldkit/${d}/`, join(ENGINE, d)]), ['/shared/', join(HERE, 'shared')], ['/', join(HERE, 'public')]],
     dev, log, headers: SECURITY_HEADERS,
     // (the worker keeps each page with its headers: a new policy makes a new version, or installed copies keep the old)
-    sw: { name: 'brickslope', bypass: ['/healthz', '/api', '/ws'], salt: CSP('host') + JSON.stringify(SECURITY_HEADERS) },
+    // (the sound files are lazy: each device downloads and keeps only the format it plays, .ogg or .m4a, on first use)
+    sw: { name: 'brickslope', bypass: ['/healthz', '/api', '/ws'], lazy: ['/sounds/'], salt: CSP('host') + JSON.stringify(SECURITY_HEADERS) },
   });
   const build = buildInfo(HERE);
   const server = http.createServer((req, res) => {

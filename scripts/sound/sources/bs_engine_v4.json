@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_engine",
+  "original_idea": "We need to improve sound effects and music (Brickslope: snowcat starting up)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a diesel snowcat snow groomer, engine cranks and starts, revs once, then a steady low rumble with tracks squeaking as it drives off, chunky diesel engine, low rumble, metal track clatter on snow, outdoors on a ski slope, medium distance, dry.",
+  "sound_fields": {
+    "source": "a diesel snowcat snow groomer",
+    "action": "engine cranks and starts, revs once, then a steady low rumble with tracks squeaking as it drives off",
+    "material": "chunky diesel engine, low rumble, metal track clatter on snow",
+    "space": "outdoors on a ski slope, medium distance, dry"
+  },
+  "bpm": null,
+  "seconds": 3.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 5903,
+  "candidate": 4,
+  "file": "bs_engine_v4.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:03:26",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -8.02,
+  "raw_peak_dbfs": -8.02,
+  "ceiling_gain_db": 0.0
+}

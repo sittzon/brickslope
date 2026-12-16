@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_owl",
+  "original_idea": "We need to improve sound effects and music (Brickslope: owl at nightfall)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a tawny owl at night, a gentle hoo, a short pause, then a longer wavering hoo-hoo, soft round hooting, calm, snowy pine forest at night, distant, quiet with soft echo.",
+  "sound_fields": {
+    "source": "a tawny owl at night",
+    "action": "a gentle hoo, a short pause, then a longer wavering hoo-hoo",
+    "material": "soft round hooting, calm",
+    "space": "snowy pine forest at night, distant, quiet with soft echo"
+  },
+  "bpm": null,
+  "seconds": 3.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 6600,
+  "candidate": 1,
+  "file": "bs_owl_v1.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:05:52",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -9.39,
+  "raw_peak_dbfs": -9.39,
+  "ceiling_gain_db": 0.0
+}

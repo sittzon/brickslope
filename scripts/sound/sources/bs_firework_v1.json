@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_firework",
+  "original_idea": "We need to improve sound effects and music (Brickslope: firework bursting)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a festive firework rocket bursting in the night sky, one round pop burst followed by a sparkly crackle that fizzles out, bright crackling sparks, soft boom, not too loud, outdoors, far over a snowy valley, gentle echo.",
+  "sound_fields": {
+    "source": "a festive firework rocket bursting in the night sky",
+    "action": "one round pop burst followed by a sparkly crackle that fizzles out",
+    "material": "bright crackling sparks, soft boom, not too loud",
+    "space": "outdoors, far over a snowy valley, gentle echo"
+  },
+  "bpm": null,
+  "seconds": 3.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 6400,
+  "candidate": 1,
+  "file": "bs_firework_v1.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:05:21",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -3.17,
+  "raw_peak_dbfs": -3.17,
+  "ceiling_gain_db": 0.0
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_carve",
+  "original_idea": "We need to improve sound effects and music (Brickslope: snow under the skis, a loop)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, skis gliding and carving on groomed snow, continuous steady swooshing glide, even and smooth with no impacts, crisp corduroy snow, soft hiss and crunch of ski edges, outdoors, close-up, dry, no wind.",
+  "sound_fields": {
+    "source": "skis gliding and carving on groomed snow",
+    "action": "continuous steady swooshing glide, even and smooth with no impacts",
+    "material": "crisp corduroy snow, soft hiss and crunch of ski edges",
+    "space": "outdoors, close-up, dry, no wind"
+  },
+  "bpm": null,
+  "seconds": 8.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 3,
+  "seed": 6800,
+  "candidate": 1,
+  "file": "bs_carve_v1.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:06:45",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -4.74,
+  "raw_peak_dbfs": -4.74,
+  "ceiling_gain_db": 0.0
+}

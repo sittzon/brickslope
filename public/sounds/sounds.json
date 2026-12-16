@@ -1,0 +1,240 @@
+{
+  "about": "Sound files layered over the synthesised sounds in public/app.js (fieldkit/audio/samples.js reads this). Mono, 48 kHz, levelled by scripts/sound/import.js; prompts and seeds are kept in scripts/sound/sources/.",
+  "generator": "Stable Audio 3 medium via Audio Studio MCP (local)",
+  "licence": "Stability AI Community License: free commercial use below US$1M annual revenue",
+  "formats": [
+    "ogg",
+    "m4a"
+  ],
+  "sounds": {
+    "land": {
+      "files": [
+        "land_1",
+        "land_2",
+        "land_3",
+        "land_4"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "crash": {
+      "files": [
+        "crash_1",
+        "crash_2",
+        "crash_3",
+        "crash_4"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "throw": {
+      "files": [
+        "throw_1",
+        "throw_2",
+        "throw_3"
+      ],
+      "gain": 0.35,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "splat": {
+      "files": [
+        "splat_1",
+        "splat_2",
+        "splat_3",
+        "splat_4"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "gate": {
+      "files": [
+        "gate_1",
+        "gate_2",
+        "gate_3",
+        "gate_4"
+      ],
+      "gain": 1.4,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "bark": {
+      "files": [
+        "bark_1",
+        "bark_2",
+        "bark_3",
+        "bark_4"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "toot": {
+      "files": [
+        "toot_1",
+        "toot_2",
+        "toot_3",
+        "toot_4"
+      ],
+      "gain": 0.51,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "honk": {
+      "files": [
+        "honk_1",
+        "honk_2",
+        "honk_3",
+        "honk_4"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "engine": {
+      "files": [
+        "engine_1",
+        "engine_2",
+        "engine_3",
+        "engine_4"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "rotor": {
+      "files": [
+        "rotor_1",
+        "rotor_2",
+        "rotor_3"
+      ],
+      "gain": 0.33,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "dig": {
+      "files": [
+        "dig_1",
+        "dig_2",
+        "dig_3",
+        "dig_4"
+      ],
+      "gain": 0.55,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "boing": {
+      "files": [
+        "boing_1",
+        "boing_2",
+        "boing_3",
+        "boing_4"
+      ],
+      "gain": 0.8,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "plop": {
+      "files": [
+        "plop_1",
+        "plop_2",
+        "plop_3",
+        "plop_4"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "firework": {
+      "files": [
+        "firework_1",
+        "firework_2",
+        "firework_3",
+        "firework_4"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "launch": {
+      "files": [
+        "launch_1",
+        "launch_2",
+        "launch_3",
+        "launch_4"
+      ],
+      "gain": 0.47,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "avalanche": {
+      "files": [
+        "avalanche_1",
+        "avalanche_2",
+        "avalanche_3"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "charge": {
+      "files": [
+        "charge_1",
+        "charge_2",
+        "charge_3",
+        "charge_4"
+      ],
+      "gain": 1.2,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "owl": {
+      "files": [
+        "owl_1",
+        "owl_2",
+        "owl_3"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "birds": {
+      "files": [
+        "birds_1",
+        "birds_2",
+        "birds_3"
+      ],
+      "gain": 0.8,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "reindeer": {
+      "files": [
+        "reindeer_1",
+        "reindeer_2",
+        "reindeer_3",
+        "reindeer_4"
+      ],
+      "gain": 0.8,
+      "rate": 0.04,
+      "spread": 0.1
+    },
+    "glide": {
+      "files": [
+        "glide_1",
+        "glide_2"
+      ],
+      "gain": 1,
+      "rate": 0.04,
+      "spread": 0.1,
+      "loop": true,
+      "samples": [
+        96000,
+        100800
+      ]
+    }
+  }
+}

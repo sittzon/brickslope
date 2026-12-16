@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_charge",
+  "original_idea": "We need to improve sound effects and music (Brickslope: avalanche control charge)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, an avalanche control charge on a far mountain ridge, one deep muffled boom, then a long rolling echo off the peaks, soft heavy thump, low rumble, no sharp crack, outdoors, far away in the mountains, wide reverberant valley.",
+  "sound_fields": {
+    "source": "an avalanche control charge on a far mountain ridge",
+    "action": "one deep muffled boom, then a long rolling echo off the peaks",
+    "material": "soft heavy thump, low rumble, no sharp crack",
+    "space": "outdoors, far away in the mountains, wide reverberant valley"
+  },
+  "bpm": null,
+  "seconds": 3.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 7102,
+  "candidate": 3,
+  "file": "bs_charge_v3.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:07:48",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -1.0,
+  "raw_peak_dbfs": -0.24,
+  "ceiling_gain_db": -0.76
+}

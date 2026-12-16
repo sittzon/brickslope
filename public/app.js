@@ -2,6 +2,7 @@
 // game.js is a classic script; its globals (G, HOOKS, enter, leave, doAction, ...) are visible from this module.
 import { registerWorker, installPrompt } from '/fieldkit/client/pwa.js';
 import { AudioCore } from '/fieldkit/audio/core.js';
+import { SampleBank } from '/fieldkit/audio/samples.js';
 import { InputDevices } from '/fieldkit/input/devices.js';
 import { clamp } from '/fieldkit/core/math.js';
 import { QualityGovernor, deviceProfile, policyFor } from '/fieldkit/quality/index.js';
@@ -58,33 +59,47 @@ HOOKS.starTotal = () => starBase + (G ? G.stars : 0);
 HOOKS.showStars = () => showStars(left(starBase + (G ? G.stars : 0)));
 
 // ---------- sound ----------
+// Synthesised sounds with recorded ones over them, as in gridline: public/sounds/sounds.json lists generated sound
+// files (scripts/sound/import.js makes them, the prompts and seeds are in scripts/sound/sources/). A sound whose file is
+// there plays the file (one of its takes at random, a little pitch and level spread); until the files have downloaded
+// and decoded, or if they never do, the synthesised version plays instead. ?samples=0 plays the synth alone, to compare.
+const bank = new SampleBank();
+bank.off = new URLSearchParams(location.search).get('samples') === '0';
+bank.load('/sounds/sounds.json');
 class SkiAudio extends AudioCore {
   ready() { this.hiss = null; }
+  // play the recorded `id` into chain c (gain times the manifest's); false: not there, so the caller synthesises it
+  _rec(c, id, gain = 1, opts = {}) { return this._sample(c.out, c.when, id, { gain, ...opts }); }
   chime(pos) {   // helped a guest up
     const c = this._chain(pos, 0.5); if (!c) return;
     [659, 784, 1047].forEach((f, i) => this._tone(c.out, c.when + i * 0.09, 0.5, f, f, 0.35, 'triangle'));
   }
   thud(pos) {    // crash
     const c = this._chain(pos, 0.9); if (!c) return;
+    if (this._rec(c, 'crash')) return;
     this._noise(c.out, c.when, 0.35, { type: 'lowpass', freq: 500, sweepTo: 120, gain: 0.9, buffer: this.brown });
     this._noise(c.out, c.when, 0.25, { type: 'bandpass', freq: 3000, q: 0.6, gain: 0.25 });
   }
   clack(pos) {   // lift gate
     const c = this._chain(pos, 0.5); if (!c) return;
+    if (this._rec(c, 'gate')) return;
     this._metal(c.out, c.when, [420, 1130, 1790], 0.25, 0.3);
   }
   rumble(pos) {  // an avalanche: a long low roar, far off
     const c = this._chain(null, 1.0, 400, 0.6); if (!c) return;
+    if (this._rec(c, 'avalanche')) return;
     this._noise(c.out, c.when, 7, { type: 'lowpass', freq: 260, sweepTo: 90, gain: 1, attack: 1.2, decay: 7, buffer: this.brown });
     this._noise(c.out, c.when + 0.3, 5, { type: 'bandpass', freq: 900, q: 0.4, gain: 0.25, attack: 1, decay: 5 });
   }
   boom(pos) {    // a control charge
     const c = this._chain(pos, 1.0, 400, 1); if (!c) return;
+    if (this._rec(c, 'charge')) return;
     this._noise(c.out, c.when, 1.2, { type: 'lowpass', freq: 700, sweepTo: 60, gain: 1, buffer: this.brown });
     this._tone(c.out, c.when, 0.5, 90, 35, 0.6);
   }
   dig(pos) {     // shovel in snow
     const c = this._chain(pos, 0.6); if (!c) return;
+    if (this._rec(c, 'dig')) return;
     for (let i = 0; i < 3; i++) this._noise(c.out, c.when + i * 0.18, 0.14, { type: 'bandpass', freq: 1800, q: 0.9, gain: 0.5 });
   }
   ping() {       // a new mission
@@ -98,6 +113,7 @@ class SkiAudio extends AudioCore {
   }
   boing(pos) {   // bumped into something soft
     const c = this._chain(pos, 0.5); if (!c) return;
+    if (this._rec(c, 'boing')) return;
     this._tone(c.out, c.when, 0.32, 520, 150, 0.4, 'sine'); this._tone(c.out, c.when + 0.08, 0.3, 380, 200, 0.2, 'triangle');
     this._noise(c.out, c.when, 0.25, { type: 'lowpass', freq: 1400, sweepTo: 300, gain: 0.3 });
   }
@@ -108,18 +124,22 @@ class SkiAudio extends AudioCore {
   }
   land(pos) {    // back on the snow
     const c = this._chain(pos, 0.6); if (!c) return;
+    if (this._rec(c, 'land')) return;
     this._noise(c.out, c.when, 0.3, { type: 'lowpass', freq: 1100, sweepTo: 160, gain: 0.7, buffer: this.brown });
   }
   plop(pos) {    // a toy put down, a hat put on
     const c = this._chain(pos, 0.5); if (!c) return;
+    if (this._rec(c, 'plop')) return;
     this._tone(c.out, c.when, 0.14, 660, 220, 0.35, 'sine'); this._tone(c.out, c.when + 0.09, 0.2, 990, 990, 0.2, 'triangle');
   }
   whoosh(pos) {  // a snowball thrown
     const c = this._chain(pos, 0.3); if (!c) return;
+    if (this._rec(c, 'throw')) return;
     this._noise(c.out, c.when, 0.2, { type: 'bandpass', freq: 800, q: 0.9, gain: 0.35, sweepTo: 2600 });
   }
   splat(pos) {   // a snowball landing on someone
     const c = this._chain(pos, 0.6); if (!c) return;
+    if (this._rec(c, 'splat')) return;
     this._noise(c.out, c.when, 0.16, { type: 'lowpass', freq: 2000, sweepTo: 280, gain: 0.85, buffer: this.brown });
     this._noise(c.out, c.when, 0.08, { type: 'bandpass', freq: 2800, q: 0.7, gain: 0.3 });
   }
@@ -129,11 +149,13 @@ class SkiAudio extends AudioCore {
   }
   whistle(pos) { // a rocket going up
     const c = this._chain(pos, 0.35, 500); if (!c) return;
+    if (this._rec(c, 'launch')) return;
     this._tone(c.out, c.when, 1.0, 600, 2400, 0.08, 'sine');
     this._noise(c.out, c.when, 1.0, { type: 'highpass', freq: 3000, gain: 0.12, attack: 0.1 });
   }
   bang(pos) {    // a firework bursting: a pop, then crackle
     const c = this._chain(pos, 0.7, 500, 0.6); if (!c) return;
+    if (this._rec(c, 'firework')) return;
     this._noise(c.out, c.when, 0.9, { type: 'lowpass', freq: 1500, sweepTo: 90, gain: 0.8, buffer: this.brown });
     for (let i = 0; i < 9; i++) this._noise(c.out, c.when + 0.25 + Math.random() * 0.9, 0.04, { type: 'bandpass', freq: 3000 + Math.random() * 3000, q: 1, gain: 0.25 });
   }
@@ -143,36 +165,44 @@ class SkiAudio extends AudioCore {
   }
   hoot() {       // nightfall: an owl, hoo-hoo
     const c = this._chain(null, 0.35); if (!c) return;
+    if (this._rec(c, 'owl')) return;
     [[0, 0.32], [0.42, 0.55]].forEach(([t, d]) => this._tone(c.out, c.when + t, d, 420, 360, 0.3, 'sine'));
   }
   chirp(pos) {   // little birds taking off
     const c = this._chain(pos, 0.25); if (!c) return;
+    if (this._rec(c, 'birds')) return;
     for (let i = 0; i < 5; i++) { const f = 2800 + Math.random() * 900; this._tone(c.out, c.when + i * 0.07 + Math.random() * 0.03, 0.06, f, f * 1.3, 0.2, 'sine'); }
   }
   grunt(pos) {   // a reindeer's low snort
     const c = this._chain(pos, 0.5); if (!c) return;
+    if (this._rec(c, 'reindeer')) return;
     this._tone(c.out, c.when, 0.45, 130, 85, 0.45, 'sawtooth');
     this._noise(c.out, c.when, 0.35, { type: 'lowpass', freq: 600, gain: 0.25 });
   }
   toot(pos) {    // a little steam engine's whistle: two notes, up
     const c = this._chain(pos, 0.5); if (!c) return;
+    if (this._rec(c, 'toot')) return;
     for (const [t, f] of [[0, 587], [0.28, 740]]) { this._tone(c.out, c.when + t, 0.32, f, f, 0.2, 'triangle'); this._noise(c.out, c.when + t, 0.3, { type: 'bandpass', freq: f * 2, gain: 0.08 }); }
   }
   honk(pos) {    // a snowcat's horn: two notes at once
     const c = this._chain(pos, 0.5); if (!c) return;
+    if (this._rec(c, 'honk')) return;
     for (const f of [330, 415]) this._tone(c.out, c.when, 0.5, f, f, 0.22, 'square');
   }
   engine(pos) {  // a snowcat starting up and rumbling off
     const c = this._chain(pos, 0.6); if (!c) return;
+    if (this._rec(c, 'engine')) return;
     this._tone(c.out, c.when, 1.4, 45, 70, 0.5, 'sawtooth');
     this._noise(c.out, c.when, 1.4, { type: 'lowpass', freq: 300, gain: 0.4, buffer: this.brown });
   }
   bark(pos) {    // the avalanche dog: woof woof
     const c = this._chain(pos, 0.5); if (!c) return;
+    if (this._rec(c, 'bark')) return;
     for (const t of [0, 0.22]) { this._tone(c.out, c.when + t, 0.12, 520, 260, 0.35, 'square'); this._noise(c.out, c.when + t, 0.1, { type: 'bandpass', freq: 900, gain: 0.3 }); }
   }
   rotor(pos) {   // a helicopter's blades: a run of thumps
     const c = this._chain(pos, 0.6); if (!c) return;
+    if (this._rec(c, 'rotor')) return;
     for (let i = 0; i < 22; i++) this._noise(c.out, c.when + i * 0.085, 0.06, { type: 'lowpass', freq: 220, gain: 0.5 * Math.min(1, (22 - i) / 8), buffer: this.brown });
   }
   music(pos, bar) {   // the music speaker: one bar of a bouncy tune (C, G, Am, F round and round), 100 beats a minute
@@ -186,7 +216,8 @@ class SkiAudio extends AudioCore {
     const c = this._chain(null, 0.3); if (!c) return;
     [392, 523, 659, 784].forEach((f, i) => this._tone(c.out, c.when + i * 0.14, 0.5, f, f, 0.22, 'triangle'));
   }
-  // snow under the skis: a looping band of noise whose level and brightness follow speed
+  // snow under the skis: a looping band of noise whose level and brightness follow speed, and (once the files are in)
+  // a recorded glide loop under it, louder and a little higher with speed, so the synthesised band only adds the shine
   speed(v) {
     if (!this._live()) return;
     if (!this.hiss) {
@@ -194,14 +225,21 @@ class SkiAudio extends AudioCore {
       const g = this.ctx.createGain(); g.gain.value = 0;
       f.connect(g).connect(this.master);
       this._loop(this.noise, f);
-      this.hiss = { f, g };
+      this.hiss = { f, g, glide: null, gg: null };
+    }
+    const h = this.hiss;
+    if (!h.glide && this._hasSample('glide')) {
+      h.gg = this.ctx.createGain(); h.gg.gain.value = 0; h.gg.connect(this.master);
+      h.glide = this.samples.play(this.ctx, h.gg, this.ctx.currentTime, 'glide', { loop: true });
     }
     const t = this.ctx.currentTime, k = clamp(v / 18, 0, 1);
-    this.hiss.g.gain.setTargetAtTime(k * 0.22, t, 0.08);
-    this.hiss.f.frequency.setTargetAtTime(600 + k * 2400, t, 0.1);
+    h.g.gain.setTargetAtTime(k * (h.glide ? 0.12 : 0.22), t, 0.08);
+    h.f.frequency.setTargetAtTime(600 + k * 2400, t, 0.1);
+    if (h.glide) { h.gg.gain.setTargetAtTime(k * 0.5, t, 0.08); h.glide.playbackRate.setTargetAtTime(0.85 + k * 0.3, t, 0.2); }
   }
 }
 const audio = new SkiAudio();
+audio.useSamples(bank);
 // Browsers allow audio only after a gesture. Safari stops it again when the page is hidden, the screen locks or another
 // app takes the sound ('interrupted' / 'suspended'), and starts it only from a touch it counts (touchend and click
 // on an old iPad, not always pointerdown); now and then a context never comes back, and only a new one does: when a

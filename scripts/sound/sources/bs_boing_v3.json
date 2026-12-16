@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_boing",
+  "original_idea": "We need to improve sound effects and music (Brickslope: bumping into something soft)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a cartoon spring bounce, single boing, quick pitch wobble down, playful, springy rubbery twang, soft and cute, close-up, dry studio.",
+  "sound_fields": {
+    "source": "a cartoon spring bounce",
+    "action": "single boing, quick pitch wobble down, playful",
+    "material": "springy rubbery twang, soft and cute",
+    "space": "close-up, dry studio"
+  },
+  "bpm": null,
+  "seconds": 1.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 6202,
+  "candidate": 3,
+  "file": "bs_boing_v3.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:04:24",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -2.58,
+  "raw_peak_dbfs": -2.58,
+  "ceiling_gain_db": 0.0
+}

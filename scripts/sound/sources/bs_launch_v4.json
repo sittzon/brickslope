@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_launch",
+  "original_idea": "We need to improve sound effects and music (Brickslope: firework rocket going up)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a small firework rocket launching, quick ignition fizz then a rising whistle shooting up into the sky, sparkly fizz, thin rising whistle, outdoors at night, close then moving away upward.",
+  "sound_fields": {
+    "source": "a small firework rocket launching",
+    "action": "quick ignition fizz then a rising whistle shooting up into the sky",
+    "material": "sparkly fizz, thin rising whistle",
+    "space": "outdoors at night, close then moving away upward"
+  },
+  "bpm": null,
+  "seconds": 1.5,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 7003,
+  "candidate": 4,
+  "file": "bs_launch_v4.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:07:29",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -5.87,
+  "raw_peak_dbfs": -5.87,
+  "ceiling_gain_db": 0.0
+}

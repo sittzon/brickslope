@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_splat",
+  "original_idea": "We need to improve sound effects and music (Brickslope: snowball splat)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a snowball hitting a padded winter jacket, single wet splat impact, snow bursting apart and crumbling off, packed wet snow, soft crunchy burst, padded nylon fabric, outdoors, close-up, dry.",
+  "sound_fields": {
+    "source": "a snowball hitting a padded winter jacket",
+    "action": "single wet splat impact, snow bursting apart and crumbling off",
+    "material": "packed wet snow, soft crunchy burst, padded nylon fabric",
+    "space": "outdoors, close-up, dry"
+  },
+  "bpm": null,
+  "seconds": 1.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 5403,
+  "candidate": 4,
+  "file": "bs_splat_v4.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:01:56",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -3.65,
+  "raw_peak_dbfs": -3.65,
+  "ceiling_gain_db": 0.0
+}

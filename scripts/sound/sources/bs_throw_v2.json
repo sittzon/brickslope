@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_throw",
+  "original_idea": "We need to improve sound effects and music (Brickslope: snowball throw)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a snowball thrown by hand, quick arm swing whoosh, airy swish passing by and fading, soft air movement, light fabric rustle of a jacket sleeve, outdoors, close-up, dry.",
+  "sound_fields": {
+    "source": "a snowball thrown by hand",
+    "action": "quick arm swing whoosh, airy swish passing by and fading",
+    "material": "soft air movement, light fabric rustle of a jacket sleeve",
+    "space": "outdoors, close-up, dry"
+  },
+  "bpm": null,
+  "seconds": 1.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 5301,
+  "candidate": 2,
+  "file": "bs_throw_v2.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:01:45",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -5.37,
+  "raw_peak_dbfs": -5.37,
+  "ceiling_gain_db": 0.0
+}

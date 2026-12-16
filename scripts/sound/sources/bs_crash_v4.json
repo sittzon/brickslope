@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_crash",
+  "original_idea": "We need to improve sound effects and music (Brickslope: a skier falling in the snow)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a child skier tumbling into deep powder snow, soft whumpf impact, body rolling once, a puff of snow settling, fluffy powder snow, padded ski jacket rustle, soft low thud, outdoors on a mountain, close-up, dry.",
+  "sound_fields": {
+    "source": "a child skier tumbling into deep powder snow",
+    "action": "soft whumpf impact, body rolling once, a puff of snow settling",
+    "material": "fluffy powder snow, padded ski jacket rustle, soft low thud",
+    "space": "outdoors on a mountain, close-up, dry"
+  },
+  "bpm": null,
+  "seconds": 2.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 5203,
+  "candidate": 4,
+  "file": "bs_crash_v4.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:01:35",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -11.83,
+  "raw_peak_dbfs": -11.83,
+  "ceiling_gain_db": 0.0
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_glide",
+  "original_idea": "We need to improve sound effects and music (Brickslope: snow under the skis, a steady loop)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, skis sliding straight down a groomed snow slope, constant unchanging steady glide hiss, same level throughout, no turns, fine granular snow hiss, soft crunchy texture under ski bases, outdoors, close-up, dry, no wind.",
+  "sound_fields": {
+    "source": "skis sliding straight down a groomed snow slope",
+    "action": "constant unchanging steady glide hiss, same level throughout, no turns",
+    "material": "fine granular snow hiss, soft crunchy texture under ski bases",
+    "space": "outdoors, close-up, dry, no wind"
+  },
+  "bpm": null,
+  "seconds": 8.0,
+  "negative_prompt": "turns, swells, impacts, music, wind gusts, voices",
+  "cfg": 4.0,
+  "steps": 8,
+  "variations": 3,
+  "seed": 7200,
+  "candidate": 1,
+  "file": "bs_glide_v1.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:08:59",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -4.67,
+  "raw_peak_dbfs": -4.67,
+  "ceiling_gain_db": 0.0
+}

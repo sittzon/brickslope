@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_avalanche",
+  "original_idea": "We need to improve sound effects and music (Brickslope: avalanche)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a snow slide on a distant mountainside, builds from a soft hiss into a deep rolling roar, then slowly dies away, tumbling snow masses, low rumble, powdery whoosh, outdoors, far away across a valley, wide and reverberant.",
+  "sound_fields": {
+    "source": "a snow slide on a distant mountainside",
+    "action": "builds from a soft hiss into a deep rolling roar, then slowly dies away",
+    "material": "tumbling snow masses, low rumble, powdery whoosh",
+    "space": "outdoors, far away across a valley, wide and reverberant"
+  },
+  "bpm": null,
+  "seconds": 7.0,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 3,
+  "seed": 6502,
+  "candidate": 3,
+  "file": "bs_avalanche_v3.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:05:37",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -4.26,
+  "raw_peak_dbfs": -4.26,
+  "ceiling_gain_db": 0.0
+}

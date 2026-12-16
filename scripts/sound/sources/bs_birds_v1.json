@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_birds",
+  "original_idea": "We need to improve sound effects and music (Brickslope: little birds taking off)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a few small songbirds taking off from a tree, quick flutter of wings and a burst of bright chirps flying away, light wing flaps, high cheerful tweets, snowy forest, close, outdoors.",
+  "sound_fields": {
+    "source": "a few small songbirds taking off from a tree",
+    "action": "quick flutter of wings and a burst of bright chirps flying away",
+    "material": "light wing flaps, high cheerful tweets",
+    "space": "snowy forest, close, outdoors"
+  },
+  "bpm": null,
+  "seconds": 1.5,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 6700,
+  "candidate": 1,
+  "file": "bs_birds_v1.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:06:04",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -11.39,
+  "raw_peak_dbfs": -11.39,
+  "ceiling_gain_db": 0.0
+}

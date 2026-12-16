@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_bark",
+  "original_idea": "We need to improve sound effects and music (Brickslope: Rex the avalanche dog barking)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a friendly medium-sized dog, a rescue dog, two happy barks, woof woof, short and eager, warm natural dog bark, mid-pitched, playful, outdoors in the snow, a few metres away, dry.",
+  "sound_fields": {
+    "source": "a friendly medium-sized dog, a rescue dog",
+    "action": "two happy barks, woof woof, short and eager",
+    "material": "warm natural dog bark, mid-pitched, playful",
+    "space": "outdoors in the snow, a few metres away, dry"
+  },
+  "bpm": null,
+  "seconds": 1.5,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 5603,
+  "candidate": 4,
+  "file": "bs_bark_v4.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:02:35",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -3.73,
+  "raw_peak_dbfs": -3.73,
+  "ceiling_gain_db": 0.0
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "generate",
+  "title": "bs_dig",
+  "original_idea": "We need to improve sound effects and music (Brickslope: digging a skier out of the snow)",
+  "audio_type": "sfx",
+  "prompt": "",
+  "prompt_used": "TrackType: SFX, a small plastic snow shovel, three quick scoops into snow, each a crunchy stab and a toss, dry packed snow, crisp crunch, light plastic scrape, outdoors, close-up, dry.",
+  "sound_fields": {
+    "source": "a small plastic snow shovel",
+    "action": "three quick scoops into snow, each a crunchy stab and a toss",
+    "material": "dry packed snow, crisp crunch, light plastic scrape",
+    "space": "outdoors, close-up, dry"
+  },
+  "bpm": null,
+  "seconds": 1.5,
+  "negative_prompt": null,
+  "cfg": 1.0,
+  "steps": 8,
+  "variations": 4,
+  "seed": 6103,
+  "candidate": 4,
+  "file": "bs_dig_v4.wav",
+  "sample_rate": 44100,
+  "bit_depth": 24,
+  "created": "2026-12-16T13:04:08",
+  "backend": "sa3-mlx",
+  "model": "medium + same-l",
+  "peak_dbfs": -3.82,
+  "raw_peak_dbfs": -3.82,
+  "ceiling_gain_db": 0.0
+}

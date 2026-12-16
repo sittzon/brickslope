@@ -1,0 +1,605 @@
+{
+  "sounds": {
+    "land": {
+      "level": -18,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_land_v1",
+          "cut": "whole",
+          "start": 0.025,
+          "end": 1.25
+        },
+        {
+          "src": "bs_land_v2",
+          "cut": "whole",
+          "start": 0.035,
+          "end": 1.21
+        },
+        {
+          "src": "bs_land_v3",
+          "cut": "whole",
+          "start": 0.035,
+          "end": 1.05
+        },
+        {
+          "src": "bs_land_v4",
+          "cut": "whole",
+          "start": 0.01,
+          "end": 1.175
+        }
+      ]
+    },
+    "crash": {
+      "level": -17,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_crash_v1",
+          "cut": "whole",
+          "start": 0.04,
+          "end": 1.325
+        },
+        {
+          "src": "bs_crash_v2",
+          "cut": "whole",
+          "start": 0.08,
+          "end": 1.275
+        },
+        {
+          "src": "bs_crash_v3",
+          "cut": "whole",
+          "start": 0.145,
+          "end": 1.155
+        },
+        {
+          "src": "bs_crash_v4",
+          "cut": "whole",
+          "start": 0.07,
+          "end": 1.2
+        }
+      ]
+    },
+    "throw": {
+      "level": -20,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_throw_v1",
+          "cut": "whole",
+          "start": 0.09,
+          "end": 0.385
+        },
+        {
+          "src": "bs_throw_v2",
+          "cut": "whole",
+          "start": 0.155,
+          "end": 0.375
+        },
+        {
+          "src": "bs_throw_v3",
+          "cut": "whole",
+          "start": 0.115,
+          "end": 0.465
+        }
+      ],
+      "gain": 0.35
+    },
+    "splat": {
+      "level": -17,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_splat_v1",
+          "cut": "whole",
+          "start": 0.09,
+          "end": 0.685
+        },
+        {
+          "src": "bs_splat_v2",
+          "cut": "whole",
+          "start": 0.03,
+          "end": 0.7
+        },
+        {
+          "src": "bs_splat_v3",
+          "cut": "whole",
+          "start": 0.04,
+          "end": 0.64
+        },
+        {
+          "src": "bs_splat_v4",
+          "cut": "whole",
+          "start": 0.04,
+          "end": 0.625
+        }
+      ]
+    },
+    "gate": {
+      "level": -20,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_gate_v1",
+          "cut": "whole",
+          "start": 0.045,
+          "end": 0.385
+        },
+        {
+          "src": "bs_gate_v2",
+          "cut": "whole",
+          "start": 0.03,
+          "end": 0.49
+        },
+        {
+          "src": "bs_gate_v3",
+          "cut": "whole",
+          "start": 0.095,
+          "end": 0.415
+        },
+        {
+          "src": "bs_gate_v4",
+          "cut": "whole",
+          "start": 0.11,
+          "end": 0.38
+        }
+      ],
+      "gain": 1.4
+    },
+    "bark": {
+      "level": -16,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_bark_v1",
+          "cut": "whole",
+          "start": 0.12,
+          "end": 1.12
+        },
+        {
+          "src": "bs_bark_v2",
+          "cut": "whole",
+          "start": 0.085,
+          "end": 1.03
+        },
+        {
+          "src": "bs_bark_v3",
+          "cut": "whole",
+          "start": 0.285,
+          "end": 1.345
+        },
+        {
+          "src": "bs_bark_v4",
+          "cut": "whole",
+          "start": 0.075,
+          "end": 1.08
+        }
+      ]
+    },
+    "toot": {
+      "level": -17,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_toot_v1",
+          "cut": "whole",
+          "start": 0.085,
+          "end": 1
+        },
+        {
+          "src": "bs_toot_v2",
+          "cut": "whole",
+          "start": 0.075,
+          "end": 0.985
+        },
+        {
+          "src": "bs_toot_v3",
+          "cut": "whole",
+          "start": 0.085,
+          "end": 0.945
+        },
+        {
+          "src": "bs_toot_v4",
+          "cut": "whole",
+          "start": 0.06,
+          "end": 1.19
+        }
+      ],
+      "gain": 0.51
+    },
+    "honk": {
+      "level": -17,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_honk_v1",
+          "cut": "whole",
+          "start": 0.055,
+          "end": 0.665
+        },
+        {
+          "src": "bs_honk_v2",
+          "cut": "whole",
+          "start": 0.045,
+          "end": 0.69
+        },
+        {
+          "src": "bs_honk_v3",
+          "cut": "whole",
+          "start": 0.055,
+          "end": 0.595
+        },
+        {
+          "src": "bs_honk_v4",
+          "cut": "whole",
+          "start": 0.05,
+          "end": 0.765
+        }
+      ]
+    },
+    "engine": {
+      "level": -18,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_engine_v1",
+          "cut": "whole",
+          "start": 0,
+          "end": 2.26
+        },
+        {
+          "src": "bs_engine_v2",
+          "cut": "whole",
+          "start": 0.115,
+          "end": 2.745
+        },
+        {
+          "src": "bs_engine_v3",
+          "cut": "whole",
+          "start": 0.185,
+          "end": 2.89
+        },
+        {
+          "src": "bs_engine_v4",
+          "cut": "whole",
+          "start": 0.05,
+          "end": 2.785
+        }
+      ],
+      "kbps": 48
+    },
+    "rotor": {
+      "level": -18,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_rotor_v1",
+          "cut": "whole",
+          "start": 0.01,
+          "end": 2.355
+        },
+        {
+          "src": "bs_rotor_v2",
+          "cut": "whole",
+          "start": 0,
+          "end": 2.355
+        },
+        {
+          "src": "bs_rotor_v3",
+          "cut": "whole",
+          "start": 0,
+          "end": 2.365
+        }
+      ],
+      "kbps": 48,
+      "gain": 0.33
+    },
+    "dig": {
+      "level": -18,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_dig_v1",
+          "cut": "whole",
+          "start": 0.005,
+          "end": 0.99
+        },
+        {
+          "src": "bs_dig_v2",
+          "cut": "whole",
+          "start": 0.05,
+          "end": 1.08
+        },
+        {
+          "src": "bs_dig_v3",
+          "cut": "whole",
+          "start": 0.105,
+          "end": 1.165
+        },
+        {
+          "src": "bs_dig_v4",
+          "cut": "whole",
+          "start": 0.105,
+          "end": 1.13
+        }
+      ],
+      "gain": 0.55
+    },
+    "boing": {
+      "level": -17,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_boing_v1",
+          "cut": "whole",
+          "start": 0.005,
+          "end": 0.57
+        },
+        {
+          "src": "bs_boing_v2",
+          "cut": "whole",
+          "start": 0.015,
+          "end": 0.49
+        },
+        {
+          "src": "bs_boing_v3",
+          "cut": "whole",
+          "start": 0.01,
+          "end": 0.645
+        },
+        {
+          "src": "bs_boing_v4",
+          "cut": "whole",
+          "start": 0.01,
+          "end": 0.52
+        }
+      ],
+      "gain": 0.8
+    },
+    "plop": {
+      "level": -19,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_plop_v1",
+          "cut": "whole",
+          "start": 0,
+          "end": 0.31
+        },
+        {
+          "src": "bs_plop_v2",
+          "cut": "whole",
+          "start": 0,
+          "end": 0.45
+        },
+        {
+          "src": "bs_plop_v3",
+          "cut": "whole",
+          "start": 0.01,
+          "end": 0.475
+        },
+        {
+          "src": "bs_plop_v4",
+          "cut": "whole",
+          "start": 0,
+          "end": 0.425
+        }
+      ]
+    },
+    "firework": {
+      "level": -18,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_firework_v1",
+          "cut": "whole",
+          "start": 0.005,
+          "end": 1.525
+        },
+        {
+          "src": "bs_firework_v2",
+          "cut": "whole",
+          "start": 0.02,
+          "end": 2.025
+        },
+        {
+          "src": "bs_firework_v3",
+          "cut": "whole",
+          "start": 0.005,
+          "end": 1.7
+        },
+        {
+          "src": "bs_firework_v4",
+          "cut": "whole",
+          "start": 0,
+          "end": 1.465
+        }
+      ]
+    },
+    "launch": {
+      "level": -20,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_launch_v1",
+          "cut": "whole",
+          "start": 0.09,
+          "end": 0.98
+        },
+        {
+          "src": "bs_launch_v2",
+          "cut": "whole",
+          "start": 0.03,
+          "end": 1.08
+        },
+        {
+          "src": "bs_launch_v3",
+          "cut": "whole",
+          "start": 0.105,
+          "end": 1.15
+        },
+        {
+          "src": "bs_launch_v4",
+          "cut": "whole",
+          "start": 0.07,
+          "end": 0.77
+        }
+      ],
+      "gain": 0.47
+    },
+    "avalanche": {
+      "level": -18,
+      "takes": [
+        {
+          "src": "bs_avalanche_v1",
+          "cut": "whole",
+          "start": 0.03,
+          "end": 5.42
+        },
+        {
+          "src": "bs_avalanche_v2",
+          "cut": "whole",
+          "start": 0,
+          "end": 6.815
+        },
+        {
+          "src": "bs_avalanche_v3",
+          "cut": "whole",
+          "start": 0.045,
+          "end": 6.115
+        }
+      ],
+      "kbps": 40
+    },
+    "charge": {
+      "level": -17,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_charge_v1",
+          "cut": "whole",
+          "start": 0.61,
+          "end": 2.88
+        },
+        {
+          "src": "bs_charge_v2",
+          "cut": "whole",
+          "start": 0.145,
+          "end": 2.56
+        },
+        {
+          "src": "bs_charge_v3",
+          "cut": "whole",
+          "start": 0.135,
+          "end": 2.49
+        },
+        {
+          "src": "bs_charge_v4",
+          "cut": "whole",
+          "start": 0.125,
+          "end": 2.49
+        }
+      ],
+      "kbps": 48,
+      "gain": 1.2
+    },
+    "owl": {
+      "level": -20,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_owl_v1",
+          "cut": "whole",
+          "start": 0.055,
+          "end": 2.17
+        },
+        {
+          "src": "bs_owl_v2",
+          "cut": "whole",
+          "start": 0.055,
+          "end": 2.37
+        },
+        {
+          "src": "bs_owl_v4",
+          "cut": "whole",
+          "start": 0.055,
+          "end": 2.08
+        }
+      ]
+    },
+    "birds": {
+      "level": -22,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_birds_v1",
+          "cut": "whole",
+          "start": 0.1,
+          "end": 1.235
+        },
+        {
+          "src": "bs_birds_v2",
+          "cut": "whole",
+          "start": 0.025,
+          "end": 1.105
+        },
+        {
+          "src": "bs_birds_v4",
+          "cut": "whole",
+          "start": 0.12,
+          "end": 1.445
+        }
+      ],
+      "gain": 0.8
+    },
+    "reindeer": {
+      "level": -18,
+      "from": "onset",
+      "takes": [
+        {
+          "src": "bs_reindeer_v1",
+          "cut": "whole",
+          "start": 0.135,
+          "end": 1.23
+        },
+        {
+          "src": "bs_reindeer_v2",
+          "cut": "whole",
+          "start": 0.09,
+          "end": 1
+        },
+        {
+          "src": "bs_reindeer_v3",
+          "cut": "whole",
+          "start": 0.31,
+          "end": 1.08
+        },
+        {
+          "src": "bs_reindeer_v4",
+          "cut": "whole",
+          "start": 0.085,
+          "end": 0.985
+        }
+      ],
+      "gain": 0.8
+    },
+    "glide": {
+      "level": -22,
+      "loop": true,
+      "xfade": 0.4,
+      "kbps": 48,
+      "takes": [
+        {
+          "src": "bs_glide_v1",
+          "start": 0.4,
+          "end": 2.8
+        },
+        {
+          "src": "bs_carve_v1",
+          "start": 4,
+          "end": 6.5
+        }
+      ]
+    }
+  }
+}
