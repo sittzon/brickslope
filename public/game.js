@@ -1510,7 +1510,7 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;g.walking=!!P.walk;
  // at ski school (skischool.js): a gentle glide down the beginners' slope, which is almost flat
  const les=SKISCHOOL.cruise(g);if(les)a=(les.v+push*1.2-P.v)*2-brake*8;
  // at the bottom of a lift (not pushing): the skier glides to a stop there, so its button stays to be pressed
- else if(nearLiftBase(g.pos,10)!=null)a=Math.min(a,-2.5-P.v*0.4);// pushing fades out toward 6 m/s instead of switching off (no speed flutter)
+ else if(!push&&nearLiftBase(g.pos,10)!=null)a=Math.min(a,-2.5-P.v*0.4);// pushing fades out toward 6 m/s instead of switching off (no speed flutter)
  P.v=clamp(P.v+a*dt,0,KID.vmax);
  g.yaw+=P.steer*(2.1-Math.min(P.v,16)*0.06)*dt;
  // hands off the steering: the skis gently follow the run
@@ -1529,6 +1529,13 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;g.walking=!!P.walk;
    if(!blockedAt(g,x,z)){nx=x;nz=z;g.yaw=angLerp(g.yaw,y,Math.min(1,dt*8));moved=true;break;}}
   if(!moved){nx=g.pos[0];nz=g.pos[2];g.yaw+=dt*2.5;}P.v*=Math.exp(-dt*(moved?1.2:3));
   if(treeHit(g.pos[0]+fw[0]*.7,g.pos[2]+fw[2]*.7)&&G.t-(G.bumpT||0)>1.5){G.bumpT=G.t;TOYS.bump(g,true);}}
+ // stuck (pushing or on a slope, and not moving for a second and a half: a pit, a corner between steps and trees):
+ // a hop to the nearest open snow round about, downhill if there is a choice
+ const mv=Math.hypot(nx-g.pos[0],nz-g.pos[2]);P.stuckT=(push>0.2||slope>0.15)&&mv<0.3*dt&&!air?(P.stuckT||0)+dt:0;
+ if(P.stuckT>1.5){P.stuckT=0;let best=null,bh=1e9;
+  for(let r=1;r<=4&&!best;r+=0.75)for(let i=0;i<16;i++){const a=i/16*Math.PI*2,x=g.pos[0]+Math.sin(a)*r,z=g.pos[2]+Math.cos(a)*r;
+   if(treeHit(x,z)||inHouse(x,z)||(G.world==='isle'&&!isleIn(x,z,2.5))||Math.abs(hAt(x,z)-g.pos[1])>2.5)continue;const h=hAt(x,z);if(h<bh){bh=h;best=[x,z,a];}}
+  if(best){nx=best[0];nz=best[1];g.yaw=best[2];P.v=1.5;TOYS.puff([nx,hAt(nx,nz)+.3,nz],10,1.6,2);}}
  const hn=hAt(nx,nz);
  g.pos=[nx,g.pos[1]+(hn-g.pos[1])*Math.min(1,dt*14),nz];
  P.roll=mix(P.roll,-P.steer*Math.min(P.v/10,1)*KID.roll,Math.min(1,dt*3));
