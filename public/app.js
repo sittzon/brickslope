@@ -17,7 +17,26 @@ const STARS_KEY = 'brickslope.stars';
 CULL.planes = extractPlanes; CULL.visible = sphereVisible;
 
 // ---------- PWA ----------
-registerWorker({ onUpdate: () => showToast(tr('A new version is ready. Reload to play it.')) });
+// A new version (a new worker took over after a deploy): reload onto it by itself, at once when the page is in the
+// background, else from the overview after a short notice; never in the middle of a ride or a drive (it waits for the
+// overview or for the page to be hidden). The server keeps a dropped player three minutes, so it comes back as the same.
+let updateReady = false;
+function reloadWhenCalm() {
+  if (!updateReady) return;
+  if (document.hidden) { TELEMETRY.log('boot', 'new version: reloading (in the background)'); TELEMETRY.flush(); location.reload(); return; }
+  if (!G || G.mode !== 'iso') return;
+  updateReady = false;
+  showToast(tr('Updating to the new version…'));
+  TELEMETRY.log('boot', 'new version: reloading'); TELEMETRY.flush();
+  setTimeout(() => location.reload(), 2000);
+}
+registerWorker({ onUpdate: () => { updateReady = true; reloadWhenCalm(); } });
+setInterval(reloadWhenCalm, 1000);
+// (and look for a new version whenever the page comes back, as an iPad keeps it open for days)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { reloadWhenCalm(); return; }
+  navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+});
 installPrompt((prompt) => {
   const b = $('install');
   b.hidden = false;
@@ -183,9 +202,28 @@ class SkiAudio extends AudioCore {
   }
 }
 const audio = new SkiAudio();
-const wake = () => audio.init();   // browsers allow audio only after a gesture
-addEventListener('pointerdown', wake);
-addEventListener('keydown', wake);
+// Browsers allow audio only after a gesture. Safari stops it again when the page is hidden, the screen locks or another
+// app takes the sound ('interrupted' / 'suspended'), and starts it only from a touch it counts (touchend and click
+// on an old iPad, not always pointerdown); now and then a context never comes back, and only a new one does: when a
+// touch more than a second after one that tried to start it finds it still stopped.
+let audioTried = 0;
+function watchAudio(c) {
+  if (!c || c.__watched) return; c.__watched = true;
+  c.addEventListener('statechange', () => { if (c.state === 'running') audioTried = 0; TELEMETRY.log('audio', `state ${c.state}`); });
+}
+function wake() {
+  const c = audio.ctx;
+  if (c && !audio.offline && c.state !== 'running' && c.state !== 'closed' && audioTried && performance.now() - audioTried > 1000) {
+    TELEMETRY.log('audio', `still ${c.state} after a touch: a new audio context`);
+    c.close().catch(() => {}); audio.ctx = null; audioTried = 0;
+  }
+  audio.init();   // makes the context, or asks it to start again
+  const n = audio.ctx; if (!n) return; watchAudio(n);
+  if (n.state !== 'running' && !audioTried) audioTried = performance.now();
+}
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wake, { passive: true });
+// (back on the page: an interrupted context may start again without a touch)
+document.addEventListener('visibilitychange', () => { const c = audio.ctx; if (!document.hidden && c && c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); });
 const mute = $('mute');
 let muted = false;
 try { muted = localStorage.getItem('brickslope.muted') === '1'; } catch { /* no storage */ }
@@ -327,7 +365,7 @@ function perf(interval, work, sim = 0, draw = 0) {
   if (P.t < 30000) return;
   const c = $('c'), f = P.frames, r = (v) => (v / f).toFixed(1);
   TELEMETRY.log('perf', `${(f / P.t * 1000).toFixed(1)} fps · work ${r(P.work)} ms (game ${r(P.sim)}, draw ${r(P.draw)}) · slow ${Math.round(P.slow / f * 100)}% · worst ${Math.round(P.worst)} ms`
-    + ` · ${rt.stats.inst} pieces, ${rt.stats.boards} far trees` + gpuNote() + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
+    + ` · ${rt.stats.inst} pieces, ${rt.stats.boards} far trees` + gpuNote() + ` · audio ${audio.ctx ? audio.ctx.state : 'none'}${muted ? ' muted' : ''}` + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
   Object.assign(P, { t: 0, frames: 0, work: 0, sim: 0, draw: 0, slow: 0, worst: 0 });
 }
 // what the governor decides, as it decides it

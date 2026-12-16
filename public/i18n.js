@@ -15,6 +15,7 @@ const I18N = (() => {
     'Building the mountain…': 'Bygger berget…',
     'Could not start: ': 'Kunde inte starta: ',
     'A new version is ready. Reload to play it.': 'En ny version finns. Ladda om för att spela den.',
+    'Updating to the new version…': 'Uppdaterar till den nya versionen…',
     'Install app': 'Installera appen',
     'Stars': 'Stjärnor',
     'Someone needs help': 'Någon behöver hjälp',

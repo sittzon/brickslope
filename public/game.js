@@ -1244,6 +1244,28 @@ function newGuest(i){const board=grng()<0.18;const skill=grng();
  return{id:i,name:NAMES[i%NAMES.length]+(i>=NAMES.length?' '+String.fromCharCode(65+Math.floor(i/NAMES.length)):''),skill,board,
   app:{jacket:gpick(JACK),pants:gpick(PANTS),skin:gpick(SKIN),helmet:gpick(HELM),skiCol:gpick(SKIC),board:board?gpick(SKIC):null,goggle:grng()<.5?hex('#F59E0B'):hex('#38BDF8'),glove:hex('#20242B'),stripe:grng()<.3?C.white:null,head:'helmet',backpack:grng()<.2?gpick(JACK):null},
   pos:[50,2.4,52],yaw:0,state:'idle',v:0,d:0,path:0,phase:grng()*6.28,freq:gr(.25,.5),timer:0,target:null,fallT:0,ctrl:false};}
+// A skier's turns: across the run and back like a real one, not a wiggle down the middle. cu: how far from the middle
+// (metres, along the run's left normal), cth: the heading off the way down, cs: the side it is heading for. Beginners
+// and children cross nearly the whole width at a steep angle and turn slowly; good skiers make shorter, quicker turns
+// nearer the fall line. Fastest straight down, slower across. A group's followers ski in the leader's tracks (trk: the
+// last 40 m of where it went, every half metre).
+const trkAt=(t,d)=>{let i=1;while(i<t.length-1&&t[i][0]<d)i++;const a=t[i-1],b=t[i],k=clamp((d-a[0])/Math.max(1e-6,b[0]-a[0]),0,1);return a[1]+(b[1]-a[1])*k;};
+function carve(g,P,dt,k){const half=Math.max(.6,P.w*.82);
+ if(g.cT===undefined||G.t-g.cT>.3||g.cP!==P){// a new run, or back on the skis: from where it stands, for the other side
+  const a=pathAt(P,clamp(g.d,0,P.len)),n=[-a.d[1],a.d[0]];g.cu=clamp((g.pos[0]-a.p[0])*n[0]+(g.pos[2]-a.p[1])*n[1],-half,half);g.cs=g.cu>0?-1:1;g.cth=0;g.cP=P;g.trk=[];}
+ g.cT=G.t;
+ // (each crossing takes about Tc seconds, 3 for a beginner, 1.4 for the best: the angle follows from that, the width used
+ // and the speed, at most 70 degrees; the turn itself about a third of it)
+ const s=g.skill||0,h=(g.id*.618)%1,wide=clamp(.95-s*.35+(h-.5)*.15,.5,.95),Tc=3-1.6*s+(h-.5)*.6,lim0=half*wide,vk=Math.max(.5,g.v*k),
+  thMax=Math.asin(clamp(2*lim0/(.7*vk*Tc),.12,.94)),rate=2*thMax/(.35*Tc);
+ const L=g.grp&&g.rank>0?g.grp.m[0]:null,T=L&&L.state==='ski'&&L.path===g.path&&L.trk&&L.trk.length>1&&L.trk[0][0]<=g.d&&L.trk[L.trk.length-1][0]>g.d+.5?L.trk:null;
+ if(T){const u0=trkAt(T,g.d),u1=trkAt(T,g.d+.5);g.cth=Math.atan2(u1-u0,.5);}
+ else{const lim=lim0,ahead=g.v*Math.sin(g.cth)*Math.abs(g.cth)/rate*.5;
+  if(g.cs>0&&g.cu+ahead>=lim)g.cs=-1;else if(g.cs<0&&g.cu+ahead<=-lim)g.cs=1;
+  g.cth+=clamp(g.cs*thMax-g.cth,-rate*dt,rate*dt);}
+ const v=g.v*(.7+.35*Math.cos(g.cth))*k;g.d+=v*Math.cos(g.cth)*dt;
+ if(T)g.cu+=(trkAt(T,g.d)-g.cu)*Math.min(1,dt*4);else g.cu=clamp(g.cu+v*Math.sin(g.cth)*dt,-half,half);
+ if(!L){const t=g.trk;if(!t.length||g.d-t[t.length-1][0]>=.5){t.push([g.d,g.cu]);if(t.length>80)t.shift();}}}
 function startSki(g,pi,frac=0){g.state='ski';g.path=pi;const P=G.paths[pi];g.d=frac*P.len;g.v=[2.1,2.6,2.6,2.6,3][P.diff]+g.skill*3.6;const a=pathAt(P,g.d);g.pos=[a.p[0],hAt(a.p[0],a.p[1]),a.p[1]];g.yaw=Math.atan2(a.d[0],a.d[1]);}
 // the queue is 4 abreast, one row per chair
 function slotPos(lf,j){const L=lf.L;const r=j%4,c=Math.floor(j/4);const p=add(lf.qb,add(scl(L.perp,(r-1.5)*.85),scl(L.dir,-c*1.25)));return[p[0],hAt(p[0],p[2]),p[2]];}
@@ -1323,8 +1345,8 @@ function simulate(dt){G.t+=dt;
   if(g.ctrl&&g.state==='player')continue;if(g.remote)continue;// (a friend rides it: net.js moves it)
   needStep(g,dt);
   switch(g.state){
-   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;g.d+=g.v*dt*SNOW.speedK(g,P);if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&!g.grp&&!G.night&&topNeed(g).v<.7&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(g.ctrl)joinQueue(g,nextLift(g.pos));else afterRun(g,P);break;}
-    const a=pathAt(P,g.d);const n=[-a.d[1],a.d[0]];const off=P.w*0.55*Math.sin(g.phase+g.d*g.freq);const x=a.p[0]+n[0]*off,z=a.p[1]+n[1]*off;
+   case 'ski':{const P=G.paths[g.path];const prevPos=g.pos;carve(g,P,dt,SNOW.speedK(g,P));if(g.d>=P.len){const sj=nearStation(g.pos,32);if(sj>=0&&!g.ctrl&&!g.grp&&!G.night&&topNeed(g).v<.7&&grng()<0.12&&roomAt(sj)){goTrain(g,sj);break;}if(g.ctrl)joinQueue(g,nextLift(g.pos));else afterRun(g,P);break;}
+    const a=pathAt(P,g.d);const n=[-a.d[1],a.d[0]];const off=g.cu;const x=a.p[0]+n[0]*off,z=a.p[1]+n[1]*off;
     g.pos=[x,hAt(x,z),z];const mv=[x-prevPos[0],z-prevPos[2]];if(Math.hypot(mv[0],mv[1])>1e-4)g.yaw=angLerp(g.yaw,Math.atan2(mv[0],mv[1]),Math.min(1,dt*10));
     const pf=[0.0008,0.0012,0.0035,0.006,0.012][P.diff];if(!g.ctrl&&fallen<6&&grng()<pf*Math.min(3,(1+2*needsOf(g).tired)*SNOW.fallK(g,P))*dt){// (tired, bumps, powder: at most three times as likely)
 g.state='fallen';g.fallT=0;fallen++;}break;}
