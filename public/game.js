@@ -461,26 +461,26 @@ const PISTES=[
  {name:'meadow',label:'Meadow',lift:1,diff:0,col:C.green,w:2.8,pts:[[86,25],[91,30],[94,38],[90,46],[82,52],[76,54]]},
  {name:'sunny',label:'Sunny Side',lift:1,diff:1,col:C.blue,w:2.4,pts:[[82,25],[76,29],[71,35],[68,42],[69,48]]},
  {name:'couloir',label:'Couloir',lift:1,diff:3,col:C.black,w:1.7,pts:[[85,26],[85,33],[83,40],[79,47]]},
- {name:'bowl',label:'West Bowl',lift:2,diff:1,col:C.blue,w:2.6,pts:[[-17,32],[-24,40],[-25,49],[-18,57],[-6,64],[4,67]]},
+ {name:'bowl',label:'West Bowl',lift:2,diff:1,col:C.blue,w:2.6,pts:[[-17,32],[-21,40],[-21,49],[-17,57],[-10,63],[4,67]]},
  {name:'ridge',label:'Ridge',lift:2,diff:2,col:C.red,w:2.0,pts:[[-14,34],[-15,42],[-11,50],[-5,57],[3,63]]},
  {name:'traverse',label:'Northern Traverse',lift:3,also:[4],diff:1,col:C.blue,w:2.4,pts:[[59,-11],[55,-2],[54,10],[55,20],[56,30],[58,37]]},
  {name:'link',label:'Shoulder Link',lift:3,diff:0,col:C.green,w:2.4,pts:[[64,-12],[68,-9],[71,-5]]},
  {name:'northface',label:'North Face',lift:4,diff:3,col:C.black,w:1.7,pts:[[69,-23],[76,-19],[80,-12],[77,-5]]},
  // the back of Brick Summit: its north and west faces, from the Back Side lift (and one round from the Summit Express)
- {name:'sunrise',label:'Sunrise',lift:5,diff:1,col:C.blue,w:2.4,pts:[[8,0],[11,-6],[9,-13],[3,-19],[-5,-24],[-13,-27]]},
+ {name:'sunrise',label:'Sunrise',lift:5,diff:1,col:C.blue,w:2.4,pts:[[8,0],[7,-6],[3,-12],[-3,-17],[-9,-22],[-13,-27]]},
  {name:'backbowl',label:'Back Bowl',lift:5,diff:2,col:C.red,w:2.0,pts:[[2,2],[-5,0],[-11,-4],[-16,-10],[-19,-16],[-19,-20]]},
- {name:'roundtop',label:'Round the Top',lift:0,diff:1,col:C.blue,w:2.3,pts:[[22,16],[24,9],[21,1],[15,-8],[7,-17],[-2,-23],[-11,-26]]},
- {name:'sunset',label:'Sunset Link',lift:5,diff:0,col:C.green,w:2.6,pts:[[2,7],[-3,11],[-6,19],[-5,27],[-1,34],[1,40]]}];
+ {name:'roundtop',label:'Round the Top',lift:0,diff:1,col:C.blue,w:2.3,pts:[[22,16],[25,8],[24,-1],[20,-10],[13,-18],[3,-25],[-11,-26]]},
+ {name:'sunset',label:'Sunset Link',lift:5,diff:0,col:C.green,w:2.6,pts:[[2,7],[-3,11],[-6,19],[-7,26],[-5,31],[-1,35]]}];
 for(const p of PISTES){p.s=cr(p.pts,8);let a=[1e9,1e9],b=[-1e9,-1e9];for(const q of p.s){a=[Math.min(a[0],q[0]),Math.min(a[1],q[1])];b=[Math.max(b[0],q[0]),Math.max(b[1],q[1])];}p.bb=[a[0]-p.w-4,a[1]-p.w-4,b[0]+p.w+4,b[1]+p.w+4];}
 function pisteAt(pi,t){const s=PISTES[pi].s;const f=t*(s.length-1),i=Math.min(s.length-2,Math.floor(f)),u=f-i;const a=s[i],b=s[i+1];return{p:[mix(a[0],b[0],u),mix(a[1],b[1],u)],d:norm([b[0]-a[0],0,b[1]-a[1]])};}
 function segDist(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1];const t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz),0,1);return Math.hypot(px-a[0]-vx*t,pz-a[1]-vz*t);}
 function pisteDist(x,z){let best={d:1e9,i:-1};PISTES.forEach((p,i)=>{if(x<p.bb[0]||z<p.bb[1]||x>p.bb[2]||z>p.bb[3])return;for(let k=0;k<p.s.length-1;k++){const d=segDist(x,z,p.s[k],p.s[k+1])-p.w;if(d<best.d)best={d,i};}});return best;}
 // off-piste lines: no grooming, no markers; they raise the avalanche risk
 const OFFPS=[
- {label:'Off-piste',lift:0,w:1.4,pts:[[23,15],[31,10],[39,9],[45,13],[47,18],[51,26],[53,34],[52,42],[50,47]]},
- {label:'North Couloir',lift:4,w:1.4,pts:[[63,-20],[57,-18],[51,-16],[47,-11],[48,-4],[51,3],[52,10],[52,20],[54,30],[58,37]]},
+ {label:'Off-piste',lift:0,w:1.4,pts:[[23,15],[31,10],[39,9],[44,13],[45,19],[45,27],[46,34],[50,41],[51,47]]},
+ {label:'North Couloir',lift:4,w:1.4,pts:[[63,-20],[57,-18],[51,-16],[47,-11],[47,-4],[49,3],[49.5,10],[49.5,20],[50,28],[53,34],[58,37]]},
  {label:'East Back Bowl',lift:1,w:1.5,pts:[[88,23],[97,20],[104,26],[106,36],[103,48],[99,62],[89,62],[78,56]]},
- {label:'West Trees',lift:2,w:1.4,pts:[[-18,30],[-24,36],[-27,44],[-25,53],[-19,61],[-8,67],[2,69]]}];
+ {label:'West Trees',lift:2,w:1.4,pts:[[-18,30],[-24,35],[-27.5,43],[-26.5,51],[-22,59],[-14,67],[-4,71],[5,70]]}];
 for(const o of OFFPS){o.s=cr(o.pts,8);let a=[1e9,1e9],b=[-1e9,-1e9];for(const q of o.s){a=[Math.min(a[0],q[0]),Math.min(a[1],q[1])];b=[Math.max(b[0],q[0]),Math.max(b[1],q[1])];}o.bb=[a[0]-4,a[1]-4,b[0]+4,b[1]+4];}
 const OFFP=OFFPS[0];
 function offDist(x,z){let d=1e9;for(const o of OFFPS){if(x<o.bb[0]||z<o.bb[1]||x>o.bb[2]||z>o.bb[3])continue;for(let k=0;k<o.s.length-1;k++)d=Math.min(d,segDist(x,z,o.s[k],o.s[k+1]));}return d;}
