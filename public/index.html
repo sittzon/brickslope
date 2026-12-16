@@ -27,6 +27,10 @@ button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{backgrou
 #statBox{padding:0 14px;font-weight:800;font-size:22px;display:flex;align-items:center}#stat{white-space:nowrap;display:inline-block}#stat.pop{animation:pop .4s}@keyframes pop{40%{transform:scale(1.35)}}
 #help{background:#EF4444;font-weight:800;font-size:20px;padding:0 12px;animation:pulse 1.2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(239,68,68,.35)}}
 #tr button{font-size:20px;min-width:var(--bh);padding:0 10px;font-weight:800}
+#wishBtn{font-weight:800;font-size:18px;padding:0 12px;color:#FDE68A}#wishBtn.all{background:#FACC15;color:#0F172A}#wishBtn.pop{animation:pop .5s}
+#wishes{position:fixed;left:var(--sl);top:var(--row);width:min(330px,calc(100vw - 20px));padding:12px 14px;z-index:6;display:flex;flex-direction:column;gap:8px;font-size:15px}#wishes>b{font-size:18px;padding-right:30px}
+#wishX{position:absolute;right:6px;top:6px;width:32px;min-height:32px;padding:0;border-radius:50%;font-size:16px}#wishList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#wishList li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-weight:700}#wishList li b{color:#FACC15;white-space:nowrap}#wishList li.done span{opacity:.65;text-decoration:line-through}#wishFoot{font-size:13px;color:#BAE6FD}
 #friends{display:flex;gap:4px;padding:0 6px;align-items:center}#friends:empty{display:none}
 .fr{font-size:22px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;cursor:pointer;box-shadow:0 0 0 3px var(--c,#fff)}.fr.me{background:rgba(255,255,255,.18)}
 #bLeave .w{font-size:16px;margin-left:4px}
@@ -126,6 +130,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 
 <div id="tl">
  <div id="statBox" class="glass" data-t-aria="Stars"><span id="stat">⭐ <b id="starN">0</b></span></div>
+ <button id="wishBtn" class="glass" aria-pressed="false" data-t-aria="Today's wishes">✨ <span id="wishN">0/3</span></button>
  <button id="help" class="glass iso-only" hidden data-t-aria="Someone needs help">🆘 <span id="helpN">0</span></button>
  <div id="friends" class="glass" data-t-aria="Play together"></div>
 </div>
@@ -149,6 +154,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 </div>
 
 <div id="missions" aria-live="polite"></div>
+<div id="wishes" class="glass" hidden><button id="wishX" data-t-aria="Close">✕</button><b data-t="✨ Today's wishes">✨ Today's wishes</b><ul id="wishList"></ul><span id="wishFoot"></span></div>
 <div id="nav" class="glass" hidden><span id="navA">▲</span><span id="navT"></span></div>
 <div id="mapWrap" hidden><canvas id="map" data-t-aria="Map"></canvas><button id="mapX" class="glass" data-t-aria="Close">✕</button></div>
 
@@ -203,5 +209,6 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <script src="/snowballs.js"></script>
 <script src="/liftfix.js"></script>
 <script src="/groups.js"></script>
+<script src="/wishes.js"></script>
 <script type="module" src="/app.js"></script>
 </body></html>

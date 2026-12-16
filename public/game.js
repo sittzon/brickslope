@@ -1444,7 +1444,7 @@ function simulate(dt){G.t+=dt;
  // (less the time a lift has stood still: liftfix.js, from the same clock, so every device agrees)
  for(const lf of G.lifts){const up=lf.up.len,speed=lf.T.speed,run=G.liftT-LIFTFIX.lost(lf.li,G.liftT);for(const c of lf.chairs){const prev=c.s;c.s=(c.base+speed*run)%lf.loop;
   if(prev<up&&c.s>=up){for(const g of c.riders){g.chair=null;g.pos=add(lf.topOut,scl(lf.L.perp,(grng()-.5)*1.6));g.pos[1]=hAt(g.pos[0],g.pos[2]);g.yaw=lf.yawL;
-    if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[pickPath(g,lf.li)].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast(tr('⛷️ Off you go!'));emit('top',g.pos);}else{g.state='toPiste';g.path=GROUPS.path(g,lf.li)??pickPath(g,lf.li);GROUPS.top(g);}}c.riders=[];}
+    if(g.ctrl){g.state='player';G.pl.v=0.5;const s0=G.paths[pickPath(g,lf.li)].s[1];g.yaw=Math.atan2(s0[0]-g.pos[0],s0[1]-g.pos[2]);toast(tr('⛷️ Off you go!'));emit('top',g.pos);WISHES.note('lift',1,lf.li);if(G.guests.some(o=>o.lead===g&&o.tagLift))WISHES.note('crew');}else{g.state='toPiste';g.path=GROUPS.path(g,lf.li)??pickPath(g,lf.li);GROUPS.top(g);}}c.riders=[];}
   if(c.s<prev){// passed the base: board
    // the first guests already standing in the queue board; anyone still walking up keeps their place
    if(c.friends)for(const[fg,f]of c.friends)if(G.t-f.t>0.5)c.friends.delete(fg);
@@ -1593,7 +1593,7 @@ function nearLiftBase(p,r){let best=null,bd=r;for(const lf of G.lifts){const d=M
 // what the button does: what is nearby, or what it showed a moment ago (a tap that lands just after the skier slid
 // out of reach still counts)
 function doAction(){if(G.mode==='drive'){const h=DRIVE.action();if(h)h.run();return;}const g=G.sel;let a=nearbyAction(g);if(!a&&G.lastAct&&G.t-G.lastAct.t<2&&(G.lastAct.a.type==='lift'||G.lastAct.a.type==='train'))a=G.lastAct.a;if(!a)return;G.lastAct=null;if(a.run){a.run();return;}
- if(a.type==='help'){a.who.state='ski';G.assists++;emit('help',a.who.pos);TOYS.give(3,tr('{name} is up again!',{name:a.who.name}),a.who.pos);a.who.waveT=2.5;}
+ if(a.type==='help'){a.who.state='ski';G.assists++;WISHES.note('help');emit('help',a.who.pos);TOYS.give(3,tr('{name} is up again!',{name:a.who.name}),a.who.pos);a.who.waveT=2.5;}
  if(a.type==='lift'){const lf=G.lifts[a.li];setWalk(false,true);unqueue(g);g.lift=a.li;g.state='queue';g.ready=true;lf.queue.unshift(g);g.pos=slotPos(lf,0);g.yaw=lf.yawL;G.pl.v=0;toast(tr('🚡 Wait for the chair…'));emit('queue',g.pos);}
  if(a.type==='train'){goTrain(g,a.st);g.dest=(a.st+1)%STATIONS.length;g.pos=[...g.spot];g.state='platform';G.pl.v=0;toast(tr('🚉 Wait for the train…'));emit('queue',g.pos);}}
 function releaseToAI(g){g.ctrl=false;g.walking=false;if(['queue','lift','toTrain','platform','boarding','train','school','toSchool'].includes(g.state))return;if(SKISCHOOL.keep(g))return;
@@ -1692,7 +1692,7 @@ const roomAt=j=>G.guests.filter(g=>(g.state==='toTrain'||g.state==='platform')&&
 function nearStation(p,r){let bi=-1,bd=r;STATIONS.forEach((st,j)=>{const d=Math.hypot(st.mid[0]+st.side[0]*1.6-p[0],st.mid[1]+st.side[1]*1.6-p[2]);if(d<bd){bd=d;bi=j;}});return bi;}
 function leaveTrain(g){for(const t of TRAINS){const n=t.riders.indexOf(g);if(n>=0)t.riders[n]=null;}}
 function alight(g,k,st){g.train=null;g.pos=doorAt(k,TRAINS[k].riders.indexOf(g),st);g.yaw=Math.atan2(st.side[0],st.side[1]);
- if(g.ctrl){g.state='player';G.pl.v=0;toast(tr('🚉 Here we are!'));emit('train',g.pos);}
+ if(g.ctrl){g.state='player';G.pl.v=0;toast(tr('🚉 Here we are!'));emit('train',g.pos);WISHES.note('train');}
  else if(st===STATIONS[0]&&grng()<.35)g.state='toLodge';else joinQueue(g,nearestLift(g.pos));}
 // Where train k is now: on the timetable, unless the player drives it (its own place, t.drive) or it is behind or
 // ahead of the timetable (t.off metres) since: it catches up gently while it rolls (letting no one on or off until
@@ -1897,7 +1897,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  flight(dt);I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);WISHES.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
  G.snowK=mix(G.snowK,G.lookName==='snow'?1:0,Math.min(1,dt*1.2));lerpLook(G.look,dayLook(G.clock,G.snowK),Math.min(1,dt*3));
  // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
@@ -2039,5 +2039,5 @@ const flat2=(a,b)=>(a[0]-b[0])**2+(a[2]-b[2])**2;
 function toast(m){$('toast').textContent=m;if(!G)return;G.toastT=G.t+3;fadeHint();}// (before the resort is built, e.g. a slow device welcomed early: just the text)
 // ---------- boot ----------
 TELEMETRY.mark('game.js ran');
-window.addEventListener('load',()=>{try{setup();GROUPS.init();TELEMETRY.mark('game set up');TOYS.init();BUILD.init();BUILD.wire();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});
+window.addEventListener('load',()=>{try{setup();GROUPS.init();TELEMETRY.mark('game set up');TOYS.init();BUILD.init();BUILD.wire();WISHES.init();initInput();$('loading').remove();requestAnimationFrame(t=>{last=t;frame(t);});}catch(e){$('loading').textContent=tr('Could not start: ')+e.message;console.error(e);}});
 

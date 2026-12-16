@@ -36,7 +36,7 @@ const MISSIONS = (() => {
   const r2 = (v) => Math.round(v * 100) / 100;
   // add a kind's parts to a mission, getters kept as getters (Object.assign would read them once)
   const extend = (m, src) => Object.defineProperties(m, Object.getOwnPropertyDescriptors(src));
-  const award = (stars, msg, pos) => TOYS.give(stars, msg, pos);
+  const award = (stars, msg, pos) => { WISHES.note('mission'); TOYS.give(stars, msg, pos); };
   // a spot on open snow beside a run: piste index, how far along (0..1), which side
   function spotBeside(pi, t, side, extra = 2.5) {
     const P = PISTES[pi], k = Math.min(P.s.length - 2, Math.floor(t * (P.s.length - 1))), a = P.s[k], b = P.s[k + 1];

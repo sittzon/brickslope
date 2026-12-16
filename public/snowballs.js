@@ -91,6 +91,7 @@ const SNOWBALLS = (() => {
     feel(o, R() < 0.5 ? '😆' : '😮');
     if (b.owner !== 'me') { if (b.by && b.by !== o && onFoot(o) && R() < 0.5) fightBack(o, b.by, 1); return; }
     // your hit: a star now and then, and a fight back from anyone on foot
+    WISHES.note('snowball');
     if (G.t - (o.snowT || -1e9) > 60 && G.t - starT > 2.5) { o.snowT = G.t; starT = G.t; TOYS.give(1, tr('❄️ Bullseye!'), o.pos); }
     if (onFoot(o)) {
       fightBack(o, G.sel, 2 + Math.floor(R() * 2));

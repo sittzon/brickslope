@@ -142,7 +142,7 @@ const SKISCHOOL = (() => {
       try { localStorage.setItem(KEY, String(diplomas)); } catch { /* no storage */ }
       g.state = 'player'; G.pl.v = 0; S.me = null;
       g.skill = Math.min(1, g.skill + 0.12);
-      TOYS.give(stars, tr('🎓 Ski school diploma! {n} of {m} cones.', { n, m: ROUNDS * CONES.length }), g.pos);
+      WISHES.note('school'); TOYS.give(stars, tr('🎓 Ski school diploma! {n} of {m} cones.', { n, m: ROUNDS * CONES.length }), g.pos);
       emit('yay', null);
       return;
     }

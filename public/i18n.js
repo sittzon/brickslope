@@ -169,6 +169,19 @@ const I18N = (() => {
     "👨‍👩‍👧 {name}'s family is waiting by the {lift}.": '👨‍👩‍👧 Familjen till {name} väntar vid {lift}.',
     "👨‍👩‍👧 Find {name}'s family: {names}": '👨‍👩‍👧 Hitta familjen till {name}: {names}',
     '👨‍👩‍👧 {name} is back with the family!': '👨‍👩‍👧 {name} är tillbaka hos familjen!',
+    // daily wishes
+    "Today's wishes": 'Dagens önskningar', "✨ Today's wishes": '✨ Dagens önskningar',
+    '👋 Wave to {n} guests': '👋 Vinka till {n} gäster', '🎩 Put silly hats on {n} guests': '🎩 Sätt tokiga hattar på {n} gäster',
+    '🚂 Take the train': '🚂 Åk tåget', '🚡 Ride the {lift}': '🚡 Åk {lift}', '🦌 Find an animal': '🦌 Hitta ett djur',
+    '🚡 Ride {n} different lifts': '🚡 Åk {n} olika liftar', '❄️ Hit {n} guests with snowballs': '❄️ Träffa {n} gäster med snöbollar',
+    '🚀 Do {n} jumps': '🚀 Gör {n} hopp', '🛷 Slide down the sledding hill {n} times': '🛷 Åk pulka nerför backen {n} gånger',
+    '🗑️ Put {n} pieces of litter in a bin': '🗑️ Släng {n} skräp i en papperskorg', '🤝 Help {n} skiers who fell': '🤝 Hjälp {n} åkare som ramlat',
+    '🧒 Bring a lost child back to their family': '🧒 Hjälp ett vilset barn tillbaka till familjen',
+    '👫 Ride a lift with your family or friends': '👫 Åk lift med din familj eller dina kompisar',
+    '🎓 Get a ski school diploma': '🎓 Ta ett skidskolediplom', '👑 Help out with a mission': '👑 Hjälp till med ett uppdrag',
+    '✨ Wish come true: {wish}': '✨ Önskan uppfylld: {wish}', '✨ All three wishes today! Bonus stars!': '✨ Alla tre önskningarna idag! Bonusstjärnor!',
+    '✨ All done today! New wishes in the morning.': '✨ Klart för idag! Nya önskningar i morgon bitti.', 'All three: +{n} ⭐ more': 'Alla tre: +{n} ⭐ till',
+    '✨ New wishes for today! Tap ✨ to see them.': '✨ Nya önskningar för idag! Tryck på ✨ för att se dem.',
   };
 
   function detect() {

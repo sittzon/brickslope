@@ -287,7 +287,7 @@ const GROUPS = (() => {
     else joinQueue(kid, nextLift(kid.pos));
     feel(kid, '❤️');
     for (const m of grp.m) if (m !== kid && flat(m.pos, kid.pos) < 30) feel(m, '❤️');
-    TOYS.give(3, tr('👨‍👩‍👧 {name} is back with the family!', { name: kid.name }), kid.pos);
+    WISHES.note('lost'); TOYS.give(3, tr('👨‍👩‍👧 {name} is back with the family!', { name: kid.name }), kid.pos);
   }
   // a lift with easy runs that end far apart (somewhere to take the wrong one)
   const ASTRAY = new Map();

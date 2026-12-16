@@ -81,7 +81,7 @@ const SLEDS = (() => {
     g.sledMv = P.v > 0.3;
     // a slide from the top of the hill to the bottom: a star
     if (Math.hypot(g.pos[0] - TOP[0], g.pos[2] - TOP[1]) < 5) s.armed = true;
-    if (s.armed && s.sit && P.v > 2 && Math.hypot(g.pos[0] - BOT[0], g.pos[2] - BOT[1]) < 5) { s.armed = false; TOYS.give(1, tr('🛷 Wheee! What a ride!'), g.pos); }
+    if (s.armed && s.sit && P.v > 2 && Math.hypot(g.pos[0] - BOT[0], g.pos[2] - BOT[1]) < 5) { s.armed = false; WISHES.note('sled'); TOYS.give(1, tr('🛷 Wheee! What a ride!'), g.pos); }
     if (!P.dragging) { P.lookYaw *= Math.pow(0.4, dt); P.lookPitch *= Math.pow(0.4, dt); }
   }
 

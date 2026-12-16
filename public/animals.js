@@ -203,7 +203,7 @@ const ANIMALS = (() => {
     found.add(kind);
     try { localStorage.setItem(FOUND_KEY, JSON.stringify([...found])); } catch { /* no storage */ }
     const n = found.size, all = Object.keys(KINDS).length;
-    TOYS.give(KINDS[kind].stars, `${tr(KINDS[kind].found)} (${n}/${all})`, p);
+    WISHES.note('animal'); TOYS.give(KINDS[kind].stars, `${tr(KINDS[kind].found)} (${n}/${all})`, p);
     if (n === all) setTimeout(() => TOYS.give(10, tr('🏆 You found every animal!'), p), 3200);
   }
   // a tap on the overview: the nearest animal under the finger does its thing

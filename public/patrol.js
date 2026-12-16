@@ -322,7 +322,7 @@ const PATROL = (() => {
     const w = heli.who; if (!w) return;
     heli.who = null; tow.delete(w);
     w.door = [HUT[0] - .2, 0, HUT[1]]; w.pos = at(HUT[0], HUT[1]); w.goal = null; w.state = 'inside'; w.timer = 15;
-    G.assists++; TOYS.give(4, tr('🩹 {name} is safe and sound!', { name: w.name }), heli.p);
+    G.assists++; WISHES.note('help'); TOYS.give(4, tr('🩹 {name} is safe and sound!', { name: w.name }), heli.p);
   }
   function dogOut() { dog.mode = 'run'; dog.p = add(heli.p, [1.2, 0, 0]); dog.target = null; emit('bark', dog.p); }
   // the arrow at the top while flying: the helipad with a guest aboard, else the guest lying longest in the snow,
@@ -379,12 +379,12 @@ const PATROL = (() => {
     if (!canFetch(g)) return;
     if (crew.includes(g.patrolBy)) back(g.patrolBy); else if (g.patrolBy === 'heli') g.patrolBy = null;
     g.state = 'ski'; g.patrolBy = null; g.fallT = 0; g.waveT = 2.5; G.assists++; emit('help', g.pos);
-    TOYS.give(3, tr('{name} is up again!', { name: g.name }), g.pos);
+    WISHES.note('help'); TOYS.give(3, tr('{name} is up again!', { name: g.name }), g.pos);
   }
   function sledDrop(c) {
     const w = c.who; if (!w) return;
     c.who = null; tow.delete(w); w.pos = at(HUT[0] + .5, HUT[1]); w.door = [HUT[0] - .2, 0, HUT[1]]; w.goal = null; w.state = 'toLodge'; feel(w, '🩹');
-    G.assists++; TOYS.give(3, tr('🩹 {name} is safe and sound!', { name: w.name }), c.p);
+    G.assists++; WISHES.note('help'); TOYS.give(3, tr('🩹 {name} is safe and sound!', { name: w.name }), c.p);
   }
 
   // ---------- update ----------

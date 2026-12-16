@@ -95,7 +95,7 @@ const TRASH = (() => {
     const from = G.selHands && G.selHands[1] ? G.selHands[1] : add(g.pos, [0, 1, 0]);
     carry.forEach((k, i) => flying.push({ kind: k, a: [...from], b: [b[0], b[1] + 1.0, b[2]], t: -i * 0.12, T: 0.55 }));
     carry = [];
-    TOYS.give(n, tr('Thanks for keeping the mountain clean!'), b);
+    WISHES.note('trash', n); TOYS.give(n, tr('Thanks for keeping the mountain clean!'), b);
     for (const o of G.guests) if (!o.ctrl && o.state !== 'inside' && flat(o.pos, g.pos) < 9) feel(o, '👍');
   }
 

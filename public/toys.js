@@ -441,7 +441,7 @@ const TOYS = (() => {
       if (P.jy <= 0) {
         P.jy = 0; P.jv = 0;
         puff(g.pos, 18, 2.2, 3); emit('land', g.pos);
-        if (P.air > 0.8) give(1, tr(P.air > 1.5 ? 'Super jump!' : 'Nice jump!'), g.pos);
+        if (P.air > 0.8) WISHES.note('jump'), give(1, tr(P.air > 1.5 ? 'Super jump!' : 'Nice jump!'), g.pos);
         P.air = 0;
       }
     }
@@ -794,11 +794,12 @@ const TOYS = (() => {
     document.getElementById('toolHint').hidden = !T.tool;
     document.getElementById('c').style.cursor = T.tool ? 'crosshair' : 'grab';
   }
-  function wave(g) { if (!g) return; g.waveT = 2.5; g.waveCd = G.t + 5; emit('wave', g.pos); }
+  function wave(g) { if (!g) return; if (!g.remote) WISHES.note('wave', 1, g.id); g.waveT = 2.5; g.waveCd = G.t + 5; emit('wave', g.pos); }
   function hat(g) {
     if (!g) return;
     if (g.hiding) { toast(tr('👑 That crown stays on!')); return; }
     if (g.remote) return;   // (a friend picks their own hat)
+    WISHES.note('hat', 1, g.id);
     const i = HATS.indexOf(g.app.hat ?? null);
     g.app.hat = HATS[(i + 1) % HATS.length];
     puff(add(g.pos, [0, 1.6, 0]), 8, 1.5, 1.5); sparkle(add(g.pos, [0, 1.8, 0]), SPARK[Math.floor(rnd() * SPARK.length)]);
