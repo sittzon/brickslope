@@ -143,7 +143,9 @@ export class QualityGovernor {
     if (this.probe) {
       const p = this.probe; this.probe = null; this.g = p.g;
       if (w.mid > p.mid * 0.88) {   // no: the browser or display sets it (a cap seen in the callbacks: its interval)
-        const iv = p.cap || p.mid;
+        // (a whole number of refreshes: a limit read off a GPU-bound pace - 35.7 ms on an old iPad at its lowest step,
+        // where the probe can change nothing - paced frames 2 and 3 refreshes apart, 28 fps that judders; 33.3 holds)
+        const v = this.pacer.vsync, iv = v * Math.max(1, Math.round((p.cap || p.mid) / v));
         this.pacer.limit = iv; this.k = 0; this.why = `outside limit ${Math.round(1000 / iv)} fps`;
         this.onExternal?.(Math.round(1000 / iv));
         this.probeWait = 20000;

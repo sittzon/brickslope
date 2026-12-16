@@ -1119,12 +1119,17 @@ class RT{
  // each square of trees gets its trees as pictures too (a tree's pieces all stand at its x,z: the same square)
  treeBoards(cells,T,CH){const gl=this.gl;if(!this.bbQuad){this.bakeTrees();const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,.42,1,.42,-.32,1,.32,1]),gl.STATIC_DRAW);this.bbQuad=b;}
   const by=new Map();for(let i=0;i<T.length;i+=5){const k=Math.floor(T[i]/CH)+','+Math.floor(T[i+2]/CH);if(!by.has(k))by.set(k,[]);by.get(k).push(T[i],T[i+1],T[i+2],T[i+3],T[i+4]);}
-  for(const[k,a]of by){const c=cells.get(k);if(!c||!c.ch)continue;const vao=gl.createVertexArray();gl.bindVertexArray(vao);
-   gl.bindBuffer(gl.ARRAY_BUFFER,this.bbQuad);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.STATIC_DRAW);
-   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,20,0);gl.vertexAttribDivisor(1,1);
-   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,20,16);gl.vertexAttribDivisor(2,1);
-   for(let l=3;l<9;l++)gl.disableVertexAttribArray(l);gl.bindVertexArray(null);c.ch.bb={vao,n:a.length/5};}}
+  // all of them in one buffer, square by square in rows (bb: a square's first board and count), so the squares in view
+  // next to each other draw as one (frame: the runs)
+  const keys=[...by.keys()].filter(k=>{const c=cells.get(k);return c&&c.ch;}).sort((a,b)=>{const[ax,az]=a.split(',').map(Number),[bx,bz]=b.split(',').map(Number);return az-bz||ax-bx;});
+  let n=0;for(const k of keys)n+=by.get(k).length;if(!n)return;const all=new Float32Array(n);n=0;
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,this.bbQuad);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const b=gl.createBuffer(),grp=this.bbG=(this.bbG||0)+1;for(const k of keys){const a=by.get(k);all.set(a,n);cells.get(k).ch.bb={vao,buf:b,grp,first:n/5,n:a.length/5};n+=a.length;}
+  gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,all,gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,20,0);gl.vertexAttribDivisor(1,1);
+  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,20,16);gl.vertexAttribDivisor(2,1);
+  for(let l=3;l<9;l++)gl.disableVertexAttribArray(l);gl.bindVertexArray(null);}
  // the sheet of tree pictures: each green from each height, drawn from the real pieces with an orthographic camera
  bakeTrees(){const gl=this.gl,TW=64,TH=128,NW=BB_EL.length*TW,NH=2*TH;
   const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,NW,NH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);return t;};
@@ -1185,16 +1190,16 @@ class RT{
   this.shF=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);gl.drawBuffers([gl.NONE]);}
  // P: the frustum planes to cull the static squares by; lod(square): its detail (2: the far one, without the studs);
  // px: the fewest pixels a piece must cover to be drawn (a square's pieces are largest first: draw the leading run)
- drawAll(u,castOnly,P,lod,px=0){const gl=this.gl,S=this.stats;
+ drawAll(u,castOnly,P,lod,px=0){const gl=this.gl,S=this.stats;let box=-1;   // (uBox: set only when it changes)
   for(const ch of this.chunks){if(ch.tag&&this.hide.has(ch.tag))continue;if(P&&!sphereIn(P,ch.c,ch.r))continue;const l=lod?lod(ch):0;if(!castOnly)S.chunks++;const min=px/ch.ppm;
    // (far trees: as pictures, after the pieces; the shadow map keeps the pieces)
    if(ch.bb&&!castOnly&&l>=2){if(u){this.bbQ.push(ch);S.boards+=ch.bb.n;}continue;}
    for(const d of ch.items){if(castOnly&&(!d.cast||d.type==='stud'))continue;if(l>=2&&d.type==='stud')continue;const v=d.vaos[l];
     let n=d.inst;if(min>0&&d.sz[n-1]<min){let a=0,b=n;while(a<b){const m=(a+b)>>1;if(d.sz[m]>=min)a=m+1;else b=m;}n=a;}
     if(!castOnly){S.inst+=n;S.small+=d.inst-n;}if(!n)continue;
-    if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,n);}}
-  for(const d of this.dyn){if(!d.inst||(castOnly&&(!d.cast||d.type==='stud')))continue;if(!castOnly)S.inst+=d.inst;if(u)gl.uniform1i(u.uBox,d.box);gl.bindVertexArray(castOnly?d.vaoSh:d.vao);gl.drawElementsInstanced(gl.TRIANGLES,castOnly?d.countSh:d.count,gl.UNSIGNED_SHORT,0,d.inst);}
-  for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u)gl.uniform1i(u.uBox,0);gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);
+    if(u&&u.uBox&&box!==d.box){gl.uniform1i(u.uBox,box=d.box);}gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,n);}}
+  for(const d of this.dyn){if(!d.inst||(castOnly&&(!d.cast||d.type==='stud')))continue;if(!castOnly)S.inst+=d.inst;if(u&&u.uBox&&box!==d.box){gl.uniform1i(u.uBox,box=d.box);}gl.bindVertexArray(castOnly?d.vaoSh:d.vao);gl.drawElementsInstanced(gl.TRIANGLES,castOnly?d.countSh:d.count,gl.UNSIGNED_SHORT,0,d.inst);}
+  for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u&&u.uBox&&box!==0){gl.uniform1i(u.uBox,box=0);}gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);
    if(!P){gl.drawArrays(gl.TRIANGLES,0,t.count);continue;}
    let s=-1,e=0;for(const q of t.parts){if(!sphereIn(P,q.c,q.r))continue;if(s>=0&&q.first===e)e+=q.count;else{if(s>=0)gl.drawArrays(gl.TRIANGLES,s,e-s);s=q.first;e=q.first+q.count;}}
    if(s>=0)gl.drawArrays(gl.TRIANGLES,s,e-s);}
@@ -1237,7 +1242,10 @@ class RT{
    gl.uniformMatrix4fv(v.uVP,false,VP);gl.uniformMatrix4fv(v.uView,false,view);gl.uniformMatrix4fv(v.uLightVP,false,LVP);gl.uniform3fv(v.uCamPos,cam.pos);gl.uniform3f(v.uBox,TREEW,TREEV[0],TREEV[1]);
    gl.uniform1f(v.uTexel,1/SS);gl.uniform1f(v.uAmb,L.amb);gl.uniform1f(v.uFog,L.fog||0);gl.uniform3fv(v.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(v.uFogStart,L.fogStart||0);gl.uniform1i(v.uShadow,0);
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.bbTex[0]);gl.uniform1i(v.uAlb,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.bbTex[1]);gl.uniform1i(v.uNrm,2);
-   for(const ch of this.bbQ){gl.bindVertexArray(ch.bb.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,6,ch.bb.n);}gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);}
+   // (runs of neighbours in the shared buffer: one draw each, from the run's first board)
+   this.bbQ.sort((a,b)=>a.bb.grp-b.bb.grp||a.bb.first-b.bb.first);
+   let run=null;const flush=()=>{if(!run)return;gl.bindVertexArray(run.vao);gl.bindBuffer(gl.ARRAY_BUFFER,run.buf);gl.vertexAttribPointer(1,4,gl.FLOAT,false,20,run.first*20);gl.vertexAttribPointer(2,1,gl.FLOAT,false,20,run.first*20+16);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,6,run.n);run=null;};
+   for(const ch of this.bbQ){const q=ch.bb;if(run&&run.vao===q.vao&&run.first+run.n===q.first)run.n+=q.n;else{flush();run={vao:q.vao,buf:q.buf,first:q.first,n:q.n};}}flush();gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);}
   // the sky last, at the far plane: shaded only where nothing was drawn
   gl.depthFunc(gl.LEQUAL);gl.depthMask(false);p=this.variant(VS_SKY,FS_SKY,gb);gl.useProgram(p.p);setSky(p.u);setGrade(p.u);gl.uniformMatrix4fv(p.u.uInvVP,false,inv);gl.uniform2f(p.u.uRes,IW,IH);gl.uniform1i(p.u.uOrtho,0);gl.uniform3fv(p.u.uBgTop,L.bgTop);gl.uniform3fv(p.u.uBgBot,L.bgBot);gl.uniform1f(p.u.uStars,L.stars||0);gl.drawArrays(gl.TRIANGLES,0,3);
   gl.depthMask(true);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);
@@ -1769,7 +1777,16 @@ function drawTrain(k){const t=TRAINS[k],{s,v}=t.S||trainAt(k);
    const col=t.cars[i-1];g.box([0,.62,0],[1.0,.34,1.9],col,MAT(.85));g.box([0,.82,0],[1.04,.06,1.94],C.white,MAT(.5));
    for(const z of[-.45,.45])g.box([0,.6,z-.12],[.8,.12,.36],C.wood2,MAT(.4));}}}
 function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of TYPES)DYN[g][t].length=0;
- for(const lf of G.lifts){const T=lf.T,w=T.seats*.42+.07;for(const c of lf.chairs){const cp=chairPos(c),g=cp.g,upSide=c.s<lf.up.len;
+ // the chairs: only the lifts in view (lf.bs: round the whole line), only the chairs in view, the far ones as a seat
+ // and its hanger (a chair a few pixels across shows no more)
+ const VW=viewOf(cam),fb=Math.pow(2,Q.figBias),cm=Q.shadows?4:2;
+ for(const lf of G.lifts){const T=lf.T,w=T.seats*.42+.07;
+  if(!lf.bs){const pts=[...lf.up.P||[],...lf.dn.P||[]];if(pts.length){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const q of pts)for(let a=0;a<3;a++){mn[a]=Math.min(mn[a],q[a]);mx[a]=Math.max(mx[a],q[a]);}const c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2-1,(mn[2]+mx[2])/2];lf.bs={c,r:Math.hypot(mx[0]-c[0],mx[1]-c[1],mx[2]-c[2])+3};}else lf.bs={c:[0,0,0],r:1e9};}
+  if(!sphereIn(VW.P,lf.bs.c,lf.bs.r+cm))continue;
+  for(const c of lf.chairs){const cp=chairPos(c),g=cp.g,upSide=c.s<lf.up.len;
+  if(!sphereIn(VW.P,[cp.p[0],cp.p[1]-1.2,cp.p[2]],2+cm))continue;
+  if(!c.riders.length&&!(G.sel&&G.sel.chair===c)&&VW.k/Math.max(1,len(sub(cp.p,cam.pos)))/fb<4){
+   if(T.kind==='gondola')g.box([0,-1.9,0],[1.5,1.5,1.6],lf.col,MAT(.85));else if(T.kind==='tbar')g.box([0,-.5,0],[.05,1,.05],C.dgrey,MAT(.8));else{g.box([0,-.55,0],[.05,1.1,.05],C.dgrey,MAT(.8));g.box([0,-1.05,0],[w,.4,.4],lf.col,MAT(.8));}continue;}
   if(T.kind==='gondola'){if(G.k>0.9&&G.sel&&G.sel.chair===c)continue;// (the player is inside it)
    g.box([0,-.55,0],[.06,1.1,.06],C.dgrey,MAT(.8));g.box([0,-1.9,0],[1.5,1.5,1.6],lf.col,MAT(.85));g.box([0,-1.7,0],[1.56,.6,1.66],C.glass,MAT(1,0,3));g.box([0,-1.1,0],[1.2,.12,1.3],C.white,MAT(.6));}
   else if(T.kind==='tbar'){const L=upSide?Math.max(.8,cp.p[1]-hAt(cp.p[0],cp.p[2])-.95):1;g.box([0,-L/2,0],[.05,L,.05],C.dgrey,MAT(.8));g.box([0,-L,0],[1.0,.07,.07],lf.col,MAT(.8));}
@@ -1778,7 +1795,6 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
  const hideSel=G.sel&&G.k>0.9&&len(sub(cam.pos,chaseFocus(G.sel)))<1.5;
  // guests: only those in view, each at the detail its size on screen needs (fieldkit's governor raises Q.figBias
  // when the page's own work is what slows the frame)
- const VW=viewOf(cam),fb=Math.pow(2,Q.figBias);
  G.selHands=null;swapDrawn();for(const g of G.guests){if(g.state==='inside'||g.state==='buried'||g.state==='carried')continue;// (patrol.js draws a guest on the sled or in the helicopter)
  if(hideSel&&g===G.sel)continue;const A=g.app;
   if(!sphereIn(VW.P,[g.pos[0],g.pos[1]+.9,g.pos[2]],1.8))continue;
