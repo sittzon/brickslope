@@ -322,9 +322,9 @@ pad.onDevice = (d) => {
 // this kind of device) and the CPU level (crowd, far guests, snow), and remembers where it settled on this device.
 // ⚙️ Picture: Auto, or Low / Medium / High pinned. ----------
 // (a tablet gets two steps below fieldkit's half resolution: an old one, like an iPad Air 2, still has somewhere to go
-// once every effect is off)
+// once every effect is off; at 0.36 it still drew a frame in about 25 ms, so two more, for 30 fps steady)
 const CLS = deviceClass(), QKEY = 'brickslope.picture';
-const POL = CLS === 'tablet' ? { ...policyFor(CLS), steps: [...policyFor(CLS).steps, [0.43, 8], [0.36, 8]] } : policyFor(CLS);
+const POL = CLS === 'tablet' ? { ...policyFor(CLS), steps: [...policyFor(CLS).steps, [0.43, 8], [0.36, 8], [0.3, 8], [0.25, 8]] } : policyFor(CLS);
 const PRESET = {
   high: { gpu: 0, cpu: 0 },
   medium: { gpu: Math.max(0, POL.steps.findIndex(([, fx]) => fx >= 3)), cpu: 1 },
@@ -365,7 +365,7 @@ function perf(interval, work, sim = 0, draw = 0) {
   if (P.t < 30000) return;
   const c = $('c'), f = P.frames, r = (v) => (v / f).toFixed(1);
   TELEMETRY.log('perf', `${(f / P.t * 1000).toFixed(1)} fps · work ${r(P.work)} ms (game ${r(P.sim)}, draw ${r(P.draw)}) · slow ${Math.round(P.slow / f * 100)}% · worst ${Math.round(P.worst)} ms`
-    + ` · ${rt.stats.inst} pieces, ${rt.stats.boards} far trees` + gpuNote() + ` · audio ${audio.ctx ? audio.ctx.state : 'none'}${muted ? ' muted' : ''}` + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
+    + ` · ${rt.stats.inst} pieces, ${rt.stats.boards} far trees` + gpuNote() + ` · audio ${audio.ctx ? audio.ctx.state : 'none'}${muted ? ' muted' : ''}` + ` · ${rt.direct ? 'direct' : 'post'} · tier ${Math.round(governor.fps)}` + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
   Object.assign(P, { t: 0, frames: 0, work: 0, sim: 0, draw: 0, slow: 0, worst: 0 });
 }
 // what the governor decides, as it decides it

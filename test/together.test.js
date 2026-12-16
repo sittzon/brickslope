@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { createGameServer } from '../server.js';
 import { Connection } from '../fieldkit/client/connection.js';
 import { Writer } from '../fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, VEH, MAX_TOYS, worldMessage, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, snowballMessage, buildMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, VEH, MAX_TOYS, worldMessage, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, snowballMessage, buildMoveMessage, buildDelMessage, buildMessage, weatherMessage, timeMessage, DAY_START, missionMessage, missionDoMessage, readSnapshot } from '../shared/protocol.js';
 
 class Device extends Connection {
   constructor(port) {
@@ -72,10 +72,16 @@ test('two devices share toys, weather, the time of day, fireworks, snowballs and
     a.send(fireworksMessage(10, 5, 12, 7));
     const fw = await until(() => b.events.find((e) => e.kind === E.FIREWORKS));
     assert.deepEqual([fw.x, fw.y, fw.z, fw.n], [10, 5, 12, 7]);
-    // what a builds with stars, b sees built (a bit each)
-    assert.equal(b.last.builds, 0);
-    a.send(buildMessage(3)); a.send(buildMessage(0));
-    await until(() => b.last.builds === 0b1001);
+    // what a builds with stars, b sees built, where it was put; the rink only once; moved, and taken away
+    assert.deepEqual(b.last.builds, []);
+    a.send(buildMessage({ kind: 3, x: 26, z: 59.5, yaw: 0 })); a.send(buildMessage({ kind: 0, x: 40.5, z: 30.25, yaw: 1.5 })); a.send(buildMessage({ kind: 3, x: 1, z: 1, yaw: 0 }));
+    await until(() => b.last.builds.length === 2);
+    const sm = b.last.builds.find((o) => o.kind === 0);
+    assert.deepEqual([sm.x, sm.z, Math.round(sm.yaw * 100) / 100], [40.5, 30.25, 1.5]);
+    a.send(buildMoveMessage(sm.id, 12, -8.5, 3));
+    await until(() => b.last.builds.some((o) => o.id === sm.id && o.x === 12 && o.z === -8.5));
+    a.send(buildDelMessage(sm.id));
+    await until(() => b.last.builds.length === 1 && b.last.builds[0].kind === 3);
     // a snowball from a flies on b's screen too, with who threw it
     a.send(snowballMessage([20.5, 4.25, 30], [-12, 6.5, 3.75]));
     const sb = await until(() => b.events.find((e) => e.kind === E.SNOWBALL));

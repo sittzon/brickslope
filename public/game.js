@@ -4,7 +4,7 @@ TELEMETRY.mark('scripts to game.js');
 // app.js (an ES module using fieldkit) fills these in: frame(dt) each frame, event(name, pos) on game events
 const HOOKS={frame:null,event:null};
 // playing together: app.js replaces these with the network's when a server answers (net.js); alone they do nothing
-const NET={online:false,build:()=>false,snowball:()=>false,animal:()=>'🙂',world:()=>{},friends:()=>[],driverOf:()=>null,toy:()=>false,untoy:()=>false,fireworks:()=>false,weather:()=>{},time:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
+const NET={online:false,build:()=>false,buildMove:()=>false,buildDel:()=>false,snowball:()=>false,animal:()=>'🙂',world:()=>{},friends:()=>[],driverOf:()=>null,toy:()=>false,untoy:()=>false,fireworks:()=>false,weather:()=>{},time:()=>{},friendOf:()=>null,clock:()=>null,mission:()=>false,missionDo:()=>{},leader:()=>true};const emit=(n,p)=>{try{HOOKS.event&&HOOKS.event(n,p);}catch(e){console.error(e);}};
 // ---------- math ----------
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -88,6 +88,25 @@ function meshSph(A=16,B=10){const P=[],N=[],I=[];for(let j=0;j<=B;j++){const t=j
  for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=j*(A+1)+i,b=a+A+1;I.push(a,b,a+1,a+1,b,b+1);}return{P,N,I};}
 
 // ---------- shaders ----------
+// DIRECT: straight to the screen (the cheapest levels: no bloom, blur or ambient occlusion to do after), so the
+// exposure, tone curve, saturation, contrast and vignette of the final pass are done here, and there is no float
+// target or final pass at all: an old iPad's tile GPU pays most for those. Half precision there too, but positions.
+const GRADE=`
+#if DIRECT
+uniform float uExp,uSat,uCon,uVig,uFade;uniform vec3 uTint;uniform highp vec2 uGRes;
+vec3 grade(vec3 c){c*=uExp*uTint;c=clamp((c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14),0.,1.);float l=dot(c,vec3(0.2126,0.7152,0.0722));c=mix(vec3(l),c,uSat);c=clamp((c-0.5)*uCon+0.5,0.,1.);
+ vec2 uv=gl_FragCoord.xy/uGRes;vec2 vd=(uv-.5)*vec2(uGRes.x/uGRes.y,1.)*0.9;c*=1.-uVig*dot(vd,vd);return pow(c,vec3(1./2.2))*uFade;}
+#endif
+`;
+const PREC=`#ifndef DIRECT
+#define DIRECT 0
+#endif
+#if DIRECT
+precision mediump float;
+#else
+precision highp float;
+#endif
+`;
 const SKYFN=`
 uniform vec3 uSkyTop,uSkyHor,uGround,uSun,uSunCol;
 vec3 sky(vec3 d){float t=clamp(d.y,0.,1.);vec3 c=mix(uSkyHor,uSkyTop,pow(t,0.45));if(d.y<0.)c=mix(uSkyHor,uGround,clamp(-d.y*4.,0.,1.));return c;}
@@ -116,9 +135,10 @@ const FS_SCENE=`#version 300 es
 #ifndef LAMPS
 #define LAMPS 0
 #endif
-precision highp float;precision highp sampler2DShadow;
-in vec3 vW,vN,vL,vH,vC,vM,vR0,vR1,vR2,vV;
-uniform vec3 uCamPos,uCamDir;uniform int uOrtho,uBox;uniform mat4 uLightVP;uniform sampler2DShadow uShadow;uniform float uTexel,uAmb,uFog,uGlow,uFogStart,uGlowBase;uniform vec3 uFogCol;uniform mat4 uView;
+${PREC}precision highp sampler2DShadow;
+in highp vec3 vW;in vec3 vN,vL,vH,vC,vM,vR0,vR1,vR2;in highp vec3 vV;
+uniform highp vec3 uCamPos;uniform vec3 uCamDir;uniform int uOrtho,uBox;uniform highp mat4 uLightVP;uniform sampler2DShadow uShadow;uniform float uTexel,uAmb,uFog,uGlow,uFogStart,uGlowBase;uniform vec3 uFogCol;uniform highp mat4 uView;
+${GRADE}
 layout(location=0) out vec4 oCol;
 #if GBUF==3
 layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
@@ -161,28 +181,39 @@ void main(){
  for(int i=0;i<LAMPS;i++){vec4 Lp=uLamp[i];vec3 dl=Lp.xyz-vW;float d2=dot(dl,dl),r2=Lp.w*Lp.w;if(d2<r2){float a=1.-d2/r2;a*=a;col+=alb*vec3(1.,.6,.28)*uLampK*a*(.25+.75*max(dot(N,dl*inversesqrt(d2+1e-4)),0.));}}
 #endif
  if(uFog>0.){float d=uOrtho==1?max(dot(vW-uCamPos,uCamDir)-uFogStart,0.):max(length(vW-uCamPos)-uFogStart,0.);float f=1.-exp(-d*uFog);col=mix(col,uFogCol,f);}
+#if DIRECT
+ oCol=vec4(grade(col),1.);
+#else
  oCol=vec4(col,1.);
+#endif
 #if GBUF==3
  oPos=vec4(vV,1.);oNor=vec4(normalize(mat3(uView)*N),1.);
 #endif
 }`;
 const VS_FS=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID==1)?3.:-1.,(gl_VertexID==2)?3.:-1.);gl_Position=vec4(p,0.,1.);}`;
+// the sky's triangle at the far plane: drawn after everything with the depth test, it is shaded only where it shows
+const VS_SKY=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID==1)?3.:-1.,(gl_VertexID==2)?3.:-1.);gl_Position=vec4(p,1.,1.);}`;
 const FS_SKY=`#version 300 es
 #ifndef GBUF
 #define GBUF 3
 #endif
-precision highp float;uniform mat4 uInvVP;uniform vec2 uRes;uniform int uOrtho;uniform vec3 uBgTop,uBgBot;uniform float uStars;
+${PREC}uniform highp mat4 uInvVP;uniform highp vec2 uRes;uniform int uOrtho;uniform vec3 uBgTop,uBgBot;uniform float uStars;
 layout(location=0) out vec4 oCol;
 #if GBUF==3
 layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
 #endif
-${SKYFN}
-void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 c;
+${SKYFN}${GRADE}
+void main(){highp vec2 uv=gl_FragCoord.xy/uRes;vec3 c;
  if(uOrtho==1){c=mix(uBgBot,uBgTop,smoothstep(0.,1.,uv.y));float r=length((uv-vec2(.5,.55))*vec2(uRes.x/uRes.y,1.));c*=1.-0.18*r*r;}
- else{vec4 a=uInvVP*vec4(uv*2.-1.,-1.,1.),b=uInvVP*vec4(uv*2.-1.,1.,1.);vec3 d=normalize(b.xyz/b.w-a.xyz/a.w);c=sky(d);float sd=max(dot(d,uSun),0.);c+=uSunCol*(pow(sd,1400.)*30.+pow(sd,10.)*0.22);
+ else{highp vec4 a=uInvVP*vec4(uv*2.-1.,-1.,1.),b=uInvVP*vec4(uv*2.-1.,1.,1.);highp vec3 d=normalize(b.xyz/b.w-a.xyz/a.w);c=sky(d);float sd=max(dot(d,uSun),0.);c+=uSunCol*(pow(sd,1400.)*30.+pow(sd,10.)*0.22);
   if(uStars>0.&&d.y>0.){vec3 q=floor(d*360.);float h=hash3(q);c+=step(.9975,h)*uStars*(1.+2.*fract(h*91.7))*smoothstep(0.,.3,d.y);}}
+ #if DIRECT
+ oCol=vec4(grade(c),1.);
+ #else
  oCol=vec4(c,1.);
+ #endif
 #if GBUF==3
  oPos=vec4(0.);oNor=vec4(0.);
 #endif
@@ -371,7 +402,8 @@ function Hf0(x,z){let h=rawH(x,z);const K=hf0k();
  return h;}
 // ... and the railway's bed: cut down to the rails, or (over a tunnel) kept well above them; the stations level
 function Hf(x,z){let h=Hf0(x,z);const T=trackQ(x,z);
- if(T){const k=1-smooth(2,5.5,T.d);if(k>0)h=mix(h,mix(Math.max(h,T.h+3.6),T.h,T.w),k);}
+ // (tunnel or not by the same line as the bore, tunnelTop: a blend across the mouth left a bank of snow and stone in it)
+ if(T){const k=1-smooth(2,5.5,T.d);if(k>0)h=mix(h,T.w<.5?Math.max(h,T.h+3.6):T.h,k);}
  for(const st of STATIONS)h=mix(h,st.y,rectM(x,z,st.rect[0],st.rect[1],st.rect[2],st.rect[3],1.5));
  return h;}
 const q=h=>Math.max(PL,Math.round(h/PL)*PL);
@@ -478,7 +510,9 @@ const inFine=(x,z)=>x>=G0&&z>=G0&&x<G0+GS&&z<G0+GS;
 const CH=new Float32Array((GS+1)*(GS+1));const ci=(i,j)=>(i-G0)*(GS+1)+(j-G0);
 const PBOX=[G0,G0,G0+GS,G0+GS];// (pisteDist rejects per piste by its own box)
 for(let i=G0;i<=G0+GS;i++)for(let j=G0;j<=G0+GS;j++){let h=Hf(i,j);
- if(i>PBOX[0]&&i<PBOX[2]&&j>PBOX[1]-6&&j<PBOX[3]&&pisteDist(i,j).d<1.2){let s=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)s+=Hf(i+a*1.2,j+b*1.2);h=s/9;}
+ // (a run's ground is smoothed, but not over the open rail bed, 4.1: the bore's width TUN_W and 1.5 m; that would spread a
+ // tunnel's hill over its mouth)
+ const tq=trackQ(i,j);if(i>PBOX[0]&&i<PBOX[2]&&j>PBOX[1]-6&&j<PBOX[3]&&!(tq&&tq.w>=.5&&tq.d<4.1)&&pisteDist(i,j).d<1.2){let s=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)s+=Hf(i+a*1.2,j+b*1.2);h=s/9;}
  CH[ci(i,j)]=qc(h);}
 const CELL=new Array(GS*GS);const cid=(x,z)=>(x-G0)*GS+(z-G0);
 const village=(x,z)=>x>=44&&z>=47&&x<70&&z<70;
@@ -515,11 +549,14 @@ const isleIn=(x,z,m=0)=>isleR(x,z)<isleLim(x,z)-m/80;
 // The tunnels are hollow: over the bore (TUN_W either side of the rails, up to the lining's roof) the hillside is cut
 // open where it comes lower than the roof (at the mouths), and brick columns stop above it; buildRailway lines it.
 const TUN_W=2.6,TUN_H=2.95,TUN_ROOF=.4;
-function tunnelTop(x,z){const q=trackQ(x+.5,z+.5);return q&&q.w<.5&&q.d<TUN_W+.4?q.h+TUN_H+TUN_ROOF:null;}
+// (mouth: the cells the portal crosses, a corner over the tunnel and the middle not: opened too, with a floor at the rails)
+function tunnelTop(x,z,o=null){const q=trackQ(x+.5,z+.5);if(!q||q.d>=TUN_W+.4)return null;const top=q.h+TUN_H+TUN_ROOF;if(q.w<.5)return top;
+ for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]]){const r=trackQ(x+a,z+b);if(r&&r.w<.5){if(o)o.mouth=q.h;return top;}}return null;}
 function buildTerrain(o){
  for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){const c=CELL[cid(x,z)];const[cc,m]=capStyle(c.t,x,z);
   const inI=!o.game||isleIn(x+.5,z+.5);TMT=inI?TM:FARM;TGT=inI?SC:FAR;
-  const tt=tunnelTop(x,z);if(tt!=null&&(c.steep?c.colH-PL<tt:Math.min(...c.c)<tt))continue;// (the bore and its roof take this cell)
+  const mo={},tt=tunnelTop(x,z,mo);if(tt!=null&&(c.steep?c.colH-PL<tt:Math.min(...c.c)<tt)){// (the bore and its roof take this cell)
+   if(mo.mouth!=null)W.box([x+.5,mo.mouth-.15,z+.5],[1,.2,1],C.dgrey,MAT(.2));continue;}
   if(c.steep){const h=c.colH,base=Math.max(Math.min(c.mn,h)-2.5,tt??-1e9);const cap=c.snowCap?jit(C.snow,x,z):cc,cm=c.snowCap?MAT(.35,0,1):m;
    const rc=((x*7+z*3)%5===0)?C.rock2:C.rock;W.box([x+.5,(h-PL+base)/2,z+.5],[1,h-PL-base,1],rc,MAT(0.3));W.box([x+.5,h-PL/2,z+.5],[1,PL,1],cap,cm);
    if(!o.noStuds)for(const[a,b]of[[.25,.25],[.75,.25],[.25,.75],[.75,.75]])W.stud([x+a,h+.06,z+b],[.3,.12,.3],cap,cm);continue;}
@@ -931,7 +968,7 @@ const VS_BB=`#version 300 es
 precision highp float;
 layout(location=0) in vec2 aQ;layout(location=1) in vec4 iT;layout(location=2) in float iV;
 uniform mat4 uVP,uView;uniform vec3 uCamPos;uniform vec3 uBox;
-out vec3 vW,vR,vU,vF,vV;out vec2 vUV;
+out highp vec3 vW;out vec3 vR,vU,vF;out highp vec3 vV;out vec2 vUV;
 void main(){vec3 b=iT.xyz;float s=iT.w;vec3 d=uCamPos-b;float h=length(d.xz);vec3 F=normalize(d);
  vec3 R=h>1e-4?vec3(d.z,0.,-d.x)/h:vec3(1.,0.,0.);vec3 U=cross(F,R);
  float e=asin(clamp(F.y,0.,1.));float k=clamp(floor(e/${(22*Math.PI/180).toFixed(5)}+.5),0.,3.);
@@ -944,14 +981,14 @@ const FS_BB=`#version 300 es
 #ifndef GBUF
 #define GBUF 3
 #endif
-precision highp float;precision highp sampler2DShadow;
-in vec3 vW,vR,vU,vF,vV;in vec2 vUV;
-uniform sampler2D uAlb,uNrm;uniform sampler2DShadow uShadow;uniform mat4 uLightVP,uView;uniform float uTexel,uAmb,uFog,uFogStart;uniform vec3 uCamPos,uFogCol;
+${PREC}precision highp sampler2DShadow;
+in highp vec3 vW;in vec3 vR,vU,vF;in highp vec3 vV;in vec2 vUV;
+uniform sampler2D uAlb,uNrm;uniform sampler2DShadow uShadow;uniform highp mat4 uLightVP,uView;uniform float uTexel,uAmb,uFog,uFogStart;uniform highp vec3 uCamPos;uniform vec3 uFogCol;
 layout(location=0) out vec4 oCol;
 #if GBUF==3
 layout(location=1) out vec4 oPos;layout(location=2) out vec4 oNor;
 #endif
-${SKYFN}
+${SKYFN}${GRADE}
 void main(){vec4 a=texture(uAlb,vUV);if(a.a<.5)discard;vec3 n=texture(uNrm,vUV).xyz*2.-1.;vec3 N=normalize(n.x*vR+n.y*vU+n.z*vF);
  vec3 alb=pow(a.rgb,vec3(2.2));float ndl=max(dot(N,uSun),0.);float sh=1.;
 #if PCF>=0
@@ -960,7 +997,11 @@ void main(){vec4 a=texture(uAlb,vUV);if(a.a<.5)discard;vec3 n=texture(uNrm,vUV).
  vec3 hemi=mix(uGround,uSkyTop,N.y*.5+.5);float wrap=max((dot(N,uSun)+0.25)/1.25,0.);
  vec3 col=alb*hemi*uAmb+alb*uSunCol*mix(ndl,wrap,0.25)*sh;
  if(uFog>0.){float d=max(length(vW-uCamPos)-uFogStart,0.);col=mix(col,uFogCol,1.-exp(-d*uFog));}
+#if DIRECT
+ oCol=vec4(grade(col),1.);
+#else
  oCol=vec4(col,1.);
+#endif
 #if GBUF==3
  oPos=vec4(vV,1.);oNor=vec4(normalize(mat3(uView)*N),1.);
 #endif
@@ -1025,7 +1066,7 @@ class RT{
   if(mesh&&mesh.length){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.STATIC_DRAW);
    for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:mesh.length/12,tag});}}
  // each square of trees gets its trees as pictures too (a tree's pieces all stand at its x,z: the same square)
- treeBoards(cells,T,CH){const gl=this.gl;if(!this.bbQuad){this.bakeTrees();const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,1,1,1]),gl.STATIC_DRAW);this.bbQuad=b;}
+ treeBoards(cells,T,CH){const gl=this.gl;if(!this.bbQuad){this.bakeTrees();const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,.42,1,.42,-.32,1,.32,1]),gl.STATIC_DRAW);this.bbQuad=b;}
   const by=new Map();for(let i=0;i<T.length;i+=5){const k=Math.floor(T[i]/CH)+','+Math.floor(T[i+2]/CH);if(!by.has(k))by.set(k,[]);by.get(k).push(T[i],T[i+1],T[i+2],T[i+3],T[i+4]);}
   for(const[k,a]of by){const c=cells.get(k);if(!c||!c.ch)continue;const vao=gl.createVertexArray();gl.bindVertexArray(vao);
    gl.bindBuffer(gl.ARRAY_BUFFER,this.bbQuad);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
@@ -1117,26 +1158,33 @@ class RT{
   // (no shadows: the map stays cleared, so everything is lit)
   if(F.shadows!==false){planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1),(F.smallPx||0)*2);}gl.disable(gl.POLYGON_OFFSET_FILL);
   // scene: colour, position and normal for ambient occlusion and depth blur; colour alone without them (thin)
-  const thin=!F.ao&&!(F.depth&&F.depth.amt>0),gb=`#define GBUF ${thin?1:3}\n`;
-  gl.bindFramebuffer(gl.FRAMEBUFFER,thin?R.fScene1:R.fScene);gl.viewport(0,0,IW,IH);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  const thin=!F.ao&&!(F.depth&&F.depth.amt>0);
+  // straight to the screen when nothing comes after the scene (no bloom, no blur, no speed lines; the canvas its size)
+  const direct=!!F.direct&&thin&&F.bloom===false&&!(F.taps>0)&&!(F.speed>0.001)&&IW===OW&&IH===OH;this.direct=direct;
+  const gb=`#define GBUF ${thin?1:3}\n#define DIRECT ${direct?1:0}\n`;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,direct?null:thin?R.fScene1:R.fScene);gl.viewport(0,0,IW,IH);gl.clearColor(0,0,0,direct?1:0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const setSky=u=>{gl.uniform3fv(u.uSkyTop,L.skyTop);gl.uniform3fv(u.uSkyHor,L.skyHor);gl.uniform3fv(u.uGround,L.ground);gl.uniform3fv(u.uSun,L.sun);gl.uniform3fv(u.uSunCol,L.sunCol);};
-  gl.disable(gl.DEPTH_TEST);let p=this.variant(VS_FS,FS_SKY,gb);gl.useProgram(p.p);setSky(p.u);gl.uniformMatrix4fv(p.u.uInvVP,false,inv);gl.uniform2f(p.u.uRes,IW,IH);gl.uniform1i(p.u.uOrtho,0);gl.uniform3fv(p.u.uBgTop,L.bgTop);gl.uniform3fv(p.u.uBgBot,L.bgBot);gl.uniform1f(p.u.uStars,L.stars||0);gl.drawArrays(gl.TRIANGLES,0,3);
+  const setGrade=u=>{if(!direct)return;gl.uniform1f(u.uExp,L.exposure??0.85);gl.uniform3fv(u.uTint,L.tint||[1,1,1]);gl.uniform1f(u.uSat,L.sat??1.12);gl.uniform1f(u.uCon,L.con??1.05);gl.uniform1f(u.uVig,L.vig??0.35);gl.uniform1f(u.uFade,F.fade??1);gl.uniform2f(u.uGRes,IW,IH);};
+  let p;
   // the lamps' light only at night (and only on levels that can afford it): by day the variant without it
   // (the variant with the lamps' light: compiled in the background while it is still day, and used once it is ready)
   const sd=gb+`#define PCF ${F.shadows===false?-1:F.pcf??2}\n`,lampDefs=F.lampN?sd+`#define LAMPS ${F.lampN}\n`:null;
   let nl=F.lamps&&(L.lampK||0)>0.01?F.lamps.length/4:0;
   const pl=lampDefs?this.soon(VS_SCENE,FS_SCENE,lampDefs):null;if(!pl)nl=0;
-  gl.enable(gl.DEPTH_TEST);p=nl?pl:this.variant(VS_SCENE,FS_SCENE,sd+`#define LAMPS 0\n`);const u=p.u;gl.useProgram(p.p);setSky(u);
+  gl.enable(gl.DEPTH_TEST);p=nl?pl:this.variant(VS_SCENE,FS_SCENE,sd+`#define LAMPS 0\n`);const u=p.u;gl.useProgram(p.p);setSky(u);setGrade(u);
   if(nl){gl.uniform4fv(u.uLamp,F.lamps);gl.uniform1f(u.uLampK,L.lampK*1.1);}
   gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uView,false,view);gl.uniformMatrix4fv(u.uLightVP,false,LVP);gl.uniform3fv(u.uCamPos,cam.pos);gl.uniform3fv(u.uCamDir,norm(sub(cam.target,cam.pos)));gl.uniform1i(u.uOrtho,0);
   gl.uniform1f(u.uTexel,1/SS);gl.uniform1f(u.uAmb,L.amb);gl.uniform1f(u.uFog,L.fog||0);gl.uniform3fv(u.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(u.uGlow,L.glow||0);gl.uniform1f(u.uFogStart,L.fogStart||0);gl.uniform1f(u.uGlowBase,L.glowBase??1);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.shTex);gl.uniform1i(u.uShadow,0);this.drawAll(u,false,this.Pc,ch=>ch.lod,F.smallPx||0);
-  if(this.bbQ.length){const b=this.variant(VS_BB,FS_BB,sd),v=b.u;gl.useProgram(b.p);setSky(v);
+  if(this.bbQ.length){const b=this.variant(VS_BB,FS_BB,sd),v=b.u;gl.useProgram(b.p);setSky(v);setGrade(v);
    gl.uniformMatrix4fv(v.uVP,false,VP);gl.uniformMatrix4fv(v.uView,false,view);gl.uniformMatrix4fv(v.uLightVP,false,LVP);gl.uniform3fv(v.uCamPos,cam.pos);gl.uniform3f(v.uBox,TREEW,TREEV[0],TREEV[1]);
    gl.uniform1f(v.uTexel,1/SS);gl.uniform1f(v.uAmb,L.amb);gl.uniform1f(v.uFog,L.fog||0);gl.uniform3fv(v.uFogCol,L.fogCol||L.skyHor);gl.uniform1f(v.uFogStart,L.fogStart||0);gl.uniform1i(v.uShadow,0);
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.bbTex[0]);gl.uniform1i(v.uAlb,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.bbTex[1]);gl.uniform1i(v.uNrm,2);
-   for(const ch of this.bbQ){gl.bindVertexArray(ch.bb.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,ch.bb.n);}gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);}
-  gl.disable(gl.DEPTH_TEST);
+   for(const ch of this.bbQ){gl.bindVertexArray(ch.bb.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,6,ch.bb.n);}gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);}
+  // the sky last, at the far plane: shaded only where nothing was drawn
+  gl.depthFunc(gl.LEQUAL);gl.depthMask(false);p=this.variant(VS_SKY,FS_SKY,gb);gl.useProgram(p.p);setSky(p.u);setGrade(p.u);gl.uniformMatrix4fv(p.u.uInvVP,false,inv);gl.uniform2f(p.u.uRes,IW,IH);gl.uniform1i(p.u.uOrtho,0);gl.uniform3fv(p.u.uBgTop,L.bgTop);gl.uniform3fv(p.u.uBgBot,L.bgBot);gl.uniform1f(p.u.uStars,L.stars||0);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.depthMask(true);gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);
+  if(direct)return VP;
   const pass=(p,f,w,h,srcs,set)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.useProgram(p.p);srcs.forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(p.u[n],i);});gl.uniform2f(p.u.uRes,w,h);set&&set(p.u);gl.drawArrays(gl.TRIANGLES,0,3);};
   if(F.ao)pass(this.P.ao,R.fAO,R.AW,R.AH,[['uPos',R.pos],['uNor',R.nor]],u=>{gl.uniform3fv(u.uK,this.K);gl.uniformMatrix4fv(u.uProj,false,proj);gl.uniform1f(u.uRad,F.aoRad);});
   // (without ambient occlusion there is nothing to put on the colour: the passes after read it as it is)
@@ -1777,7 +1825,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const IW=W2,IH=H2;G.renderH=IH;const k=G.k,e3=ease(smooth(0.3,1,k));
  const t1=performance.now();const cam=camera();drawDynamic(cam);
  const L=Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)});
- const F={shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,pcf:Q.pcf,taps:Q.taps,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
+ const F={direct:Q.fx>=7,shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,pcf:Q.pcf,taps:Q.taps,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
   tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5),
   lamps:(G.look.lampK||0)>0.01?pickLamps(cam.k>0.5?cam.pos:cam.target):null,lampN:Q.lamps};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
@@ -1906,7 +1954,7 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
   $('bAct').hidden=!a;if($('actLbl').textContent!==(a?a.label:''))$('actLbl').textContent=a?a.label:'';}
  else if(G.mode==='drive'){const a=DRIVE.action();$('bAct').hidden=!a;if($('actLbl').textContent!==(a?a.label:''))$('actLbl').textContent=a?a.label:'';DRIVE.hud();}
  MISSIONS.hud();MAP.update(performance.now());
- const tt=G.toastT-G.t;$('toast').style.opacity=tt>0?Math.min(1,tt):0;$('toybar').hidden=G.mode!=='iso';if(G.mode!=='iso'&&!$('shop').hidden)BUILD.open(false);}
+ const tt=G.toastT-G.t;$('toast').style.opacity=tt>0?Math.min(1,tt):0;$('toybar').hidden=G.mode!=='iso';if(G.mode!=='iso'){if(!$('shop').hidden)BUILD.open(false);if(BUILD.placing||!$('bcard').hidden)BUILD.leaveOverview();}}
 const flat2=(a,b)=>(a[0]-b[0])**2+(a[2]-b[2])**2;
 function toast(m){$('toast').textContent=m;if(!G)return;G.toastT=G.t+3;fadeHint();}// (before the resort is built, e.g. a slow device welcomed early: just the text)
 // ---------- boot ----------

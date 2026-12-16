@@ -152,6 +152,9 @@ const I18N = (() => {
     '🔧 {lift} has stopped. The mechanic is fixing it!': '🔧 {lift} har stannat. Mekanikern lagar den!', '🔧 The lift has stopped': '🔧 Liften har stannat',
     // building with stars
     'Build': 'Bygg', '🏗️ Build with your stars': '🏗️ Bygg med dina stjärnor', '✅ Built': '✅ Byggd',
+    'Christmas tree': 'Julgran', 'Snow castle': 'Snöslott', 'Waffle stand': 'Våffelstuga', 'Sauna': 'Bastu', 'Carousel': 'Karusell', 'Ferris wheel': 'Pariserhjul',
+    '👆 Tap where it should go': '👆 Tryck där den ska stå', '✓ Build here': '✓ Bygg här', '✓ Move here': '✓ Flytta hit', 'Turn left': 'Vrid åt vänster', 'Turn right': 'Vrid åt höger', 'Cancel': 'Avbryt',
+    '🙅 Not there: it needs open, flat snow': '🙅 Inte där: den behöver öppen, plan snö', '{what} has moved': '{what} har flyttats', '📍 Move': '📍 Flytta', '🗑️ Take away': '🗑️ Ta bort', 'Taken away: ⭐ {n} back': 'Borttagen: ⭐ {n} tillbaka',
     'Giant snowman': 'Jättesnögubbe', 'Hot-dog stand': 'Korvkiosk', 'Igloo café': 'Igloo-kafé', 'Ice rink': 'Skridskobana', 'Terrain park': 'Hopp-park',
     'New: {what}!': 'Nytt: {what}!', '⭐ {n} more stars to build that!': '⭐ {n} stjärnor till så kan du bygga den!',
     // families and friends

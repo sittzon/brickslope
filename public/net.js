@@ -11,7 +11,7 @@
 // offline) the page never connects and the game plays alone, as before.
 import { Connection } from '/fieldkit/client/connection.js';
 import { Writer } from '/fieldkit/wire/codec.js';
-import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, PULKA, VEH_KINDS, ANIMALS, ANIMAL_NAMES, COLORS, TOY_KINDS, WEATHERS, WORLDS, HATS, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, snowballMessage, buildMessage, weatherMessage, worldMessage, timeMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
+import { TICK_MS, SNAPSHOT_EVERY, S, E, POSE, PULKA, VEH_KINDS, ANIMALS, ANIMAL_NAMES, COLORS, TOY_KINDS, WEATHERS, WORLDS, HATS, helloMessage, stateMessage, toyMessage, untoyMessage, fireworksMessage, snowballMessage, buildMessage, buildMoveMessage, buildDelMessage, weatherMessage, worldMessage, timeMessage, missionMessage, missionDoMessage, planParts, readSnapshot } from '/shared/protocol.js';
 
 const $ = (id) => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -98,7 +98,10 @@ export function startNet() {
   // ---------- what the game calls while connected ----------
   NET.toy = (t) => { if (!NET.online) return false; net.send(toyMessage({ kind: TOY_KINDS.indexOf(t.kind), x: t.x, z: t.z, yaw: t.yaw, col: Math.max(0, JACK.indexOf(t.col)) })); return true; };
   NET.untoy = (id) => { if (!NET.online) return false; net.send(untoyMessage(id)); return true; };
-  NET.build = (id) => { if (!NET.online) return false; net.send(buildMessage(id)); return true; };
+  // built with stars: put down ({kind, x, z, yaw}), moved and taken away, for everyone
+  NET.build = (b) => { if (!NET.online) return false; net.send(buildMessage(b)); return true; };
+  NET.buildMove = (id, x, z, yaw) => { if (!NET.online) return false; net.send(buildMoveMessage(id, x, z, yaw)); return true; };
+  NET.buildDel = (id) => { if (!NET.online) return false; net.send(buildDelMessage(id)); return true; };
   NET.snowball = (p, v) => { if (!NET.online) return false; net.send(snowballMessage(p, v)); return true; };
   NET.animal = (slot) => ANIMALS[slot] || '🙂';
   NET.fireworks = (p, n) => { if (!NET.online) return false; net.send(fireworksMessage(p[0], p[1], p[2], n)); return true; };

@@ -72,6 +72,9 @@ body:has(#toolHint:not([hidden])) #hint{display:none}/* (apart: Safari before 15
 #shopList{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
 #shopList .sc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;min-height:110px;border-radius:14px;background:rgba(255,255,255,.1)}
 #shopList .si{font-size:34px;line-height:1}#shopList .sn{font-weight:700;font-size:13px;text-align:center;white-space:normal}#shopList .sp{font-weight:800;color:#FACC15}
+#placeBar,#bcard{position:fixed;left:50%;bottom:calc(var(--sb) + var(--toyh) + 22px);transform:translateX(-50%);padding:10px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:6;max-width:calc(100vw - 20px)}
+#placeBar .pb,#bcard .pb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#placeBar button,#bcard button{min-height:44px;min-width:48px;padding:0 14px;font-size:18px;font-weight:700;border-radius:12px}
+#placeOk.go{background:#16A34A;color:#fff}#placeOk:disabled{opacity:.45}#bcardDel{background:rgba(220,38,38,.35)}#placeMsg,#bcardName{font-weight:700;font-size:16px;white-space:nowrap}
 #shopList .sc.dear{opacity:.55}#shopList .sc.built{background:rgba(34,197,94,.25)}#shopList .sc.built .sp{color:#86EFAC}
 #labels{position:fixed;inset:0;pointer-events:none}.lab{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:4px 9px;border-radius:999px;background:#F97316;color:#0F172A;font-weight:700;font-size:13px;white-space:nowrap}
 .lab.bub{background:#fff;font-size:20px;line-height:24px;padding:3px 7px;border-radius:14px 14px 14px 4px;box-shadow:0 2px 6px rgba(15,23,42,.35)}.lab.bub.happy{background:#FDE68A}
@@ -169,6 +172,8 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 </div>
 
 <div id="shop" class="glass" hidden role="dialog" data-t-aria="Build"><div id="shopTop"><b data-t="🏗️ Build with your stars">🏗️ Build with your stars</b><span id="shopStars"></span><button id="shopX" data-t-aria="Close">✕</button></div><div id="shopList"></div></div>
+<div id="placeBar" class="glass" hidden role="dialog" data-t-aria="Build"><span id="placeMsg"></span><div class="pb"><button id="placeL" data-t-aria="Turn left">⟲</button><button id="placeR" data-t-aria="Turn right">⟳</button><button id="placeOk" class="go"></button><button id="placeX" data-t-aria="Cancel">✕</button></div></div>
+<div id="bcard" class="glass" hidden role="dialog"><b id="bcardName"></b><div class="pb"><button id="bcardMove" data-t="📍 Move">📍 Move</button><button id="bcardDel" data-t="🗑️ Take away">🗑️ Take away</button><button id="bcardX" data-t-aria="Close">✕</button></div></div>
 <div id="card" class="glass" hidden><button id="cardX" data-t-aria="Close">✕</button><span id="cardName"></span><span id="cardAct"></span><span id="cardWant"></span><span id="cardSkill"></span><span id="cardGrp"></span>
  <button id="cardGo" data-t="🎿 Ride!">🎿 Ride!</button><button id="cardHeli" hidden></button><div id="cardFun"><button id="cardWave" data-t="👋 Wave">👋 Wave</button><button id="cardHat" data-t="🎩 Hat">🎩 Hat</button></div></div>
 <div id="splat" aria-hidden="true"></div>
