@@ -118,11 +118,36 @@ test('resolution: a pixel budget in the display shape, named resolutions as scal
   assert.deepEqual(renderSize(2532, 1170, 1, 'phone'), [1412, 653], 'a phone: 1280x720 worth of pixels, in its own shape');
   assert.ok(Math.abs(resScale('1080p', 3840, 2160, 'desktop') - 0.75) < 1e-9);
   assert.equal(resScale('0.8', 3840, 2160, 'desktop'), 0.8);
+  // a phone's 1080p is its ceiling, past its 100% (720p's worth): an iPhone at 3x gets 1080p's worth in its shape
+  assert.ok(Math.abs(resScale('1080p', 2532, 1170, 'phone') - 1.5) < 1e-9);
+  assert.deepEqual(renderSize(2532, 1170, resScale('1080p', 2532, 1170, 'phone'), 'phone'), [2118, 979]);
+  assert.ok(resScale('1080p', 3840, 2160, 'tablet') <= 1, 'a tablet stays within its budget');
 });
 
-test('snapRefresh: an interval snaps to the nearest common display rate within 5%', () => {
+test('snapRefresh: an interval snaps to the nearest display rate within 5%, else none', () => {
   assert.equal(snapRefresh(8.2), 1000 / 120);
   assert.equal(snapRefresh(16.9), 1000 / 60);
-  assert.equal(snapRefresh(12.5), 12.5, 'no common rate near: as measured');
+  assert.equal(snapRefresh(12.5), 0, 'no display rate near: none');
+  assert.equal(snapRefresh(18), 0, '55.56 Hz is no display rate');
   assert.equal(snapRefresh(13.5), 1000 / 75, 'the nearest: 75 Hz, not 72');
+});
+
+test('buildSizedCells: the same sorted instances, cells, sizes and perm as buildCells then sortCellsBySize', async () => {
+  const { buildSizedCells } = await import('../gfx/cull.js');
+  const S = 20, n = 5000, data = new Float32Array(n * S);
+  let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+  for (let i = 0; i < n; i++) {
+    const o = i * S, k = rnd() < 0.3 ? 1 : rnd() * 4;   // (many alike: ties keep their input order)
+    data[o] = k; data[o + 5] = rnd() < 0.5 ? k : rnd() * 3; data[o + 10] = rnd() * 2;
+    data[o + 12] = (rnd() - 0.5) * 900; data[o + 13] = rnd() * 20; data[o + 14] = (rnd() - 0.5) * 900; data[o + 15] = 1; data[o + 16] = i;
+  }
+  for (const measure of [undefined, shownSize]) {
+    const p1 = new Int32Array(n), a = buildCells(data, n, S, 32, new Float32Array(n * S), p1);
+    sortCellsBySize(a.sorted, a.cells, S, n, p1, measure);
+    const p2 = new Int32Array(n), b = buildSizedCells(data, n, S, 32, new Float32Array(n * S), p2, measure);
+    assert.deepEqual([...b.sorted], [...a.sorted]);
+    assert.deepEqual([...p2], [...p1]);
+    assert.equal(b.cells.length, a.cells.length);
+    a.cells.forEach((c, i) => { const d = b.cells[i]; assert.equal(d.off, c.off); assert.equal(d.n, c.n); assert.deepEqual(d.c, c.c); assert.equal(d.r, c.r); assert.deepEqual([...d.sizes], [...c.sizes]); });
+  }
 });

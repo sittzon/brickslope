@@ -33,6 +33,11 @@ The URL tree mirrors the file tree (`/core/`, `/wire/`, `/client/`, ...; a game 
 relative imports resolve the same in Node and the browser. Serve everything except `server/`, `pwa/` and `test/`.
 
 - `core/math.js`: clamp / lerp / angles, `mulberry32` (seeded RNG), noise, `mat4`, `rayAABB`.
+- `client/qr.js`: a minimal QR code encoder (byte mode, level M, versions 1-10: up to 213 bytes, enough for a URL):
+  `qrMatrix(text)`, `drawQr(canvas, text, px)`.
+- `core/ed25519.js`: Ed25519 signing (RFC 8032) and SHA-512 in plain JavaScript, for pages where `crypto.subtle`
+  is missing (it exists only on secure pages: https and localhost): `keyPair`, `publicKey`, `sign`, `sha512`. Signing
+  only (a server verifies with Node's crypto), not constant-time: a player's own key on their own device.
 - `wire/`: `codec.js` (`Writer` / `Reader`, big-endian, `pos()` at 1/64 m), `delta.js` (`deltaEncode` /
   `deltaDecode`: XOR against a confirmed body with zero-run packing; `SnapshotBaselines`, which rebuilds the exact
   full snapshot on the client).
@@ -55,7 +60,7 @@ relative imports resolve the same in Node and the browser. Serve everything exce
   - `pwa.js`: `registerWorker`, `reloadForUpdate` (update the worker and reload onto a new build; at most twice a minute), `installPrompt`.
 - `input/`: `devices.js` (`InputDevices`: keyboard, mouse with or without pointer lock, a game-drawn pointer, gamepad with Xbox / PlayStation names, touch stick and look drag) and `menu.js` (`PadMenu`, `VirtualCursor`: HTML menus worked by pad or by the captured mouse).
 - `audio/core.js`: `AudioCore`: master bus, compressor, `muffle()`, noise buffers, reverb, echo, the listener, `_chain` (a positional one-shot with distance low-pass, speed-of-sound delay and a voice limit), `_noise` / `_tone` / `_metal`, `_loop` / `_voiceOut`, `useSamples` / `_sample` / `_hasSample` (sound-file layers). `audio/samples.js`: `SampleBank`: a JSON manifest of sound files with variations, fetched ahead, decoded once per sample rate, formats tried in order; `play()` returns null when a sound isn't there, so the synthesised one stays the fallback.
-- `gfx/`: `program.js` (`Program`, `makePrograms`, `startPrograms` at page load / `takeEarly`), `device.js` (device class, pixel budget, render size), `cull.js` (frustum, `buildCells` / `cullCells`), `gputimer.js`, `geometry.js` (unit primitives).
+- `gfx/`: `program.js` (`Program`, `makePrograms`, `startPrograms` at page load / `takeEarly`; its setters skip a value the uniform already holds - set a uniform only through them, or call `forget()` after a direct `gl.uniform*`), `device.js` (device class, pixel budget, render size), `cull.js` (frustum, `buildCells` / `cullCells`), `gputimer.js`, `geometry.js` (unit primitives).
 - `quality/`: the quality governor (`index.js` exports it all). `governor.js` `QualityGovernor`: three tracks - the
   frame-rate tier, a CPU level (the game's, 0..cpuLevels), a GPU step (the policy's list of [scale, effect level]) - moved
   one at a time by what limits the frame, each step up a trial with backoff; holds, pins, an outside-limit probe;
@@ -64,7 +69,7 @@ relative imports resolve the same in Node and the browser. Serve everything exce
   per device, `gpuName`), `trace.js` (`TraceRecorder`, `replay`), `sim.js` (a modelled device for tests and benches).
   Use: `tick(now)` every rAF, `if (!shouldDraw(now)) return`, then `frame(dt, work, { hold })` after the frame.
   Both games run on it (the older `gfx/adaptive.js` `AdaptiveQuality` is gone).
-- `assets/meshes.js`: `loadMeshes`, a mesh pack (manifest + one binary; detail levels as `_l1` / `_l2`).
+- `assets/meshes.js`: `loadMeshes`, a mesh pack (manifest + one binary; detail levels as `_l1` / `_l2`); `streamMeshes` pack by pack, skipping packs marked `lazy`, which `loadPack` fetches on request.
 - `devtools/profiler.js`: `FrameProfiler` (ms per frame by stage, free while off), `BootLog`.
 
 ## Writing a game on it

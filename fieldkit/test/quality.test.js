@@ -1,7 +1,7 @@
 // The quality governor (fieldkit/quality/) on modelled devices (sim.js) and recorded traces
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { QualityGovernor, Pacer, Meter, fitRefresh, deviceProfile, TraceRecorder, replay } from '../quality/index.js';
+import { QualityGovernor, Pacer, Meter, fitRefresh, deviceProfile, TraceRecorder, replay, policyFor } from '../quality/index.js';
 import { play, governorController } from '../quality/sim.js';
 
 const clock = { now: 0 };
@@ -83,15 +83,18 @@ function stamps(hz, n, { late = 1, skip = () => 1, seed = 7 } = {}) {
 
 test('pacer: the grid fit finds the refresh through late callbacks and skipped refreshes', () => {
   const hzOf = (ts) => Math.round(1000 / fitRefresh(ts));
-  for (const hz of [48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240]) assert.equal(hzOf(stamps(hz, 61)), hz, `${hz} Hz`);
+  for (const hz of [60, 75, 90, 100, 120, 144, 165, 240]) assert.equal(hzOf(stamps(hz, 61)), hz, `${hz} Hz`);
+  // frame times at a rate no display runs: on a display's grid that display (48 and 72 fps are every third and second
+  // refresh of 144 Hz, 50 every second of 100), on none nothing - a frame rate under load, not a refresh
+  for (const [fps, hz] of [[48, 144], [72, 144], [50, 100]]) assert.equal(hzOf(stamps(fps, 61)), hz, `${fps} fps: ${hz} Hz`);
+  assert.equal(fitRefresh(stamps(1000 / 18, 61)), 0, '55.56 Hz: none');
   // 60 Hz with the GPU busy: one and two refreshes a frame, callbacks late by up to 3 ms - never 90 or 120
   assert.equal(hzOf(stamps(60, 61, { late: 3, skip: (i, r) => (r() < 0.5 ? 1 : 2) })), 60);
   assert.equal(hzOf(stamps(60, 61, { late: 3, skip: (i) => (i % 3 ? 1 : 2) })), 60);
   // 120 Hz, the thread busy for 2 and 3 refreshes: 120, not 60
   assert.equal(hzOf(stamps(120, 61, { skip: (i) => (i % 2 ? 2 : 3) })), 120);
-  // 144 Hz busy for 3 refreshes a frame (48 fps): 144 or 48 can't be told apart, and the fit says 48 - the rate it
-  // can't be faster than is taken only with frames that come faster (the pacer's rules); never something between
-  assert.ok([48, 144].includes(hzOf(stamps(144, 61, { skip: () => 3 }))));
+  // 144 Hz busy for 3 refreshes a frame (48 fps): no display runs at 48, so 144
+  assert.equal(hzOf(stamps(144, 61, { skip: () => 3 })), 144);
   // 60 Hz with callbacks either on time or a fixed few ms late (on a finer grid they'd sit strictly): still 60
   for (const lateMs of [4, 5.5]) {
     let r = 99; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
@@ -113,6 +116,17 @@ test('pacer: Safari-like windows on 60 Hz never move it to 90 Hz, and a 60 Hz di
   for (const t of stamps(60, 60 * 4, { late: 4, skip: (i, r) => (r() < 0.6 ? 1 : 2) })) q.tick(t);
   assert.equal(Math.round(1000 / q.vsync), 60);
   assert.deepEqual(q.tiers().map(Math.round), [60, 30]);
+});
+
+test('pacer: a phone GPU-bound at ~18 ms a frame keeps its 60 Hz display, never reads it as 55.56 Hz', () => {
+  // (as an iPhone at 60 fps on QA had it: frames ~18 ms apart, the intervals' estimate 18 ms - near no display rate,
+  // it had been taken as a refresh a little slower than 60 and the game paced to 56 fps)
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const p = new Pacer();
+  let t = 1000;
+  for (let i = 0; i < 60 * 12; i++) { t += 17.6 + 0.8 * r(); p.tick(t); }
+  assert.equal(Math.round(1000 / p.vsync), 60);
+  assert.deepEqual(p.tiers().map(Math.round), [60, 30]);
 });
 
 test('pacer: a phone GPU-bound at ~21 ms a frame, its timestamps jittery, keeps its 60 Hz display', () => {
@@ -298,4 +312,116 @@ test('pacer: Chrome on a 120 Hz Mac, its refreshes in early / late pairs, is nev
   feed(q, [...pairs, ...pairs, pairs[0], pairs[1]]);
   assert.equal(Math.round(1000 / q.vsync), 120);
   assert.deepEqual(q.tiers().map(Math.round), [60, 40, 30]);
+});
+
+test('governor: hitches about once a second (shots in a fight) neither fail nor hold back its climbs', () => {
+  // an iPhone at 30 fps with a GPU to spare, one long frame (150-400 ms: a stall on a shot) about every second - over
+  // 3% of the frames, so a step up had waited for quiet that never came and Auto sat at its lowest step all game
+  let next = 1;
+  const D = { ...phone, cpu: (e, t) => { if (t >= next) { next = t + 0.8 + 0.4 * ((t * 7.3) % 1); return 150 + 250 * ((t * 3.1) % 1); } return 7; }, gpu: () => 8 };
+  const G = gov({ device: 'phone', pins: () => ({ fps: 30 }) });
+  G.g = G.P.steps.length - 1;
+  run(D, G, 120);
+  assert.equal(G.g, 0, `climbed to the top step (${G.g}: ${G.why})`);
+});
+
+test('meter: 30 fps on 60 Hz with callbacks wobbling off the refresh, each long one made up by the next, is on time', () => {
+  // an iPhone's frames at 30 fps: now and then 40-46 ms then 20-26, the pair on time; a real miss (50 ms, the next
+  // on time) still counts
+  const m = new Meter(); let t = 0;
+  const wobble = [33, 44, 22, 33, 33, 41, 25, 33, 46, 20, 33, 33];
+  for (const dt of [...wobble, ...wobble]) { t += dt; m.push(t, dt, 4); }
+  const w = m.take(t + 600, 1000 / 30, 1000 / 60);
+  assert.equal(w.late, 0);
+  const m2 = new Meter(); t = 0;
+  for (const dt of [33, 50, 33, 33, 50, 33, 33, 33, 50, 33, 33, 33]) { t += dt; m2.push(t, dt, 4); }
+  assert.equal(m2.take(t + 600, 1000 / 30, 1000 / 60).late, 3);
+});
+
+// frames straight into the governor: every one `slot` ms but a refresh lost on every `every`-th, whatever the step
+function lostRefreshes(G, every, secs) {
+  clock.now = 0;
+  for (let i = 1; clock.now < secs * 1000; i++) { const dt = i % every ? 1000 / 30 : 1000 / 20; clock.now += dt; G.frame(dt, 4); }
+}
+
+test('governor: a refresh lost now and then at every step (an iPhone at 30 fps) is noise, and Auto still climbs', () => {
+  // ~5% of frames a refresh late (50 ms, not made up) whatever the step: Auto had read it as pressure at its lowest
+  // step and never tried a better one
+  const G = gov({ device: 'phone', pins: () => ({ fps: 30 }) });
+  G.g = G.P.steps.length - 1;
+  lostRefreshes(G, 19, 240);
+  assert.equal(G.g, 0, `climbed to the top step (${G.g}: ${G.why})`);
+});
+
+test('governor: a step never quiet enough to climb from checks a cheaper one, and climbs once that is as late', () => {
+  // settled where its lateness (4%) wasn't enough to step down, with nothing cheaper ever seen to tell that it's the
+  // device's, not the step's
+  const G = gov({ device: 'phone', pins: () => ({ fps: 30 }) });
+  G.g = G.P.steps.length - 3;
+  lostRefreshes(G, 25, 240);
+  assert.equal(G.g, 0, `climbed to the top step (${G.g}: ${G.why})`);
+});
+
+test('pacer: late frames are told apart - a callback turned away early, or none came', () => {
+  const p = new Pacer();
+  // 30 fps on 60 Hz: on time, then a callback 10 ms early turned away (its frame a refresh late), then a refresh lost
+  const V = 1000 / 60, stamps = [1, 2, 3, 4, 5, 6, 7].map((k) => k * V);
+  stamps.push(8 * V - 10, 9 * V, 10 * V, 11 * V, 13 * V, 14 * V, 15 * V);
+  for (const t of stamps) p.gate(t, 30);
+  const P = p.takePace();
+  assert.deepEqual([P.late, P.gate, P.none], [2, 1, 1]);
+  assert.equal(P.log[0].why, 'gate');
+  assert.equal(p.takePace().late, 0);
+});
+
+test('meter: 30 fps on 60 Hz whose callbacks come at uneven times, losing no time over the window, is on time', () => {
+  // an iPhone's frames: 25 and 40 ms apart now and then, 600 of them every 20 s
+  const m = new Meter(); let t = 0;
+  for (const dt of [33, 40, 27, 33, 41, 25, 33, 33, 40, 26, 33, 42, 24, 33, 33]) { t += dt; m.push(t, dt, 4); }
+  assert.equal(m.take(t + 600, 1000 / 30, 1000 / 60).late, 0);
+  // the same with two refreshes lost in every window: late from the second (one lost refresh alone, as a window ending
+  // just after a late frame, isn't judged)
+  const m2 = new Meter(); t = 0; let late = 0;
+  for (let k = 0; k < 3; k++) {
+    for (const dt of [33, 40, 27, 33, 50, 33, 33, 50, 40, 26, 33, 42, 24, 33, 33]) { t += dt; m2.push(t, dt, 4); }
+    t += 1; late += m2.take(t + 600, 1000 / 30, 1000 / 60).late;
+  }
+  assert.ok(late >= 2, `late ${late}`);
+});
+
+test('governor: putting the picture first (rateLast), it climbs the steps before it tries a faster rate', () => {
+  // a phone at 30 fps that can't hold 60 at any step: with Sharpness preferred, every step up comes before the first
+  // try at 60; otherwise the rate is tried first
+  const D = { ...phone, gpu: () => 20 };
+  const order = (rateLast) => {
+    const P = { ...policyFor('phone'), rateLast };
+    const G = gov({ device: 'phone', policy: P }); G.k = 1; G.g = P.steps.length - 1;
+    run(D, G, 120);
+    return G.log.filter((l) => l.what.startsWith('try ')).map((l) => l.what.slice(4));
+  };
+  const sharp = order(true), firstRate = sharp.indexOf('rate');
+  assert.ok(firstRate > 0 && sharp.slice(0, firstRate).every((k) => k[0] !== 'r'), sharp.join(' '));
+  assert.ok(sharp.slice(0, firstRate).filter((k) => k[0] === 'g').length >= policyFor('phone').steps.length - 1, `every step first: ${sharp.join(' ')}`);
+  assert.equal(order(false)[0], 'rate');
+});
+
+test('governor: a step up that reallocates waits for a safe moment, and with none coming climbs after 20 s', () => {
+  // a phone, every step up in size reallocating its targets, a player who never dies
+  const P = { ...policyFor('phone') }; P.alloc = P.steps.map(() => true);
+  const G = gov({ device: 'phone', policy: P, pins: () => ({ fps: 30 }), safe: () => false });
+  G.g = P.steps.length - 1;
+  run({ ...phone, gpu: () => 8 }, G, 60);
+  const tries = G.log.filter((l) => l.what.startsWith('try g'));
+  assert.ok(tries.length >= 2, `climbed (${G.g}: ${G.why})`);
+  assert.ok(tries[0].t >= 20000, `not before 20 s (${tries[0].t})`);
+});
+
+test('pacer: an iPhone at 30 fps, its callbacks scattered 3-34 ms apart, stays on its 60 Hz refresh', () => {
+  // windows from a real session that read the display as 67, 75, 100 Hz (and 111 Hz in play: Auto paced to 37 fps)
+  const windows = [[16,26,28,13,29,32,26,13,24,26,15,40,29,24,28,13,29,27,32,12,34,34,34,30,33,33,33,26,35,34,35,32,27,3,29,3,30,4,31,4,31,32,5,23,6,17,28,29,23,4,25,8,26,8,28,5,31,3,36,41],[28,5,30,4,28,5,26,8,33,37,32,30,32,6,33,38,31,29,27,6,25,8,24,10,22,11,24,10,27,6,32,44,33,35,27,28,27,9,24,8,24,13,26,25,16,26,37,32,27,15,43,34,30,29,22,24,12,27,6,25],[6,31,23,13,29,5,29,4,28,6,30,35,30,5,31,25,11,29,19,17,28,5,23,10,27,7,28,5,30,27,10,32,30,31,7,32,25,10,30,29,8,28,26,13,33,31,31,32,6,30,33,35,24,12,26,7,26,8,26,7],[28,15,8,22,23,26,7,19,15,25,14,12,22,16,13,24,22,5,27,23,22,12,27,15,8,18,16,29,19,20,15,25,25,24,26,17,16,23,27,15,3,14,25,27,25,16,9,25,17,8,24,10,24,24,22,13,31,20,24,29]];
+  for (const iv of windows) {
+    const p = new Pacer(); let t = 1000; p.tick(t);
+    for (let rep = 0; rep < 6; rep++) for (const d of iv) { t += d; p.tick(t); }
+    assert.ok(Math.abs(p.vsync - 1000 / 60) < 0.01, `read ${(1000 / p.vsync).toFixed(1)} Hz`);
+  }
 });
