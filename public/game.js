@@ -1201,7 +1201,8 @@ function pickLamps(focus){const n=Q.lamps;if(!n)return null;if(!LAMPF||LAMPF.len
 // bias that drops the meshes and studs sooner), and a CPU level 0-3 (how many guests ski, how detailed the far ones
 // are, how much snow falls). Everything else reads Q.
 const Q={lamps:12,scale:1,fx:0,cpu:0,shadowRes:2048,shadows:true,ao:true,bloom:true,lodBias:0,smallPx:1,pcf:2,taps:24,figBias:0,crowd:180,snow:1,fxCap:900,desktop:true};
-function setQuality(scale,fx,cpu,desktop=Q.desktop){Object.assign(Q,{scale,fx,cpu,desktop,
+// (lowfx: no live blur behind the panels; Safari redoes it every frame over the moving picture, a large cost on an old iPad)
+function setQuality(scale,fx,cpu,desktop=Q.desktop){document.body&&document.body.classList.toggle('lowfx',fx>=7);Object.assign(Q,{scale,fx,cpu,desktop,
   lamps:fx>=7?0:fx>=4?6:12,shadowRes:fx>=5?1024:fx>=1?(desktop?2048:1024):(desktop?4096:2048),shadows:fx<7,ao:fx<2,bloom:fx<4,lodBias:fx>=8?3:fx>=6?2:fx>=3?1:0,smallPx:fx>=8?2.5:fx>=6?2:fx>=3?1.5:1,pcf:fx>=5?0:fx>=3?1:2,taps:fx>=8?0:fx>=6?8:fx>=3?12:24,
   figBias:cpu>=3?2:cpu>=1?1:0,crowd:cpu>=3?80:cpu>=2?120:180,snow:cpu>=3?0.3:cpu>=1?0.6:1,fxCap:cpu>=2?400:900});}
 setQuality(1,2,0);
@@ -1758,6 +1759,8 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5),
   lamps:(G.look.lampK||0)>0.01?pickLamps(cam.k>0.5?cam.pos:cam.target):null,lampN:Q.lamps};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
+ // every 60th frame: wait for the GPU to finish it (a one-pixel read), for the frame report's GPU time
+ if((G.probeN=(G.probeN||0)+1)%60===0){const gl=rt.gl,px=new Uint8Array(4);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);(G.gpuMs||(G.gpuMs=[])).push(performance.now()-t1);}
  const t2=performance.now();if(HOOKS.after)HOOKS.after(raw,t2-t0,t1-t0,t2-t1);}
 
 // ---------- input ----------

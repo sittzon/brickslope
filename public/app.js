@@ -309,6 +309,11 @@ HOOKS.after = (interval, work, sim, draw) => { perf(interval, work, sim, draw); 
 // work: this device's own time on a frame (sim: the game, draw: handing it to the GPU); a frame much longer than its
 // work waited on the GPU (or the governor paced it)
 const P = { n: 0, first: [], t: 0, frames: 0, work: 0, sim: 0, draw: 0, slow: 0, worst: 0 };
+// the GPU's time for a frame, measured every 60th one (game.js): the median since the last report
+function gpuNote() {
+  const a = (G.gpuMs || []).sort((x, y) => x - y); G.gpuMs = [];
+  return a.length ? ` · gpu ${a[a.length >> 1].toFixed(1)} ms` : '';
+}
 function perf(interval, work, sim = 0, draw = 0) {
   if (P.first.length < 5) {
     P.first.push(Math.round(interval));
@@ -322,7 +327,7 @@ function perf(interval, work, sim = 0, draw = 0) {
   if (P.t < 30000) return;
   const c = $('c'), f = P.frames, r = (v) => (v / f).toFixed(1);
   TELEMETRY.log('perf', `${(f / P.t * 1000).toFixed(1)} fps · work ${r(P.work)} ms (game ${r(P.sim)}, draw ${r(P.draw)}) · slow ${Math.round(P.slow / f * 100)}% · worst ${Math.round(P.worst)} ms`
-    + ` · ${rt.stats.inst} pieces, ${rt.stats.boards} far trees` + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
+    + ` · ${rt.stats.inst} pieces, ${rt.stats.boards} far trees` + gpuNote() + ` · scale ${Q.scale} fx ${Q.fx} cpu ${Q.cpu} · ${c.width}x${c.height} · ${G.mode}${G.mode === 'fps' && G.sel ? `/${G.sel.state}` : ''} · ${G.world} · ${G.lookName}${G.night ? ' night' : ''}`);
   Object.assign(P, { t: 0, frames: 0, work: 0, sim: 0, draw: 0, slow: 0, worst: 0 });
 }
 // what the governor decides, as it decides it
