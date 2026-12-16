@@ -163,7 +163,16 @@ test('a dropped device stays the same player for a while, out of sight after a m
     a.connect(''); b.connect(''); await until(() => a.welcomed && b.welcomed && a.last && b.last);
     assert.equal(b.welcomed.back, false);
     const slot = b.welcomed.slot, token = b.token, id = b.welcomed.id;
+    // b drives the snowcat, then drops: a sees b let go of it at once, and may drive it itself
+    const cat = { guest: -1, x: 20, y: 5, z: 30, yaw: 1, jy: 0, pose: POSE.DRIVE, hat: -1, stars: 0, veh: VEH.CAT, vi: 3, a: 0, b: 0, v: 2 };
+    b.send(stateMessage(cat));
+    await until(() => [...a.last.players.values()].find((p) => p.veh === VEH.CAT));
     b.close();
+    const left = await until(() => [...a.last.players.values()].find((p) => p.id === id && !p.veh));
+    assert.equal(left.pose, POSE.VIEW); assert.equal(left.x, 20);
+    a.send(stateMessage({ ...cat, x: 21 }));
+    await until(() => [...a.last.players.values()].find((p) => p.id === a.welcomed.id && p.veh === VEH.CAT));
+    assert.ok(!a.events.some((e) => e.kind === E.VTAKEN), 'the dropped player no longer holds it');
     await until(() => a.last.players.size === 1, 2000);   // (out of sight after showMs)
     // back with the same token: the same player and animal, and nobody was told it left or joined again
     const b2 = new Device(srv.port); b2.token = token; b2.connect('');

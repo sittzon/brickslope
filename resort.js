@@ -166,6 +166,9 @@ export class Resort {
       this.tel('close', { ip, id: p ? p.id : '-', code, after: `${((Date.now() - born) / 1000).toFixed(1)}s`, stale: p && p.conn !== conn ? 1 : 0 });
       if (!p || p.conn !== conn) return;
       const gone = p; gone.conn = null; gone.grace = true;
+      // (its vehicle goes back to its own driver at once: the device let go of it when it dropped, and nobody else may
+      // take it while the player is held for GRACE_MS; the others see the player looking at where it was)
+      if (gone.state.veh) gone.state = { ...gone.state, veh: 0, vi: 0, guest: -1, pose: POSE.VIEW };
       gone.hideTimer = setTimeout(() => { if (!gone.conn) gone.grace = false; }, this.showMs); gone.hideTimer.unref?.();
       gone.leaveTimer = setTimeout(() => { if (!gone.conn && this.players.get(gone.id) === gone) { this.players.delete(gone.id); this.joinedEvent(gone, E.LEFT); this.tel('left', { id: gone.id, animal: gone.slot, players: this.players.size }); } }, this.graceMs); gone.leaveTimer.unref?.();
     });

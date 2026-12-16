@@ -7,6 +7,7 @@
 // chase: { D, up, a, look }, chaseEye()?, abort()?, by()? (the friend driving it), net()? (what net.js sends), step(dt, input)?, action()?, hud()?, sound?, follow? }. DRIVE.start(adapter) hands the
 // player the controls (G.mode 'drive', the camera gliding in as for skiing; G.vk picks third person or the cockpit),
 // Back or Esc hands it back (G.mode 'dleave', the camera gliding out) and its own driver takes over again.
+// So do two minutes without a touch.
 // Classic script, loaded after patrol.js; game.js calls DRIVE.update(dt), DRIVE.eye(), DRIVE.action(), DRIVE.hud().
 'use strict';
 const DRIVE = (() => {
@@ -14,6 +15,12 @@ const DRIVE = (() => {
   const S = { chYaw: null, lift: 0 };
   const on = () => G.mode === 'drive';
   const busy = () => !!V && (G.mode === 'drive' || G.mode === 'dleave');
+  // a driver who has touched nothing for IDLE_S (gone from the screen, the page left open) gets out, and the vehicle
+  // goes back to its own driver, for the others too
+  const IDLE_S = 120;
+  let actT = 0;
+  const act = () => { actT = performance.now(); };
+  for (const ev of ['keydown', 'pointerdown', 'wheel']) addEventListener(ev, act, { capture: true, passive: true });
 
   // the controls, the same for every vehicle: turn (+ left), go (+ forward), up (⬆️, Go, Space, RT), down (⬇️, Stop,
   // Shift, LT)
@@ -30,7 +37,7 @@ const DRIVE = (() => {
   function start(v) {
     if (G.mode !== 'iso' || !v) return;
     const by = v.by && v.by(); if (by) { toast(tr('🎮 {friend} is driving it!', { friend: by })); return; }   // (a friend has it)
-    V = v; world = G.world; v.take();
+    V = v; world = G.world; v.take(); act();
     S.chYaw = v.yaw(); S.lift = 0; Object.assign(G.pl, { lookYaw: 0, lookPitch: 0, joyX: 0, joyY: 0 });
     G.iso.fly = null; G.iso.follow = null; G.mode = 'drive'; G.k = 0; soundT = 0;
     $('card').hidden = true; driveControls(true, v.ui);
@@ -50,7 +57,10 @@ const DRIVE = (() => {
     if (!V) return;
     if (world !== G.world) return abort();
     if (on()) {
-      if (V.step) V.step(dt, input());
+      const inp = input();
+      if (inp.turn || inp.go || inp.up || inp.down || G.pl.dragging) act();
+      if (performance.now() - actT > IDLE_S * 1000) { stop(); toast(tr('💤 Away a while: out of the vehicle')); return; }
+      if (V.step) V.step(dt, inp);
       if (!G.pl.dragging) { G.pl.lookYaw *= Math.pow(0.4, dt); G.pl.lookPitch *= Math.pow(0.4, dt); }
       if (V.sound && (soundT -= dt) <= 0) { const s = V.sound(); soundT = s ? s[1] : 0.5; if (s) emit(s[0], V.pos()); }
     }

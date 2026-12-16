@@ -83,7 +83,7 @@ const I18N = (() => {
     'Open this on another device on the same network:': 'Öppna det här på en annan enhet i samma nätverk:',
     'Playing alone': 'Spelar ensam', 'Connecting…': 'Ansluter…',
     'You are {animal}': 'Du är {animal}', 'Fox': 'Räven', 'Bear': 'Björnen', 'Panda': 'Pandan', 'Frog': 'Grodan', 'Penguin': 'Pingvinen', 'Bunny': 'Kaninen', 'Lion': 'Lejonet', 'Tiger': 'Tigern',
-    '✨ A new version: reloading…': '✨ En ny version: laddar om…', 'Find {friend}': 'Hitta {friend}', '{n} m away': '{n} m bort', '🎮 {friend} is driving it': '🎮 {friend} kör den', '🎮 {friend} is driving it!': '🎮 {friend} kör den!', '🎮 {friend} is flying it': '🎮 {friend} flyger den',
+    '✨ A new version: reloading…': '✨ En ny version: laddar om…', 'Find {friend}': 'Hitta {friend}', '{n} m away': '{n} m bort', '🎮 {friend} is driving it': '🎮 {friend} kör den', '🎮 {friend} is driving it!': '🎮 {friend} kör den!', '💤 Away a while: out of the vehicle': '💤 Borta ett tag: ute ur fordonet', '🎮 {friend} is flying it': '🎮 {friend} flyger den',
     '🏝️ Everyone is on the island': '🏝️ Alla är på ön', '🏔️ Everyone is on the mainland': '🏔️ Alla är på fastlandet', '{animal} joined!': '{animal} är med!', '{animal} left': '{animal} gick',
     // the map
     'Tap ✕ to close': 'Tryck ✕ för att stänga', 'Easy': 'Lätt', 'Intermediate': 'Medel', 'Advanced': 'Svår', 'Expert': 'Expert',
