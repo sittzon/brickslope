@@ -126,7 +126,7 @@ const GROUPS = (() => {
   }
   // everyone who'll be at the meeting place soon (and so worth waiting for)
   function coming(grp) {
-    return grp.m.filter((m) => !away(m) && (['ski', 'toPiste', 'fallen', 'lift', 'carried', 'buried', 'lost'].includes(m.state) ||
+    return grp.m.filter((m) => !away(m) && (['ski', 'toPiste', 'fallen', 'lift', 'carried', 'buried', 'lost', 'toy'].includes(m.state) ||
       (m.state === 'regroup' && !m.at) || (m.state === 'tag' && m.help)));
   }
   function decide(grp) {

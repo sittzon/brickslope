@@ -1,11 +1,14 @@
 // Brickslope builds: spend your stars to grow the resort.
-//   🏗️ on the toy bar opens the shop: eleven things to build, dearer as they go
+//   🏗️ on the toy bar opens the shop: sixteen things to build, cheapest first
 //     ⛄ a giant snowman that the passers-by wave at       🎄 a Christmas tree that lights up at night
 //     🌭 a hot-dog stand where hungry guests queue          🏰 a snow castle with flags on its towers
 //     🧊 an igloo café that cold guests go in to warm up   🧇 a waffle stand, for the hungry too
 //     ⛸️ an ice rink on the pond, where guests skate       🧖 a sauna, for the cold, smoke from its chimney
 //     🏂 a terrain park on Sunny Side: an arch, three jumps 🎠 a carousel that the guests ride round
 //                                                          🎡 a Ferris wheel, turning slowly, lit at night
+//     🏮 a lantern post, a warm light after dark           🛝 a slide for the children (even while the family waits)
+//     🎺 a bandstand: a band plays, the guests dance        🗼 a lookout tower that guests climb for the view
+//     🎈 a hot-air balloon that takes three guests up into the sky and back, every minute or so
 //   You choose where it goes: tap the snow (the ring is green where it fits, red where it doesn't), turn it, then
 //   build it there. Tap something built to move it somewhere else or take it away (your stars come back). The rink
 //   and the park have their own places (the pond, Sunny Side) and there is one of each; the rest, as many as you like.
@@ -32,6 +35,11 @@ const BUILD = (() => {
     { id: 8, key: 'sauna', icon: '🧖', name: 'Sauna', price: 18, r: 2.4, door: 2.4 },
     { id: 9, key: 'carousel', icon: '🎠', name: 'Carousel', price: 25, r: 3.0 },
     { id: 10, key: 'wheel', icon: '🎡', name: 'Ferris wheel', price: 35, r: 3.2 },
+    { id: 11, key: 'lantern', icon: '🏮', name: 'Lantern post', price: 3, r: 0.8 },
+    { id: 12, key: 'slide', icon: '🛝', name: "Kids' slide", price: 14, r: 2.6 },
+    { id: 13, key: 'stage', icon: '🎺', name: 'Bandstand', price: 22, r: 3.0 },
+    { id: 14, key: 'tower', icon: '🗼', name: 'Lookout tower', price: 28, r: 2.2 },
+    { id: 15, key: 'balloon', icon: '🎈', name: 'Hot-air balloon', price: 45, r: 3.3 },
   ];
   const KIND = (k) => LIST[k] || null;
   const POND = [26, 59.5];
@@ -245,7 +253,7 @@ const BUILD = (() => {
   function shop() {
     const el = $('shopList');
     el.innerHTML = '';
-    for (const L of LIST) {
+    for (const L of [...LIST].sort((a, b) => a.price - b.price)) {   // (cheapest first)
       const n = list.filter((b) => b.kind === L.id).length, done1 = L.fixed && n > 0, can = wallet() >= L.price;
       const c = document.createElement('button');
       c.className = 'sc' + (done1 ? ' built' : can ? '' : ' dear');

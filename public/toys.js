@@ -16,7 +16,19 @@ const TOYS = (() => {
   // the toys guests go to and stay at a while: how many at once, how long, what it does for them, how they feel after
   const STAY = { cocoa: { n: 6, t: [6, 11], e: '😋' }, bonfire: { n: 8, t: [8, 14], e: '😊' }, speaker: { n: 10, t: [10, 18], e: '🥳' },
     hotdog: { n: 6, t: [6, 11], e: '😋' }, rink: { n: 6, t: [14, 24], e: '😆' },   // (from here: built with stars, build.js)
-    waffle: { n: 6, t: [6, 11], e: '😋' }, carousel: { n: 6, t: [12, 20], e: '😆' } };
+    waffle: { n: 6, t: [6, 11], e: '😋' }, carousel: { n: 6, t: [12, 20], e: '😆' },
+    slide: { n: 4, t: [16, 26], e: '😆' }, stage: { n: 10, t: [12, 20], e: '🥳' }, tower: { n: 5, t: [12, 18], e: '🤩' }, balloon: { n: 3, t: [999, 999], e: '🤩' } };
+  // the slide's ladder, top and run-out (its own frame: x across, z along), and the balloon's flight:
+  // boarding on the ground, up, a while up there, down, and off (a 76 s round)
+  const SLIDE = { foot: [-1.3, 0, -.9], top: [-1.3, 2.05, -.9], end: [1.6, .15, 1.9], climb: 2, sit: .6, down: 1.5, back: 2.6 };
+  const BALLOON = { T: 76, board: 20, up: 38, stay: 50, down: 68, H: 20 };
+  function balloonAt(t) {
+    const B = BALLOON, k = ((G.liftT || G.t) + (t.p[0] * 7.3 + t.p[2] * 3.1)) % B.T, e = (u) => u * u * (3 - 2 * u);
+    const y = k < B.board ? 0 : k < B.up ? e((k - B.board) / (B.up - B.board)) * B.H : k < B.stay ? B.H : k < B.down ? (1 - e((k - B.stay) / (B.down - B.stay))) * B.H : 0;
+    return { k, y, board: k < B.board - 1, burn: k >= B.board && k < B.up + 2 };
+  }
+  // a place in a built thing's own frame, in the world
+  const local = (t, v) => { const c = Math.cos(t.yaw), s2 = Math.sin(t.yaw); return [t.p[0] + v[0] * c + v[2] * s2, t.p[1] + v[1], t.p[2] - v[0] * s2 + v[2] * c]; };
   const HATS = ['party', 'crown', 'top', 'antlers', null];
   const SPARK = ['#FF4D6D', '#FFD60A', '#4CC9F0', '#B5F44A', '#C77DFF', '#FF9F1C'].map(hex);
   const MUG = hex('#6B3E26'), FOAM = hex('#F3E3C3'), FLAME = [hex('#FF6A00'), hex('#FFB000'), hex('#FFE066')], STONE = hex('#7C838B'), LOG = hex('#6B4226');
@@ -268,6 +280,10 @@ const TOYS = (() => {
     if (t.kind === 'carousel') return carouselAt(t, j, G.t);
     if (t.kind === 'cocoa' || t.kind === 'hotdog' || t.kind === 'waffle') { const f = fwdOf(t.yaw), r = [f[2], 0, -f[0]]; return add(t.p, add(scl(f, 1.9 + Math.floor(j / 3) * 0.9), scl(r, (j % 3 - 1) * 0.9))); }
     if (t.kind === 'rink') return rinkAt(t, j, G.t);
+    if (t.kind === 'slide') { const p = local(t, add(SLIDE.foot, [0, 0, -.6 - j * .5])); return [p[0], hAt(p[0], p[2]), p[2]]; }
+    if (t.kind === 'tower') { const a = t.yaw + j * 1.26, x = t.p[0] + Math.sin(a) * 1.9, z = t.p[2] + Math.cos(a) * 1.9; return [x, hAt(x, z), z]; }
+    if (t.kind === 'balloon') { const a = t.yaw + j * 2.1, b = balloonAt(t); return [t.p[0] + Math.sin(a) * .45, t.p[1] + b.y + .3, t.p[2] + Math.cos(a) * .45]; }
+    if (t.kind === 'stage') { const a = t.yaw + (j / 9 - .5) * 2.2, r = 4.4 + (j % 2) * 1.1, x = t.p[0] + Math.sin(a) * r, z = t.p[2] + Math.cos(a) * r; return [x, hAt(x, z), z]; }
     const n = STAY[t.kind].n, a = t.yaw + (j + 0.5) / n * Math.PI * 2, r = t.kind === 'bonfire' ? 2.0 : 2.8;
     const x = t.p[0] + Math.sin(a) * r, z = t.p[2] + Math.cos(a) * r; return [x, hAt(x, z), z];
   }
@@ -275,11 +291,11 @@ const TOYS = (() => {
   // a rider on the carousel: standing on the turning floor between two horses, holding the pole
   function carouselAt(t, j, time) { const a = time * 0.6 + (j + 0.5) * Math.PI / 3; return [t.p[0] + Math.sin(a) * 1.9, t.p[1] + 0.32, t.p[2] + Math.cos(a) * 1.9]; }
   function rinkAt(t, j, time) { const a = time * 0.45 + j * 1.05; const x = t.p[0] + Math.cos(a) * 2.3, z = t.p[2] + Math.sin(a) * 1.75; return [x, hAt(x, z), z]; }
-  function leaveToy(g) { const o = g.toy, stayed = o && o.phase === 'drink'; g.toy = null; g.arms = null; g.goal = null; g.jy = 0; if (stayed) feel(g, STAY[o.t.kind] ? STAY[o.t.kind].e : '😊'); joinQueue(g, nextLift(g.pos)); }
+  function leaveToy(g) { const o = g.toy, stayed = o && o.phase === 'drink'; g.toy = null; g.arms = null; g.goal = null; g.jy = 0; if (stayed) feel(g, STAY[o.t.kind] ? STAY[o.t.kind].e : '😊'); if (g.grp && g.grp.meet) { g.state = 'regroup'; g.at = false; return; } joinQueue(g, nextLift(g.pos)); }   // (a child off the slide: back to the family waiting by the lift)
   // a guest goes to stand t for a cup, in the first free place in front of it (at most six at a time)
   function visit(g, t) {
     const S = STAY[t.kind], at = G.guests.filter((o) => o.state === 'toy' && o.toy && o.toy.t === t);
-    if (!S || at.length >= S.n) return false;
+    if (!S || at.length >= S.n || (t.kind === 'balloon' && !balloonAt(t).board)) return false;
     const used = new Set(at.map((o) => o.toy.slot));
     let slot = 0; while (used.has(slot)) slot++;
     unqueue(g); g.state = 'toy'; g.toy = { t, phase: 'walk', slot, timer: S.t[0] + rnd() * (S.t[1] - S.t[0]) };
@@ -293,7 +309,7 @@ const TOYS = (() => {
     return near.some((t) => visit(g, t));
   }
   function guests(dt) {
-    const snowmen = T.items.filter((t) => t.kind === 'snowman'), ramps = T.items.filter((t) => t.kind === 'ramp'), speakers = T.items.filter((t) => t.kind === 'speaker');
+    const snowmen = T.items.filter((t) => t.kind === 'snowman'), ramps = T.items.filter((t) => t.kind === 'ramp'), speakers = T.items.filter((t) => (t.kind === 'speaker' || t.kind === 'stage') && !t.ghost && !t.hide);
     for (const g of G.guests) {
       if (g.ctrl) { g.jy = 0; continue; }
       if (g.remote) { g.arms = g.cheerT > 0 ? [[-2.8, .35], [-2.8, .35]] : null; if (g.cheerT > 0) g.cheerT -= dt; continue; }   // (a friend's skier: their device moves it)
@@ -322,10 +338,34 @@ const TOYS = (() => {
       if (g.state === 'toy' && g.toy) {
         const o = g.toy, k = o.t.kind;
         if (!T.items.includes(o.t)) { leaveToy(g); continue; }
-        if (o.phase === 'walk') { if (stepTo(g, slotOf(o.t, o.slot), 2.4, dt)) o.phase = 'drink'; }
+        if (o.phase === 'walk') {
+          if (k === 'balloon' && !balloonAt(o.t).board) { leaveToy(g); continue; }   // (missed it: it took off)
+          if (stepTo(g, k === 'balloon' ? [o.t.p[0], 0, o.t.p[2]] : slotOf(o.t, o.slot), 2.4, dt) || (k === 'balloon' && flat(g.pos, o.t.p) < 1.2)) { o.phase = 'drink'; o.c = 0; }
+        }
         else {
           const N = needsOf(g);
-          if (k === 'carousel') {
+          o.c = (o.c || 0) + dt;
+          if (k === 'slide') {
+            // up the ladder, sit at the top, whizz down, walk round to the ladder again
+            const S = SLIDE, L = S.climb + S.sit + S.down + S.back, c = o.c % L;
+            if (c < S.climb) { g.pos = local(o.t, vmix(S.foot, S.top, c / S.climb)); g.pos[1] = Math.max(g.pos[1], hAt(g.pos[0], g.pos[2])); g.yaw = o.t.yaw; o.ride = 0; }
+            else if (c < S.climb + S.sit) { g.pos = local(o.t, add(S.top, [.3, 0, .2])); g.yaw = o.t.yaw + .6; o.ride = 1; }
+            else if (c < S.climb + S.sit + S.down) { const u = (c - S.climb - S.sit) / S.down, q = vmix(add(S.top, [.3, 0, .2]), S.end, u); q[1] = mix(S.top[1], S.end[1], 1 - (1 - u) * (1 - u)) ; q[0] += Math.sin(u * Math.PI) * .4; g.pos = local(o.t, q); g.yaw = o.t.yaw + .6; o.ride = 2; if (u > .9 && !o.wh) { o.wh = true; feel(g, '😆'); } }
+            else { o.wh = false; const p = local(o.t, SLIDE.foot); p[1] = hAt(p[0], p[2]); if (stepTo(g, p, 2.2, dt)) o.c = Math.ceil(o.c / L) * L; o.ride = 0; }
+            N.tired = Math.min(1, N.tired + dt * 0.002);
+          } else if (k === 'tower') {
+            // round and round the stairs up to the top, a look out over the resort, and down again
+            const a0 = o.t.yaw + o.slot * 1.26, up = 3, top = 5.6, rem = o.timer;
+            if (o.c < up || rem < up) { const u = o.c < up ? o.c / up : Math.max(0, rem / up), a = a0 + u * Math.PI * 2; g.pos = [o.t.p[0] + Math.sin(a) * 1.5, o.t.p[1] + u * top, o.t.p[2] + Math.cos(a) * 1.5]; g.yaw = a + Math.PI / 2; }
+            else { const a = a0 + Math.PI * 2; g.pos = [o.t.p[0] + Math.sin(a) * .75, o.t.p[1] + top, o.t.p[2] + Math.cos(a) * .75]; g.yaw = angLerp(g.yaw, a + Math.sin(G.t * .3 + o.slot) * .8, Math.min(1, dt * 2)); }
+            N.tired = Math.max(0, N.tired - dt * 0.01);
+          } else if (k === 'balloon') {
+            // in the basket, all the way up and down; off when it lands
+            const b = balloonAt(o.t), a = o.t.yaw + o.slot * 2.1;
+            g.pos = [o.t.p[0] + Math.sin(a) * .45, o.t.p[1] + b.y + .3, o.t.p[2] + Math.cos(a) * .45]; g.yaw = a; g.jy = 0;
+            if (b.y > 1) o.flown = true;
+            if (o.flown && b.y <= 0.01 && !b.board) { g.pos[1] = hAt(g.pos[0], g.pos[2]); leaveToy(g); continue; }
+          } else if (k === 'carousel') {
             // round and round, facing the way it turns, bobbing a little; it cheers them up
             const a = G.t * 0.6 + (o.slot + 0.5) * Math.PI / 3; g.pos = carouselAt(o.t, o.slot, G.t); g.yaw = a + Math.PI / 2; g.jy = Math.abs(Math.sin(G.t * 2 + o.slot)) * 0.08;
             N.tired = Math.max(0, N.tired - dt * 0.01);
@@ -352,6 +392,9 @@ const TOYS = (() => {
       if (g.cheerT > 0) { g.cheerT -= dt; const w = Math.sin(G.t * 9 + g.id) * 0.25; g.arms = [[-2.8 + w, 0.35], [-2.8 - w, 0.35]]; }
       else if (g.waveT > 0) { g.waveT -= dt; g.arms = [[-0.4, 0.15], [-2.7 + Math.sin(G.t * 10) * 0.5, 0.35]]; }
       else if (g.dance) { const w = Math.sin(G.t * 6 + g.id); g.arms = [[-2.6 + w * .5, .4 + w * .2], [-2.6 - w * .5, .4 - w * .2]]; }
+      else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink' && g.toy.t.kind === 'slide') g.arms = g.toy.ride === 2 ? [[-2.9, .4], [-2.9, .4]] : g.toy.ride === 1 ? [[-1, .3], [-1, .3]] : [[-2.4 + Math.sin(G.t * 8) * .4, .1], [-2.4 - Math.sin(G.t * 8) * .4, .1]];   // (whee! / holding on / climbing)
+      else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink' && g.toy.t.kind === 'tower') g.arms = g.toy.c > 3 && g.toy.timer > 3 ? [[-.3, .15], [-1.6, .2]] : null;   // (pointing out over the view)
+      else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink' && g.toy.t.kind === 'balloon') g.arms = balloonAt(g.toy.t).y > 2 ? [[-.4, .15], [-2.7 + Math.sin(G.t * 6 + g.id) * .5, .35]] : [[-1.2, .3], [-1.2, .3]];   // (waving from up there)
       else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink' && g.toy.t.kind === 'bonfire') g.arms = [[-1.4, .25], [-1.4, .25]];   // (hands to the fire)
       else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink' && g.toy.t.kind === 'carousel') g.arms = [[-2.9, 0.1], [-1.2 + Math.sin(G.t * 4 + g.id) * 0.4, 0.5]];   // (one hand on the pole, one waving)
       else if (g.state === 'toy' && g.toy && g.toy.phase === 'drink' && g.toy.t.kind === 'rink') { const w = Math.sin(G.t * 3 + g.id) * 0.2; g.arms = [[-0.3 + w, 0.9], [-0.3 - w, 0.9]]; }   // (arms out, skating)
@@ -362,12 +405,17 @@ const TOYS = (() => {
     // fire, the cold; after dark, anyone nearby), from further away; else anyone skiing by
     for (const t of T.items) {
       if (!STAY[t.kind] || (t.callT = (t.callT || 2) - dt) > 0) continue;
-      t.callT = (t.kind === 'speaker' ? 3.5 : 2.5) + rnd() * 2;
+      t.callT = (t.kind === 'speaker' || t.kind === 'stage' ? 3.5 : t.kind === 'balloon' ? 0.8 : 2.5) + rnd() * 2;
       // (the rink: anyone walking by in the village too)
-      const walk = t.kind === 'rink' || t.kind === 'carousel', free = (g) => !g.ctrl && !g.remote && !g.hiding && !g.lostNext && !t.hide && !t.ghost && (g.state === 'ski' || (walk && g.state === 'toQueue' && !G.night));
+      if (t.kind === 'balloon' && !balloonAt(t).board) continue;
+      const walk = ['rink', 'carousel', 'stage', 'tower', 'balloon', 'slide'].includes(t.kind);
+      const free = (g) => !g.ctrl && !g.remote && !g.hiding && !g.lostNext && !t.hide && !t.ghost && (t.kind !== 'slide' || g.kid) &&
+        (g.state === 'ski' || (walk && g.state === 'toQueue' && !G.night) || (t.kind === 'slide' && g.state === 'regroup' && g.at));
       const wants = (g) => t.kind === 'cocoa' ? needsOf(g).cold > 0.45 || needsOf(g).hungry > 0.45 : t.kind === 'hotdog' || t.kind === 'waffle' ? needsOf(g).hungry > 0.45 : t.kind === 'bonfire' ? needsOf(g).cold > 0.4 : false;
       const needy = G.guests.filter((g) => free(g) && flat(g.pos, t.p) < 40 && wants(g));
-      const pool = needy.length ? needy : G.guests.filter((g) => free(g) && flat(g.pos, t.p) < (walk ? 40 : t.kind === 'bonfire' && G.night ? 30 : 22));
+      // (the balloon: only those who can walk there before it goes)
+      const reach = t.kind === 'balloon' ? Math.min(40, (BALLOON.board - 1 - balloonAt(t).k) * 2.2) : walk ? 40 : t.kind === 'bonfire' && G.night ? 30 : 22;
+      const pool = needy.length ? needy : G.guests.filter((g) => free(g) && flat(g.pos, t.p) < reach);
       const g = pool[Math.floor(rnd() * pool.length)];
       if (!g) continue;
       if (visit(g, t) && needy.length) g.goal = t.kind === 'hotdog' || t.kind === 'waffle' ? 'hungry' : t.kind === 'bonfire' || needsOf(g).cold > needsOf(g).hungry ? 'cold' : 'hungry';
@@ -404,7 +452,7 @@ const TOYS = (() => {
       }
       // a fire: sparks going up
       else if (t.kind === 'bonfire' && nearCam(t.p, 40) && rnd() < dt * 8) spawn(add(t.p, [(rnd() - .5) * .4, .9, (rnd() - .5) * .4]), [(rnd() - .5) * .6, 2 + rnd() * 1.5, (rnd() - .5) * .6], .8 + rnd() * .6, .07, FLAME[1 + Math.floor(rnd() * 2)], 2.5, -0.4, 1);
-      else if (t.kind === 'speaker' && nearCam(t.p, 26) && (!music || flat(t.p, G.iso.target) < flat(music.p, G.iso.target))) music = t;
+      else if ((t.kind === 'speaker' || (t.kind === 'stage' && !t.ghost && !t.hide)) && nearCam(t.p, 26) && (!music || flat(t.p, G.iso.target) < flat(music.p, G.iso.target))) music = t;
     }
     // the music: a bar at a time, from the speaker nearest the camera
     if (music && (musicT -= dt) <= 0) { musicT = 2.4; emit('music', Object.assign([...music.p], { bar: bar++ })); }
@@ -415,6 +463,8 @@ const TOYS = (() => {
     if (!G.night) return;
     for (const t of T.items) if (t.kind === 'rink') { const d = d2(t.p); if (d < 4900) cand.push([t.p[0], t.p[1] + 2.6, t.p[2], 7.5, d]); }
     for (const t of T.items) if ((t.kind === 'xmas' || t.kind === 'carousel' || t.kind === 'wheel') && !t.hide) { const d = d2(t.p); if (d < 4900) cand.push([t.p[0], t.p[1] + 2.5, t.p[2], t.kind === 'wheel' ? 8 : 6, d]); }
+    for (const t of T.items) if (t.hide || t.ghost) continue; else if (t.kind === 'lantern' || t.kind === 'stage' || t.kind === 'tower') { const d = d2(t.p); if (d < 4900) cand.push([t.p[0], t.p[1] + (t.kind === 'tower' ? 6.6 : 2.3), t.p[2], t.kind === 'lantern' ? 5 : 7, d]); }
+      else if (t.kind === 'balloon' && balloonAt(t).burn) { const b = balloonAt(t), d = d2(t.p); if (d < 4900) cand.push([t.p[0], t.p[1] + b.y + 2, t.p[2], 7, d]); }
     for (const t of T.items) if (t.kind === 'bonfire' && !t.hide) { const d = d2(t.p); if (d < 4900) cand.push([t.p[0], t.p[1] + 1.2, t.p[2], 6.5 + Math.sin(G.t * 9 + t.p[0]) * .4 + Math.sin(G.t * 23) * .3, d - 25]); }
   }
 
@@ -575,7 +625,7 @@ const TOYS = (() => {
     for (const sx of [-1, 1]) g.box(S([sx * (w / 2 + .45), 3.6, 0]), S([.5, .35, .04]), sx < 0 ? C.red : C.blue, MAT(.6, .3), rZ(sx * .1));
   }
   // ---------- more to build: a Christmas tree, a snow castle, a waffle stand, a sauna, a carousel, a Ferris wheel ----------
-  const BIG = new Set(['rink', 'igloo', 'castle', 'sauna', 'carousel', 'wheel', 'xmas']);
+  const BIG = new Set(['rink', 'igloo', 'castle', 'sauna', 'carousel', 'wheel', 'xmas', 'slide', 'stage', 'tower', 'balloon']);
   const WAF = hex('#E9B44C'), WAFD = hex('#C98A2B'), CREAM = hex('#FFF4E0'), JAM = hex('#D7263D'), HORSE = [hex('#F6F6F4'), hex('#8B5A2B'), hex('#1B1F24')];
   function drawXmas(t) {
     const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k), glow = G.night ? 2.4 : 0.6;
@@ -660,6 +710,77 @@ const TOYS = (() => {
       g.cyl(S([x, y - .12, 0]), S([.05, .25, .05]), C.metal, MAT(.9)); g.box(S([x, y - .28, 0]), S([.85, .08, .85]), C.white, MAT(.5));
       g.box(S([x, y - .62, 0]), S([.72, .6, .72]), [C.red, C.blue, C.yellow, C.green][i % 4], MAT(.6));
     }
+  }
+  // ---------- the newer builds ----------
+  const PAPER = hex('#FF8A3D'), RUBY = hex('#C81D25'), BRASS = hex('#E0B03B'), WICKER = hex('#B07A3A'), LILAC = hex('#9D7BE0');
+  function drawLantern(t) {
+    const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k), glow = G.night ? 3.2 : .8;
+    g.cyl(S([0, .1, 0]), S([.4, .2, .4]), C.dgrey, MAT(.8)); g.cyl(S([0, 1.1, 0]), S([.09, 2.0, .09]), C.dgrey, MAT(.8));
+    g.box(S([.28, 2.05, 0]), S([.6, .07, .07]), C.dgrey, MAT(.8));
+    g.box(S([.52, 1.72, 0]), S([.34, .46, .34]), PAPER, MAT(.6, glow), I3, false); g.box(S([.52, 1.98, 0]), S([.4, .07, .4]), RUBY, MAT(.6));
+    g.box(S([.52, 1.46, 0]), S([.24, .06, .24]), RUBY, MAT(.6));
+  }
+  function drawSlide(t) {
+    const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k), M = MAT(.7);
+    // a little tower: four posts, a floor at the top, a roof, a ladder up the back, and the slide curving down
+    for (const [x, z] of [[-1.75, -1.35], [-.85, -1.35], [-1.75, -.45], [-.85, -.45]]) g.box(S([x, 1.35, z]), S([.12, 2.7, .12]), C.yellow, M);
+    g.box(S([-1.3, 2.0, -.9]), S([1.05, .1, 1.05]), C.wood, M); g.cone(S([-1.3, 3.0, -.9]), S([1.4, .7, 1.4]), C.red, M);
+    for (let i = 0; i < 5; i++) g.box(S([-1.3, .35 + i * .4, -1.48]), S([.7, .06, .08]), C.wood2, M);
+    for (let i = 0; i < 10; i++) {
+      const u0 = i / 10, u1 = (i + 1) / 10, P0 = vmix(add(SLIDE.top, [.35, -.1, .25]), SLIDE.end, u0), P1 = vmix(add(SLIDE.top, [.35, -.1, .25]), SLIDE.end, u1);
+      P0[1] = mix(1.95, .12, 1 - (1 - u0) ** 2); P1[1] = mix(1.95, .12, 1 - (1 - u1) ** 2); P0[0] += Math.sin(u0 * Math.PI) * .4; P1[0] += Math.sin(u1 * Math.PI) * .4;
+      // a flat chute with a rail each side
+      const A = g.at(S(P0)), B = g.at(S(P1)), bm = beamR(A, B), L = bm.L * 1.04;
+      W.box(bm.mid, [.7 * k, .08 * k, L], C.azure, MAT(.9), bm.R);
+      for (const sx of [-1, 1]) W.box(add(bm.mid, m3v(bm.R, [sx * .36 * k, .1 * k, 0])), [.07 * k, .24 * k, L], C.blue, MAT(.9), bm.R);
+      if (i % 3 === 0) g.box(S([P0[0], P0[1] / 2, P0[2]]), S([.08, P0[1], .08]), C.yellow, M);
+    }
+  }
+  function drawStage(t) {
+    const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k), glow = G.night ? 2 : .4;
+    // a round bandstand: a floor, six posts, a pointed roof with bunting, and a band of three playing
+    g.cyl(S([0, .25, 0]), S([5.2, .5, 5.2]), C.wood2, MAT(.5)); g.cyl(S([0, .52, 0]), S([5.3, .06, 5.3]), C.white, MAT(.5));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.cyl(S([Math.sin(a) * 2.4, 1.85, Math.cos(a) * 2.4]), S([.14, 2.7, .14]), C.white, MAT(.6)); }
+    g.cone(S([0, 3.75, 0]), S([6.0, 1.4, 6.0]), C.red, MAT(.6)); g.sph(S([0, 4.5, 0]), S([.3, .3, .3]), C.yellow, MAT(.8, glow));
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.box(S([Math.sin(a) * 2.8, 3.05, Math.cos(a) * 2.8]), S([.3, .3, .05]), SPARK[i % SPARK.length], MAT(.6, glow * .5), rY(a)); }
+    const beat = Math.abs(Math.sin(G.t * 4.2)), band = [[-1.1, .2, C.blue, 'horn'], [0, -.8, C.red, 'drum'], [1.1, .2, C.green, 'guitar']];
+    band.forEach(([x, z, col, what], i) => {
+      const p = local(t, [x * k, .55 * k, z * k]), bob = (i === 1 ? beat : Math.abs(Math.sin(G.t * 4.2 + i))) * .06;
+      const arms = what === 'horn' ? [[-1.55, .15], [-1.45, -.05]] : what === 'drum' ? [[-1.1 + beat * .5, .35], [-1.1 + (1 - beat) * .5, .35]] : [[-1.0, .4], [-.6 + Math.sin(G.t * 8) * .25, .1]];
+      figure([p[0], p[1] + bob, p[2]], t.yaw, { jacket: col, pants: C.black, skin: hex('#E8B48A'), head: 'hair', hair: HORSE[1], arms, scale: k });
+      const f = fwdOf(t.yaw), r = [f[2], 0, -f[0]];
+      if (what === 'horn') W.cone(add(p, add(scl(f, .5 * k), [0, 1.18 * k + bob, 0])), [.16 * k, .45 * k, .16 * k], BRASS, MAT(.95, .3), m3mul(rY(t.yaw), rX(Math.PI / 2)));
+      if (what === 'drum') W.cyl(add(p, add(scl(f, .45 * k), [0, .55 * k, 0])), [.55 * k, .4 * k, .55 * k], C.white, MAT(.5));
+      if (what === 'guitar') W.box(add(p, add(add(scl(f, .2 * k), scl(r, .05 * k)), [0, .82 * k, 0])), [.38 * k, .28 * k, .08 * k], C.orange, MAT(.6), rY(t.yaw));
+    });
+  }
+  function drawTower(t) {
+    const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k), M = MAT(.6), top = 5.6;
+    // four legs leaning in, cross braces, stairs winding round, a platform with a rail, a roof, a telescope
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.beam(S([sx * 1.1, 0, sz * 1.1]), S([sx * .7, top, sz * .7]), .18 * k, C.wood, M);
+    for (const y of [1.6, 3.4]) for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 4, b = a + Math.PI / 2, r = 1.1 - y / top * .4; g.beam(S([Math.sin(a) * r * 1.41, y, Math.cos(a) * r * 1.41]), S([Math.sin(b) * r * 1.41, y + .9, Math.cos(b) * r * 1.41]), .08 * k, C.wood2, M); }
+    for (let i = 0; i < 24; i++) { const u = i / 24, a = u * Math.PI * 2; g.box(S([Math.sin(a) * 1.5, u * top, Math.cos(a) * 1.5]), S([.7, .07, .32]), C.wood2, M, rY(a + Math.PI / 2)); }
+    g.cyl(S([0, top, 0]), S([2.2, .14, 2.2]), C.wood, M);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.box(S([Math.sin(a) * 1.05, top + .45, Math.cos(a) * 1.05]), S([.06, .8, .06]), C.wood2, M); }
+    g.cyl(S([0, top + .85, 0]), S([2.15, .06, 2.15]), C.wood2, M);
+    for (const [x, z] of [[-.75, -.75], [.75, -.75], [-.75, .75], [.75, .75]]) g.box(S([x, top + 1.1, z]), S([.08, 2.2, .08]), C.wood2, M);
+    g.cone(S([0, top + 2.6, 0]), S([2.6, 1, 2.6]), C.green, M); g.sph(S([0, top + 3.15, 0]), S([.22, .22, .22]), C.yellow, MAT(.8, G.night ? 2.5 : .5));
+    g.box(S([.6, top + .95, .6]), S([.12, .12, .55]), BRASS, MAT(.95, .2), rY(.8));
+  }
+  function drawBalloon(t) {
+    const k = sizeOf(t), b = balloonAt(t), y = b.y, sway = Math.sin(G.t * .5 + t.p[0]) * .25 * Math.min(1, y / 4);
+    const g0 = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k);
+    // on the ground: a little platform, a sign post and the tether peg
+    g0.cyl(S([0, .06, 0]), S([3.2, .12, 3.2]), C.wood2, MAT(.5)); g0.box(S([2.2, .6, 0]), S([.1, 1.2, .1]), C.wood, MAT(.6)); g0.box(S([2.2, 1.25, 0]), S([.7, .4, .06]), C.white, MAT(.5));
+    const g = new Grp(add(t.p, [sway, y, sway * .5]), rY(t.yaw + G.t * .05));
+    // the basket, the ropes, the burner, and the envelope in coloured bands
+    g.box(S([0, .45, 0]), S([1.5, .9, 1.5]), WICKER, MAT(.4)); g.box(S([0, .92, 0]), S([1.6, .1, 1.6]), C.wood, MAT(.5));
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.beam(S([sx * .7, .95, sz * .7]), S([sx * 1.6, 3.4, sz * 1.6]), .04 * k, C.dgrey, MAT(.8));
+    g.box(S([0, 2.1, 0]), S([.45, .35, .45]), C.metal, MAT(.9));
+    if (b.burn) { const f = .3 + Math.sin(G.t * 23) * .08; g.cone(S([0, 2.55, 0]), S([f, f * 2.4, f]), C.orange, MAT(.9, 3.5), I3, false); }
+    const bands = [C.red, C.yellow, C.blue, C.yellow, C.red, LILAC, C.green];
+    bands.forEach((c, i) => { const u = i / (bands.length - 1), yy = 3.6 + u * 4.6, w = 2.2 + Math.sin(Math.min(1, u * 1.15) * Math.PI) * 2.4 + (u > .8 ? -.6 : 0); g.cyl(S([0, yy, 0]), S([w, .8, w]), c, MAT(.55)); });
+    g.sph(S([0, 8.6, 0]), S([3.2, 1.6, 3.2]), C.red, MAT(.55));
   }
   function drawCocoa(t) {
     const k = sizeOf(t), g = new Grp(t.p, rY(t.yaw)), S = (v) => v.map((x) => x * k);
@@ -752,6 +873,11 @@ const TOYS = (() => {
       else if (t.kind === 'sauna') drawSauna(t);
       else if (t.kind === 'carousel') drawCarousel(t);
       else if (t.kind === 'wheel') drawWheel(t);
+      else if (t.kind === 'lantern') drawLantern(t);
+      else if (t.kind === 'slide') drawSlide(t);
+      else if (t.kind === 'stage') drawStage(t);
+      else if (t.kind === 'tower') drawTower(t);
+      else if (t.kind === 'balloon') drawBalloon(t);
       else if (t.kind === 'fireworks') drawLauncher(t);
     }
     // stars: only the near ones while riding
