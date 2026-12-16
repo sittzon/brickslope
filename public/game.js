@@ -357,11 +357,15 @@ const EPEAK=[88,15],NPEAK=[60,-32],SENTINEL=[-36,8];
 const PEAKS=[{name:'Brick Summit',p:[8,8]},{name:'East Peak',p:EPEAK},{name:'North Peak',p:NPEAK},{name:'Sentinel',p:SENTINEL}];
 function rectM(x,z,x0,x1,z0,z1,e){const dx=Math.max(x0-x,0,x-x1),dz=Math.max(z0-z,0,z-z1);return 1-smooth(0,e,Math.hypot(dx,dz));}
 const SUMMIT=[15,15];
-function Hf0(x,z){let h=rawH(x,z);
- h=mix(h,rawH(SUMMIT[0],SUMMIT[1])+0.6,1-smooth(4,7,Math.hypot(x-SUMMIT[0]-1.5,z-SUMMIT[1]-1.5)));
+// (the heights it levels to, at the summit, the lifts' ends and the pond, are the same for every point: worked out once,
+// on the first call - recomputing them each time made the start several seconds slower on an old iPad)
+let HF0K=null;
+const hf0k=()=>HF0K||(HF0K={top:rawH(SUMMIT[0],SUMMIT[1])+0.6,lifts:LIFTS.map(l=>[rawH(l.B[0],l.B[1])+0.6,rawH(l.A[0],l.A[1])]),pond:q(rawH(26,59))-0.4});
+function Hf0(x,z){let h=rawH(x,z);const K=hf0k();
+ h=mix(h,K.top,1-smooth(4,7,Math.hypot(x-SUMMIT[0]-1.5,z-SUMMIT[1]-1.5)));
  h=mix(h,2.4,rectM(x,z,44,70,46,70,5));
- for(let i=1;i<LIFTS.length;i++){const l=LIFTS[i];h=mix(h,rawH(l.B[0],l.B[1])+0.6,1-smooth(3,5.5,Math.hypot(x-l.B[0],z-l.B[1])));h=mix(h,rawH(l.A[0],l.A[1]),1-smooth(5,8,Math.hypot(x-l.A[0],z-l.A[1])));}
- h=mix(h,q(rawH(26,59))-0.4,rectM(x,z,22,30,56,62,2.5));
+ for(let i=1;i<LIFTS.length;i++){const l=LIFTS[i],k=K.lifts[i];h=mix(h,k[0],1-smooth(3,5.5,Math.hypot(x-l.B[0],z-l.B[1])));h=mix(h,k[1],1-smooth(5,8,Math.hypot(x-l.A[0],z-l.A[1])));}
+ h=mix(h,K.pond,rectM(x,z,22,30,56,62,2.5));
  return h;}
 // ... and the railway's bed: cut down to the rails, or (over a tunnel) kept well above them; the stations level
 function Hf(x,z){let h=Hf0(x,z);const T=trackQ(x,z);
