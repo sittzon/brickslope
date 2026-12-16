@@ -153,6 +153,7 @@ const I18N = (() => {
     // building with stars
     'Build': 'Bygg', '🏗️ Build with your stars': '🏗️ Bygg med dina stjärnor', '✅ Built': '✅ Byggd',
     'Christmas tree': 'Julgran', 'Snow castle': 'Snöslott', 'Waffle stand': 'Våffelstuga', 'Sauna': 'Bastu', 'Carousel': 'Karusell', 'Ferris wheel': 'Pariserhjul',
+    'Lantern post': 'Lyktstolpe', "Kids' slide": 'Barnrutschkana', 'Bandstand': 'Musikpaviljong', 'Lookout tower': 'Utkikstorn', 'Hot-air balloon': 'Luftballong',
     '👆 Tap where it should go': '👆 Tryck där den ska stå', '✓ Build here': '✓ Bygg här', '✓ Move here': '✓ Flytta hit', 'Turn left': 'Vrid åt vänster', 'Turn right': 'Vrid åt höger', 'Cancel': 'Avbryt',
     '🙅 Not there: it needs open, flat snow': '🙅 Inte där: den behöver öppen, plan snö', '{what} has moved': '{what} har flyttats', '📍 Move': '📍 Flytta', '🗑️ Take away': '🗑️ Ta bort', 'Taken away: ⭐ {n} back': 'Borttagen: ⭐ {n} tillbaka',
     'Giant snowman': 'Jättesnögubbe', 'Hot-dog stand': 'Korvkiosk', 'Igloo café': 'Igloo-kafé', 'Ice rink': 'Skridskobana', 'Terrain park': 'Hopp-park',
@@ -182,6 +183,20 @@ const I18N = (() => {
     '✨ Wish come true: {wish}': '✨ Önskan uppfylld: {wish}', '✨ All three wishes today! Bonus stars!': '✨ Alla tre önskningarna idag! Bonusstjärnor!',
     '✨ All done today! New wishes in the morning.': '✨ Klart för idag! Nya önskningar i morgon bitti.', 'All three: +{n} ⭐ more': 'Alla tre: +{n} ⭐ till',
     '✨ New wishes for today! Tap ✨ to see them.': '✨ Nya önskningar för idag! Tryck på ✨ för att se dem.',
+    '🏁 Race in the slalom': '🏁 Kör slalomtävlingen', '🔥 Join the torchlight descent': '🔥 Var med i fackeltåget',
+    // events
+    '🏁 Slalom race on the {run}! Ride to the start to race, or watch at the finish.': '🏁 Slalomtävling i {run}! Åk till starten och tävla, eller titta vid målet.',
+    '🔥 Torchlight descent down the {run}! Watch from the bottom, or ride up and join.': '🔥 Fackeltåg nerför {run}! Titta från nedanför, eller åk upp och var med.',
+    '🏁 Race results: {top}': '🏁 Resultat: {top}', '⏱️ {name}: {time} s': '⏱️ {name}: {time} s',
+    '🏁 Race!': '🏁 Tävla!', '🔥 You carry a torch in the line!': '🔥 Du bär en fackla i tåget!',
+    '🏁 3…': '🏁 3…', '🏁 {n}…': '🏁 {n}…', '🏁 Go!': '🏁 Kör!', '🏁 Out of the race!': '🏁 Utgått ur tävlingen!',
+    '🚩 Missed a gate! +2 s': '🚩 Missad port! +2 s', 'You': 'Du',
+    '🏁 {time} s: {place}!': '🏁 {time} s: {place}!', '🥇 You won': '🥇 Du vann', '🥈 Second': '🥈 Tvåa', '🥉 Third': '🥉 Trea',
+    'Fourth': 'Fyra', 'Fifth': 'Femma', 'Finished': 'I mål',
+    '🔥 What a beautiful torchlight descent!': '🔥 Vilket vackert fackeltåg!',
+    'Slalom race · {run}': 'Slalomtävling · {run}', 'Torchlight descent · {run}': 'Fackeltåg · {run}',
+    '🏁 Raced: {time} s': '🏁 Tävlade: {time} s', '🏁 In the slalom race': '🏁 Med i slalomtävlingen',
+    '🔥 In the torchlight descent': '🔥 Med i fackeltåget', '👀 Watching the race': '👀 Tittar på tävlingen', '👀 Watching the torches': '👀 Tittar på fackeltåget',
   };
 
   function detect() {

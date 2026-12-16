@@ -27,6 +27,7 @@ button:hover{background:rgba(255,255,255,.16)}button[aria-pressed=true]{backgrou
 #statBox{padding:0 14px;font-weight:800;font-size:22px;display:flex;align-items:center}#stat{white-space:nowrap;display:inline-block}#stat.pop{animation:pop .4s}@keyframes pop{40%{transform:scale(1.35)}}
 #help{background:#EF4444;font-weight:800;font-size:20px;padding:0 12px;animation:pulse 1.2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(239,68,68,.35)}}
 #tr button{font-size:20px;min-width:var(--bh);padding:0 10px;font-weight:800}
+#evChip{position:fixed;left:var(--sl);top:var(--row);max-width:min(300px,calc(100vw - 20px));z-index:2;box-shadow:0 0 0 2px #FACC15}
 #wishBtn{font-weight:800;font-size:18px;padding:0 12px;color:#FDE68A}#wishBtn.all{background:#FACC15;color:#0F172A}#wishBtn.pop{animation:pop .5s}
 #wishes{position:fixed;left:var(--sl);top:var(--row);width:min(330px,calc(100vw - 20px));padding:12px 14px;z-index:6;display:flex;flex-direction:column;gap:8px;font-size:15px}#wishes>b{font-size:18px;padding-right:30px}
 #wishX{position:absolute;right:6px;top:6px;width:32px;min-height:32px;padding:0;border-radius:50%;font-size:16px}#wishList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -154,6 +155,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 </div>
 
 <div id="missions" aria-live="polite"></div>
+<div id="evChip" class="mi glass" hidden></div>
 <div id="wishes" class="glass" hidden><button id="wishX" data-t-aria="Close">✕</button><b data-t="✨ Today's wishes">✨ Today's wishes</b><ul id="wishList"></ul><span id="wishFoot"></span></div>
 <div id="nav" class="glass" hidden><span id="navA">▲</span><span id="navT"></span></div>
 <div id="mapWrap" hidden><canvas id="map" data-t-aria="Map"></canvas><button id="mapX" class="glass" data-t-aria="Close">✕</button></div>
@@ -210,5 +212,6 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <script src="/liftfix.js"></script>
 <script src="/groups.js"></script>
 <script src="/wishes.js"></script>
+<script src="/events.js"></script>
 <script type="module" src="/app.js"></script>
 </body></html>

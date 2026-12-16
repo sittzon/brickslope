@@ -49,12 +49,15 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **Walking**: while riding, 🥾 (or B) takes the skis off to walk about and explore: Go walks (slower uphill), the
   stick turns, you climb a brick step but not through trees or into houses. 🎿 puts them back on; so does the lift.
 - **Build with your stars**: 🏗️ on the toy bar opens the shop. The stars (every star collected on this device, less
-  what has been spent) build five things, each once and in its own place, dearer as they go: a giant snowman by the
-  lodge's terrace (5), a hot-dog stand by the Summit Express where hungry guests queue (10), an igloo café across the
-  railway from the sledding hill where cold guests go in to warm up (15), an ice rink on the pond with boards, lamps
-  and flags where guests come skating (20; on foot you slide on the ice anyway), and a terrain park on Sunny Side, an
-  arch and three jumps in a row (30). Building one flies the camera there and it pops up with fireworks. Playing
-  together the builds are the server's, so everyone sees the same resort; alone, the device keeps its own.
+  what has been spent) build sixteen things, cheapest first: a lantern post that glows after dark (3), a giant snowman
+  (5), a Christmas tree (8), a hot-dog stand where hungry guests queue (10), a snow castle (12), a waffle stand (12), a
+  children's slide that kids climb and whizz down, even while their family waits by the lift (14), an igloo café and a
+  sauna where cold guests go in to warm up (15, 18), an ice rink on the pond where guests skate (20), a bandstand where
+  a band of three plays and the guests dance (22), a carousel (25), a lookout tower that guests climb for the view
+  (28), a terrain park on Sunny Side (30), a Ferris wheel (35) and a hot-air balloon that takes three guests up into
+  the sky and back every minute or so, its burner glowing on the way up (45). You choose where each goes (the rink and
+  the park have their own places), and can move it or take it away later (your stars come back). Playing together
+  the builds are the server's, so everyone sees the same resort; alone, the device keeps its own.
 - **Snowballs**: while riding, tap the snow (or F, or X on a gamepad) to throw one where you tapped; tap a guest and
   it flies at them. A hit guest laughs, and one on foot throws back two or three times (sometimes a neighbour joins
   in); a star for each guest hit, once a minute each. Hit, and there is snow on your screen. Now and then two guests
@@ -83,8 +86,15 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **Daily wishes**: every in-game morning, three wishes: an easy one (wave to guests, put hats on them, take the
   train, ride a given lift, find an animal), a bigger one (snowball hits, jumps, sledding, litter, helping skiers who
   fell, three different lifts) and a special one (bring a lost child home, ride a lift with your family or friends, a
-  ski school diploma, a mission). ✨ 1/3 in the top row shows how far along you are; tap it for the list. Each wish
+  ski school diploma, a mission, the slalom race, the torchlight descent). ✨ 1/3 in the top row shows how far along you are; tap it for the list. Each wish
   that comes true gives 2 stars, all three 5 more. Unfinished ones go at the next morning.
+- **Events**: two a day, at the same time for everyone playing together. Late in the morning, a **slalom race** on
+  the Red run: gates go up, a start banner at the top and a finish arch at the bottom, a crowd gathers at the finish
+  and four racers go down one after another, each timed. Ride to the start and press 🏁: a count of three, then
+  through the gates (a missed one costs two seconds); your place among the racers gives stars (6 for a win). At
+  dusk, a **torchlight descent**: a line of skiers with burning torches snakes slowly down the Blue run while guests
+  watch from the bottom. Ride up to the line and press 🔥 to carry a torch with them. A chip under the mission cards
+  says what's on (🎿 to go there).
 - **Animals**: reindeer graze at the edge of the forest, foxes trot across the runs (more at night), white snow
   hares hop about and bolt from skiers, blue tits sit on the lift towers and fly up when your chair comes by, and at
   night an owl with glowing eyes sits on a tree by the lodge. Guests wave at the animals they pass. Tap one and it
@@ -142,7 +152,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
 - **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars, what is built with stars (`public/build.js` the shop),
-  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/wishes.js` the daily wishes; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
+  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/wishes.js` the daily wishes; `public/events.js` the slalom race and the torchlight descent; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail

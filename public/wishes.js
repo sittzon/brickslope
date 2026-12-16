@@ -29,6 +29,8 @@ const WISHES = (() => {
     { id: 'crew', tier: 2, kind: 'crew', n: 1, text: '👫 Ride a lift with your family or friends' },
     { id: 'school', tier: 2, kind: 'school', n: 1, text: '🎓 Get a ski school diploma' },
     { id: 'mission', tier: 2, kind: 'mission', n: 1, text: '👑 Help out with a mission' },
+    { id: 'race', tier: 2, kind: 'race', n: 1, text: '🏁 Race in the slalom' },
+    { id: 'torch', tier: 2, kind: 'torch', n: 1, text: '🔥 Join the torchlight descent' },
   ];
   const byId = new Map(POOL.map((w) => [w.id, w]));
   // today: { day, list: [{ id, have, keys: [], lift? , done }], bonus }

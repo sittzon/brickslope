@@ -14,7 +14,7 @@ const SNOWBALLS = (() => {
   const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const body = (g) => [g.pos[0], g.pos[1] + 0.95 + (g.jy || 0), g.pos[2]];
   // who can be hit and who can throw back: guests out on the snow, not riding a lift or a train or indoors
-  const OUT = ['ski', 'queue', 'toQueue', 'toLodge', 'toPiste', 'toy', 'idle', 'platform', 'toTrain', 'player', 'school', 'toSchool', 'sled', 'fallen', 'scripted', 'regroup', 'lost', 'tag'];
+  const OUT = ['ski', 'queue', 'toQueue', 'toLodge', 'toPiste', 'toy', 'idle', 'platform', 'toTrain', 'player', 'school', 'toSchool', 'sled', 'fallen', 'scripted', 'regroup', 'lost', 'tag', 'event'];
   const FOOT = ['queue', 'toQueue', 'toLodge', 'toPiste', 'toy', 'idle', 'platform', 'toTrain', 'sled', 'regroup'];
   const canHit = (g) => OUT.includes(g.state) && !g.hiding;
   const onFoot = (g) => FOOT.includes(g.state) && !g.ctrl && !g.remote && !g.hiding;
