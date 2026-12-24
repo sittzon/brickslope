@@ -461,15 +461,15 @@ const PISTES=[
  {name:'meadow',label:'Meadow',lift:1,diff:0,col:C.green,w:2.8,pts:[[86,25],[91,30],[94,38],[90,46],[82,52],[76,54]]},
  {name:'sunny',label:'Sunny Side',lift:1,diff:1,col:C.blue,w:2.4,pts:[[82,25],[76,29],[71,35],[68,42],[69,48]]},
  {name:'couloir',label:'Couloir',lift:1,diff:3,col:C.black,w:1.7,pts:[[85,26],[85,33],[83,40],[79,47]]},
- {name:'bowl',label:'West Bowl',lift:2,diff:1,col:C.blue,w:2.6,pts:[[-17,32],[-21,40],[-21,49],[-17,57],[-10,63],[4,67]]},
+ {name:'bowl',label:'West Bowl',lift:2,diff:0,col:C.green,w:2.6,pts:[[-17,32],[-21,40],[-21,49],[-17,57],[-10,63],[4,67]]},
  {name:'ridge',label:'Ridge',lift:2,diff:2,col:C.red,w:2.0,pts:[[-14,34],[-15,42],[-11,50],[-5,57],[3,63]]},
- {name:'traverse',label:'Northern Traverse',lift:3,also:[4],diff:1,col:C.blue,w:2.4,pts:[[59,-11],[55,-2],[54,10],[55,20],[56,30],[58,37]]},
- {name:'link',label:'Shoulder Link',lift:3,diff:0,col:C.green,w:2.4,pts:[[64,-12],[68,-9],[71,-5]]},
+ {name:'traverse',label:'Northern Traverse',lift:3,also:[4],diff:0,col:C.green,w:2.4,pts:[[59,-11],[55,-2],[54,10],[55,20],[56,30],[58,37]]},
+ {name:'link',label:'Shoulder Link',lift:3,diff:1,col:C.blue,w:2.2,pts:[[64.5,-11.5],[67.5,-7.5],[66,-2.5],[67.5,1.5]]},
  {name:'northface',label:'North Face',lift:4,diff:3,col:C.black,w:1.7,pts:[[69,-23],[76,-19],[80,-12],[77,-5]]},
  // the back of Brick Summit: its north and west faces, from the Back Side lift (and one round from the Summit Express)
  {name:'sunrise',label:'Sunrise',lift:5,diff:1,col:C.blue,w:2.4,pts:[[8,0],[7,-6],[3,-12],[-3,-17],[-9,-22],[-13,-27]]},
  {name:'backbowl',label:'Back Bowl',lift:5,diff:2,col:C.red,w:2.0,pts:[[2,2],[-5,0],[-11,-4],[-16,-10],[-19,-16],[-19,-20]]},
- {name:'roundtop',label:'Round the Top',lift:0,diff:1,col:C.blue,w:2.3,pts:[[22,16],[25,8],[24,-1],[20,-10],[13,-18],[3,-25],[-11,-26]]},
+ {name:'roundtop',label:'Round the Top',lift:0,diff:0,col:C.green,w:2.3,pts:[[22,16],[25,8],[24,-1],[20,-10],[13,-18],[3,-25],[-11,-26]]},
  {name:'sunset',label:'Sunset Link',lift:5,diff:0,col:C.green,w:2.6,pts:[[2,7],[-3,11],[-6,19],[-7,26],[-5,31],[-1,35]]}];
 for(const p of PISTES){p.s=cr(p.pts,8);let a=[1e9,1e9],b=[-1e9,-1e9];for(const q of p.s){a=[Math.min(a[0],q[0]),Math.min(a[1],q[1])];b=[Math.max(b[0],q[0]),Math.max(b[1],q[1])];}p.bb=[a[0]-p.w-4,a[1]-p.w-4,b[0]+p.w+4,b[1]+p.w+4];}
 function pisteAt(pi,t){const s=PISTES[pi].s;const f=t*(s.length-1),i=Math.min(s.length-2,Math.floor(f)),u=f-i;const a=s[i],b=s[i+1];return{p:[mix(a[0],b[0],u),mix(a[1],b[1],u)],d:norm([b[0]-a[0],0,b[1]-a[1]])};}
@@ -505,8 +505,8 @@ const liftPad=(x,z)=>{for(let i=1;i<LIFTS.length;i++){const l=LIFTS[i];if(Math.h
 const G0=-48,GS=160,CQ=0.2,qc=h=>Math.round(h/CQ)*CQ;
 // The railway round the island: a loop near its edge, through tunnels under the peaks, with a station by four of
 // the lifts. TRACK starts by the village; the trains go round it clockwise, as the map shows it.
-const STATIONS=[{name:'Village',a:[48,75],b:[60,75],roof:C.blue},{name:'East Peak',a:[95,58],b:[95,46],roof:C.green},
- {name:'Back Side',a:[-10,-32],b:[-22,-32],roof:C.orange},{name:'West Bowl',a:[0,78],b:[12,78],roof:hex('#A855F7')}];
+const STATIONS=[{name:'Village',icon:'🏠',a:[48,75],b:[60,75],roof:C.blue},{name:'East Peak',icon:'🏔️',a:[95,58],b:[95,46],roof:C.green},
+ {name:'Back Side',icon:'🌲',a:[-10,-32],b:[-22,-32],roof:C.orange},{name:'West Bowl',icon:'⛷️',a:[0,78],b:[12,78],roof:hex('#A855F7')}];
 const TRACK=(()=>{const P=[[40,75],[46,75],[54,75],[62,75],[68,75],[80,73],[89,67],[95,62],[95,58],[95,52],[95,46],[95,40],[96,28],[96,16],[94,2],[90,-10],[84,-20],[74,-28],
   [62,-32],[46,-32],[30,-32],[14,-32],[4,-32],[-6,-32],[-16,-32],[-22,-32],[-26,-30],[-31,-20],[-34,-6],[-34,8],[-34,22],[-33,38],[-30,52],[-24,63],[-15,72],[-6,78],[0,78],[6,78],[12,78],[18,78],[28,77],[34,76]];
  const n=P.length,s=[];
@@ -1486,11 +1486,11 @@ g.state='fallen';g.fallT=0;fallen++;}break;}
   }}
 }
 // a run from the top of lift li that suits the guest's skill
-// (weighted by the snow: fresh corduroy, or powder for the good skiers)
+// (weighted by the snow: fresh corduroy, or powder for the good skiers; beginners and children mostly take the green ones)
 function pickPath(g,li=0){const c=[],all=[];G.paths.forEach((P,i)=>{if(!P.lifts.includes(li)||P.closed>G.t)return;all.push(i);if(g.skill>=[0,0,.4,.6,.75][P.diff])c.push(i);});let from=c.length?c:all;
  // (every run from here roped off: one anyway, so nobody is stuck at the top)
  if(!from.length)G.paths.forEach((P,i)=>{if(P.lifts.includes(li))from.push(i);});
- let tot=0;const w=from.map(i=>{const v=SNOW.appeal(g,G.paths[i]);tot+=v;return v;});let r=grng()*tot;for(let k=0;k<from.length;k++){if((r-=w[k])<=0)return from[k];}return from[from.length-1];}
+ let tot=0;const w=from.map(i=>{const v=SNOW.appeal(g,G.paths[i])*(g.skill<.35&&G.paths[i].diff===0?3:1);tot+=v;return v;});let r=grng()*tot;for(let k=0;k<from.length;k++){if((r-=w[k])<=0)return from[k];}return from[from.length-1];}
 // a rider in seat i of n on chair c (a friend's skier too: net.js seats it in the chair their device reports)
 function seatOn(g,c,i,nr){const cp=chairPos(c),kind=G.lifts[c.li].T.kind;g.yaw=cp.fy;
  if(kind==='gondola')g.pos=cp.g.at([(i%2-.5)*.6,-2.62,(Math.floor(i/2)-1)*.45]);
@@ -1582,7 +1582,7 @@ function freeTurn(g,look){const P=G.pl,sd=P.steer>0.05?1:P.steer<-0.05?-1:(h2(Ma
 function runAhead(p,f){let best=null;for(const P of G.paths){if(P.off)continue;for(let i=0;i<P.s.length-1;i++){const a=P.s[i],b=P.s[i+1],vx=b[0]-a[0],vz=b[1]-a[1],L2=vx*vx+vz*vz;
   const t=clamp(((p[0]-a[0])*vx+(p[2]-a[1])*vz)/L2,0,1),px=a[0]+vx*t,pz=a[1]+vz*t,d=Math.hypot(p[0]-px,p[2]-pz);if(d<P.w+4&&(!best||d<best.d)){const L=Math.sqrt(L2);best={d,x:px,z:pz,dx:vx/L,dz:vz/L};}}}
  if(!best||best.dx*f[0]+best.dz*f[2]<0.2)return null;const tx=best.x+best.dx*5-p[0],tz=best.z+best.dz*5-p[2];return Math.atan2(tx,tz);}
-function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='school')return SKISCHOOL.nearby(g);if(g.state==='queue')return LIFTFIX.nearby(g);if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
+function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='school')return SKISCHOOL.nearby(g);if(g.state==='queue')return LIFTFIX.nearby(g);if(g.state==='train'||g.state==='platform')return stopAct(g);if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
  if(best)return{type:'help',who:best,label:tr('🤝 Help {name}',{name:best.name})};
  {const e=EVENTS.nearby(g);if(e)return e;}{const k=GROUPS.nearby(g);if(k)return k;}{const t=TRASH.nearby(g);if(t)return t;}{const f=LIFTFIX.nearby(g);if(f)return f;}{const s=SLEDS.nearby(g);if(s)return s;}{const s=SKISCHOOL.nearby(g);if(s)return s;}
@@ -1590,6 +1590,8 @@ function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='school'
  {const j=nearStation(g.pos,7);if(j>=0)return{type:'train',st:j,label:tr('🚂 Take the train')};}return null;}
 // the lift nearest p whose bottom station is within r metres, or null
 function nearLiftBase(p,r){let best=null,bd=r;for(const lf of G.lifts){const d=Math.hypot(p[0]-lf.L.A[0],p[2]-lf.L.A[2]);if(d<bd){bd=d;best=lf.li;}}return best;}
+// on the platform and on the train: where to get off, a picture and a name; a tap changes it to the stop after
+function stopAct(g){const st=STATIONS[g.dest];return st?{type:'stop',label:tr('🚉 Off at: {station}',{station:`${st.icon} ${tr(st.name)}`}),run(){const n=STATIONS.length;let d=(g.dest+1)%n;if(g.state==='platform'&&d===g.st)d=(d+1)%n;g.dest=d;emit('place',null);}}:null;}
 // what the button does: what is nearby, or what it showed a moment ago (a tap that lands just after the skier slid
 // out of reach still counts)
 function doAction(){if(G.mode==='drive'){const h=DRIVE.action();if(h)h.run();return;}const g=G.sel;let a=nearbyAction(g);if(!a&&G.lastAct&&G.t-G.lastAct.t<2&&(G.lastAct.a.type==='lift'||G.lastAct.a.type==='train'))a=G.lastAct.a;if(!a)return;G.lastAct=null;if(a.run){a.run();return;}

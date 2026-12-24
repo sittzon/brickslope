@@ -347,7 +347,7 @@ const MISSIONS = (() => {
     box.hidden = !M.list.length;
     // the arrow toward the tracked mission while riding
     const nav = document.getElementById('nav');
-    const g = G.sel, t = M.tracked && M.tracked.target;
+    const g = G.sel, to = MAP.guide(), t = to ? to.p : M.tracked && M.tracked.target;   // (a place picked on the map goes first)
     if (G.mode === 'fps' && g && t) {
       const E = viewEye(g), dx = t[0] - g.pos[0], dz = t[2] - g.pos[2];
       const fwd = [Math.sin(E.yaw), Math.cos(E.yaw)], right = [-Math.cos(E.yaw), Math.sin(E.yaw)];
@@ -355,7 +355,7 @@ const MISSIONS = (() => {
       nav.hidden = false;
       document.getElementById('navA').style.transform = `rotate(${ang}rad)`;
       const d = Math.hypot(dx, dz);
-      document.getElementById('navT').textContent = `${M.tracked.icon} ${M.tracked.title}${d < 15 ? ` · ${tr('close!')}` : ''}`;
+      document.getElementById('navT').textContent = `${to ? to.text : `${M.tracked.icon} ${M.tracked.title}`}${d < 15 ? ` · ${tr('close!')}` : ''}`;
     } else if (G.mode !== 'drive') nav.hidden = true;   // (driving a vehicle: drive.js has the arrow)
   }
   const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
@@ -366,7 +366,7 @@ const MISSIONS = (() => {
     if (!el) return;
     const id = Number(el.dataset.ride || el.dataset.show), m = M.list.find((x) => x.id === id);
     if (!m) return;
-    M.tracked = m; hudT = 0;
+    M.tracked = m; hudT = 0; MAP.forget();
     if (G.mode !== 'iso') return;
     const t = m.target;
     if (el.dataset.show && t) { flyTo(t, 12); }

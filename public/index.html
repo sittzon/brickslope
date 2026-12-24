@@ -115,7 +115,9 @@ body:has(#toolHint:not([hidden])) #hint{display:none}/* (apart: Safari before 15
  #tbtns{flex-direction:row}#tbtns button{width:84px;height:60px}#bAct{min-height:50px;font-size:18px}#card{width:210px;gap:4px}#cardGo{min-height:44px}#cardFun button{min-height:38px}}
 @media (pointer:fine) and (max-width:620px){#isoCtl{bottom:calc(var(--sb) + var(--toyh) + 16px)}}
 
-#mapWrap{position:fixed;inset:0;z-index:8}#map{width:100%;height:100%;display:block;cursor:crosshair}#mapX{position:fixed;right:var(--sr);top:var(--st);width:46px;min-height:46px;font-size:18px}
+#mapWrap{position:fixed;inset:0;z-index:8}#map{width:100%;height:100%;display:block;cursor:crosshair}#mapX,#mapN{position:fixed;right:var(--sr);top:var(--st);width:46px;min-height:46px;font-size:18px;padding:0}#mapN{right:auto;left:var(--sl);font-size:22px}
+#places button{position:absolute;transform:translate(-50%,-50%);padding:0;min-height:0;border-radius:50%;line-height:1;background:#fff;border:3px solid #F97316;box-shadow:0 3px 8px rgba(15,23,42,.45);display:grid;place-items:center}#places button:hover,#places button:active{background:#FDE68A}
+#places span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:1px;padding:1px 6px;border-radius:6px;background:#F97316;color:#0F172A;font-size:11px;line-height:1.3;font-weight:800;white-space:nowrap}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#CBD5E1;background:#0F172A;z-index:9;padding:24px;text-align:center}
 /* nothing pops: panels and buttons ease in when they appear (display:none to shown replays these) */
 @media (prefers-reduced-motion:no-preference){
@@ -158,7 +160,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <div id="evChip" class="mi glass" hidden></div>
 <div id="wishes" class="glass" hidden><button id="wishX" data-t-aria="Close">✕</button><b data-t="✨ Today's wishes">✨ Today's wishes</b><ul id="wishList"></ul><span id="wishFoot"></span></div>
 <div id="nav" class="glass" hidden><span id="navA">▲</span><span id="navT"></span></div>
-<div id="mapWrap" hidden><canvas id="map" data-t-aria="Map"></canvas><button id="mapX" class="glass" data-t-aria="Close">✕</button></div>
+<div id="mapWrap" hidden><canvas id="map" data-t-aria="Map"></canvas><div id="places"></div><button id="mapN" class="glass" aria-pressed="false" data-t-aria="Names on the map">🔤</button><button id="mapX" class="glass" data-t-aria="Close">✕</button></div>
 
 <div id="isoCtl" class="glass"><button id="rotL" data-t-aria="Rotate left">⟲</button><button id="rotR" data-t-aria="Rotate right">⟳</button><button id="zin" data-t-aria="Zoom in">+</button><button id="zout" data-t-aria="Zoom out">−</button></div>
 <div id="hint" class="glass" data-t="👆 Tap a skier to ride">👆 Tap a skier to ride</div>

@@ -1,6 +1,9 @@
 // Brickslope resort map: a north-up overlay of the whole resort - shaded terrain, forest, runs, off-piste lines, lifts by
 // kind, peaks, buildings, guests, the player and the missions. Toggle with the Map button, M, or View/Back on a pad.
-// In the overview, clicking the map moves the camera there.
+// On top of it, one big picture button for each place worth going to (PLACES), for children who don't read yet: in the
+// overview a tap flies there; while riding or driving it points the arrow at the top of the screen that way. The names
+// of runs, lifts, peaks and stations are there for those who read them, behind the 🔤 button.
+// In the overview, clicking the map itself moves the camera there.
 'use strict';
 // (Safari before 16 has no roundRect on a canvas: one radius for every corner is all the map needs)
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
@@ -29,6 +32,20 @@ const MAP = (() => {
     cur[1].push(TRACK.pts[0]); return out;
   })());
   const cv = () => document.getElementById('map');
+  // the places with a picture button: where (x, z), how close the camera goes, whether it is there at all now.
+  // Other parts add theirs with MAP.addPlace.
+  const mid = (st) => [st.mid[0] + st.side[0] * 3, st.mid[1] + st.side[1] * 3];
+  const PLACES = [
+    { id: 'village', icon: '🏠', name: 'Village', at: () => [56, 57], half: 14 },
+    { id: 'school', icon: '🎓', name: 'Ski school', at: () => [38.6, 60], half: 9 },
+    { id: 'pond', icon: '⛸️', name: 'Skating', at: () => [26, 59.5], half: 9 },
+    { id: 'sled', icon: '🛷', name: 'Sledding', at: () => [22, 72], half: 11 },
+    { id: 'train', icon: '🚂', name: 'Train', at: () => mid(STATIONS[0]), half: 11 },
+    { id: 'summit', icon: '🏔️', name: 'Summit', at: () => [15, 15], half: 15 },
+  ];
+  const addPlace = (pl) => { PLACES.push(pl); placed = ''; };
+  let placed = '', names = false, goal = null;
+  try { names = localStorage.getItem('brickslope.mapnames') === '1'; } catch { /* no storage */ }
   const css = (c) => `rgb(${c.map((v) => Math.round(Math.min(1, v) * 255)).join(',')})`;
   const metres = (h) => Math.round(1150 + h * 42);   // brick units to a believable altitude
 
@@ -80,6 +97,57 @@ const MAP = (() => {
     ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + .5);
   }
 
+  // the picture buttons, each as near its place as it can be without two of them touching (a finger's width on a phone)
+  function layout() {
+    const box = document.getElementById('places'), key = [ox, oy, scale, I18N.lang, PLACES.length, names].join();
+    if (key === placed) return;
+    placed = key;
+    const size = Math.max(46, Math.min(64, scale * 11)), gap = size + (names ? 16 : 5), m = size / 2 + 3;
+    const x0 = ox + m, x1 = ox + view.w * scale - m, y0 = oy + m, y1 = oy + view.h * scale - m;
+    const q = PLACES.map((pl) => { const a = pl.at(); return { pl, x: mx(a[0]), y: my(a[1]), hx: mx(a[0]), hy: my(a[1]) }; });
+    const inside = (o) => {
+      o.x = Math.max(x0, Math.min(x1, o.x)); o.y = Math.max(y0, Math.min(y1, o.y));
+      if (o.x > innerWidth - 62 - m && o.y < 62 + m) o.y = 62 + m;   // (clear of ✕ and 🔤)
+      if (o.x < 62 + m && o.y < 62 + m) o.y = 62 + m;
+    };
+    for (let it = 0; it < 240; it++) {
+      for (const o of q) { o.x += (o.hx - o.x) * .04; o.y += (o.hy - o.y) * .04; }
+      for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) {
+        const a = q[i], b = q[j]; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        if (d >= gap) continue;
+        if (d < .01) { dx = 1; dy = .3; d = 1; }
+        const k = (gap - d) / 2 / d; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k;
+      }
+      q.forEach(inside);
+    }
+    box.innerHTML = '';
+    for (const o of q) {
+      const b = document.createElement('button');
+      b.style.cssText = `left:${Math.round(o.x)}px;top:${Math.round(o.y)}px;width:${size}px;height:${size}px;font-size:${Math.round(size * .56)}px`;
+      b.setAttribute('aria-label', tr(o.pl.name)); b.dataset.place = o.pl.id; b.textContent = o.pl.icon;
+      if (names) { const t = document.createElement('span'); t.textContent = tr(o.pl.name); b.appendChild(t); }
+      b.onclick = () => go(o.pl);
+      box.appendChild(b);
+    }
+  }
+  const spot = (pl) => { const a = pl.at(); return [a[0], pl.y ? pl.y() : hAt(a[0], a[1]), a[1]]; };
+  // off to a place: the camera glides there, or the arrow shows the way while riding
+  function go(pl) {
+    toggle(false);
+    if (G.mode === 'iso') { document.getElementById('card').hidden = true; flyTo(spot(pl), pl.half); toast(`${pl.icon} ${tr(pl.name)}`); }
+    else { goal = pl; toast(tr('{place}: follow the arrow!', { place: `${pl.icon} ${tr(pl.name)}` })); }
+    emit('place', null);
+  }
+  // where the arrow goes: { p, text }, or null; there (or off the snow): no more arrow
+  function guide() {
+    if (!goal) return null;
+    const me = G.mode === 'drive' ? DRIVE.pos() : G.mode === 'fps' && G.sel ? G.sel.pos : null;
+    if (!me) { if (G.mode === 'iso') goal = null; return null; }
+    const p = spot(goal);
+    if (Math.hypot(p[0] - me[0], p[2] - me[2]) < (goal.near || 9)) { toast(tr('{place}: here we are!', { place: `${goal.icon} ${tr(goal.name)}` })); emit('mission', me); goal = null; return null; }
+    return { p, text: `${goal.icon} ${tr(goal.name)}` };
+  }
+
   function draw() {
     const c = cv(), ctx = c.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
     const W = innerWidth, H = innerHeight;
@@ -103,7 +171,7 @@ const MAP = (() => {
       if (open) { line(ctx, pts, Math.max(3, 1.3 * s), '#5B3A21'); line(ctx, pts, Math.max(1, .45 * s), '#C5CBD1', [3, 3]); }
       else line(ctx, pts, Math.max(2, .8 * s), 'rgba(91,58,33,.45)', [4, 4]);
     }
-    for (const st of STATIONS) label(ctx, `🚉 ${tr(st.name)}`, mx(st.mid[0] + st.side[0] * 5), my(st.mid[1] + st.side[1] * 5), { size: 11, bold: true });
+    for (const st of STATIONS) label(ctx, names ? `🚉 ${tr(st.name)}` : '🚉', mx(st.mid[0] + st.side[0] * 5), my(st.mid[1] + st.side[1] * 5), { size: 11, bold: true });
     TRAINS.forEach((t, k) => { const c = carPose((t.S || trainAt(k)).s, 1); label(ctx, '🚂', mx(c.x), my(c.z), { size: 14 }); });
     // lifts by kind
     LIFTS.forEach((l, i) => {
@@ -139,7 +207,7 @@ const MAP = (() => {
       ctx.strokeStyle = m.kind === 'slide' ? '#38BDF8' : '#F97316'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
       if (m.fuzzy) { ctx.fillStyle = 'rgba(249,115,22,.15)'; ctx.fill(); }
-      label(ctx, `${m.icon} ${m.title}`, x, y - r - 12, { bg: m.kind === 'slide' ? '#0284C7' : '#F97316', color: '#fff', size: 11, bold: true });
+      label(ctx, names ? `${m.icon} ${m.title}` : m.icon, x, y - r - 12, { bg: m.kind === 'slide' ? '#0284C7' : '#F97316', color: '#fff', size: names ? 11 : 16, bold: true });
     }
     // the toys
     const ICON = { snowman: '⛄', ramp: '🚩', cocoa: '☕', fireworks: '🎆' };
@@ -151,13 +219,13 @@ const MAP = (() => {
       for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) { const h = surfAt(pk.p[0] + dx, pk.p[1] + dz); if (h > bh) { bh = h; best = [pk.p[0] + dx, pk.p[1] + dz]; } }
       const x = mx(best[0]), y = my(best[1]);
       ctx.fillStyle = '#0F172A'; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 7, y + 5); ctx.lineTo(x - 7, y + 5); ctx.closePath(); ctx.fill();
-      label(ctx, `${tr(pk.name)} ${metres(bh)} m`, x, y - 19, { bold: true });
+      if (names) label(ctx, `${tr(pk.name)} ${metres(bh)} m`, x, y - 19, { bold: true });
     }
     // run and lift names
-    const roomy = scale > 3.2;   // a small map (a phone) keeps only peaks and lifts named
+    const roomy = names && scale > 3.2;   // a small map (a phone) keeps only peaks and lifts named
     if (roomy) for (const P of PISTES) { const q = P.s[Math.floor(P.s.length * .45)]; label(ctx, tr(P.label), mx(q[0]), my(q[1]), { color: css(P.col).replace('rgb(250,252,255)', '#0F172A'), size: 10 }); }
     if (roomy) for (const o of OFFPS) { const q = o.s[Math.floor(o.s.length * .5)]; label(ctx, tr(o.label), mx(q[0]), my(q[1]), { color: '#C2410C', size: 10 }); }
-    LIFTS.forEach((l) => { const T = LIFT_TYPES[l.type]; label(ctx, roomy ? `${tr(l.name)} (${tr(T.label)})` : tr(l.name), mx((l.A[0] + l.B[0]) / 2), my((l.A[1] + l.B[1]) / 2) + 12, { color: '#fff', bg: 'rgba(15,23,42,.85)', size: 10 }); });
+    if (names) LIFTS.forEach((l) => { const T = LIFT_TYPES[l.type]; label(ctx, roomy ? `${tr(l.name)} (${tr(T.label)})` : tr(l.name), mx((l.A[0] + l.B[0]) / 2), my((l.A[1] + l.B[1]) / 2) + 12, { color: '#fff', bg: 'rgba(15,23,42,.85)', size: 10 }); });
     // friends (playing together): a dot in their colour with their animal, and their name
     for (const f of NET.friends()) {
       const x = mx(f.p[0]), y = my(f.p[2]);
@@ -187,11 +255,9 @@ const MAP = (() => {
       ctx.beginPath(); ctx.arc(mx(I.target[0]), my(I.target[2]), r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.restore();
-    // legend and compass (a small map gets one line: the danger level)
-    if (!roomy) {
-      label(ctx, tr('Tap ✕ to close'), ox + mw / 2, oy + mh - 16, { size: 11, bold: true });
-      return;
-    }
+    layout();
+    // legend and compass, with the names, where there is room
+    if (!roomy) return;
     const lx = ox + 12, ly = oy + mh - 171;
     ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.roundRect(lx, ly, 184, 159, 10); ctx.fill();
     ctx.font = '700 13px system-ui, sans-serif'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -218,6 +284,8 @@ const MAP = (() => {
   addEventListener('DOMContentLoaded', () => {
     document.getElementById('mapBtn').onclick = () => toggle();
     document.getElementById('mapX').onclick = () => toggle(false);
+    const nm = document.getElementById('mapN'); nm.setAttribute('aria-pressed', String(names));
+    nm.onclick = () => { names = !names; nm.setAttribute('aria-pressed', String(names)); try { localStorage.setItem('brickslope.mapnames', names ? '1' : '0'); } catch { /* no storage */ } draw(); };
     document.getElementById('bMap').onclick = () => toggle();
     cv().addEventListener('click', (e) => {
       if (G.mode !== 'iso') return;
@@ -227,5 +295,5 @@ const MAP = (() => {
       toggle(false);
     });
   });
-  return { toggle, update, isOpen: () => open };
+  return { toggle, update, addPlace, guide, forget: () => { goal = null; }, isOpen: () => open };
 })();

@@ -95,7 +95,7 @@ const DRIVE = (() => {
     const t = ease(k); return { eye: vmix(E1.eye, E3.eye, t), yaw: angLerp(E1.yaw, E3.yaw, t), pitch: mix(E1.pitch, E3.pitch, t), roll: mix(E1.roll, 0, t) };
   }
   const action = () => (on() && V.action ? V.action() : null);
-  function hud() { if (V && V.hud && V.hud()) return; $('nav').hidden = true; }
+  function hud() { if (V && V.hud && V.hud()) return; const to = MAP.guide(); if (to && V && arrow(to.p, to.text)) return; $('nav').hidden = true; }
   // the arrow at the top toward t (x, _, z), with a label
   function arrow(t, txt) {
     if (!t) return false;

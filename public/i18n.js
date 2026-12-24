@@ -86,6 +86,9 @@ const I18N = (() => {
     'You are {animal}': 'Du är {animal}', 'Fox': 'Räven', 'Bear': 'Björnen', 'Panda': 'Pandan', 'Frog': 'Grodan', 'Penguin': 'Pingvinen', 'Bunny': 'Kaninen', 'Lion': 'Lejonet', 'Tiger': 'Tigern',
     '✨ A new version: reloading…': '✨ En ny version: laddar om…', 'Find {friend}': 'Hitta {friend}', '{n} m away': '{n} m bort', '🎮 {friend} is driving it': '🎮 {friend} kör den', '🎮 {friend} is driving it!': '🎮 {friend} kör den!', '💤 Away a while: out of the vehicle': '💤 Borta ett tag: ute ur fordonet', '🎮 {friend} is flying it': '🎮 {friend} flyger den',
     '🏝️ Everyone is on the island': '🏝️ Alla är på ön', '🏔️ Everyone is on the mainland': '🏔️ Alla är på fastlandet', '{animal} joined!': '{animal} är med!', '{animal} left': '{animal} gick',
+    // the picture map
+    'Names on the map': 'Namn på kartan', 'Ski school': 'Skidskolan', 'Skating': 'Skridskor', 'Sledding': 'Pulkabacken', 'Train': 'Tåget', 'Summit': 'Toppen',
+    '{place}: follow the arrow!': '{place}: följ pilen!', '{place}: here we are!': '{place}: framme!', '🚉 Off at: {station}': '🚉 Gå av: {station}',
     // the map
     'Tap ✕ to close': 'Tryck ✕ för att stänga', 'Easy': 'Lätt', 'Intermediate': 'Medel', 'Advanced': 'Svår', 'Expert': 'Expert',
     'Off-piste (unmarked)': 'Offpist (omarkerad)', 'Gondola  ━   Chairlift  ┼   T-bar  ┄': 'Gondol  ━   Stollift  ┼   Ankarlift  ┄',

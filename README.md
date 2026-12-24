@@ -115,8 +115,11 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **Missions**: dig out a stuck snowmobile, find a child lost from ski school, play hide and seek with the guest in the
   golden crown (hiding beside a run, peeking out now and then), and dig out skiers after a snow slide (no timer). An
   arrow shows the way while riding.
-- **The resort**: four peaks, five lifts (chairs, a gondola and a T-bar), twelve runs and four off-piste lines, 180
-  guests, and a map of it all (🗺️ or M).
+- **The resort**: four peaks, six lifts (chairs, a gondola and a T-bar), sixteen runs and four off-piste lines, four
+  train stations and 180 guests. Every lift has an easy way down.
+- **The map** (🗺️ or M): a round picture button for each place a child might want to go (🏠 the village, 🎓 the ski
+  school, …). From the overview a tap flies there; while riding, an arrow shows the
+  way. 🔤 puts names on everything.
 
 - **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
   network). Everyone is an animal (🦊 Fox, 🐻 Bear, 🐼 Panda, …) and sees the others ski, ride the same chairs, drive and help.
