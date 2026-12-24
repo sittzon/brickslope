@@ -33,6 +33,7 @@ const MAP = (() => {
   })());
   const cv = () => document.getElementById('map');
   // the places with a picture button: where (x, z), how close the camera goes, whether it is there at all now.
+  // (fly: somewhere else to look at in the overview; pin: where on the map its button goes)
   // Other parts add theirs with MAP.addPlace.
   const mid = (st) => [st.mid[0] + st.side[0] * 3, st.mid[1] + st.side[1] * 3];
   const PLACES = [
@@ -104,7 +105,7 @@ const MAP = (() => {
     placed = key;
     const size = Math.max(46, Math.min(64, scale * 11)), gap = size + (names ? 16 : 5), m = size / 2 + 3;
     const x0 = ox + m, x1 = ox + view.w * scale - m, y0 = oy + m, y1 = oy + view.h * scale - m;
-    const q = PLACES.map((pl) => { const a = pl.at(); return { pl, x: mx(a[0]), y: my(a[1]), hx: mx(a[0]), hy: my(a[1]) }; });
+    const q = PLACES.map((pl) => { const a = (pl.pin || pl.at)(); return { pl, x: mx(a[0]), y: my(a[1]), hx: mx(a[0]), hy: my(a[1]) }; });
     const inside = (o) => {
       o.x = Math.max(x0, Math.min(x1, o.x)); o.y = Math.max(y0, Math.min(y1, o.y));
       if (o.x > innerWidth - 62 - m && o.y < 62 + m) o.y = 62 + m;   // (clear of ✕ and 🔤)
@@ -134,7 +135,7 @@ const MAP = (() => {
   // off to a place: the camera glides there, or the arrow shows the way while riding
   function go(pl) {
     toggle(false);
-    if (G.mode === 'iso') { document.getElementById('card').hidden = true; flyTo(spot(pl), pl.half); toast(`${pl.icon} ${tr(pl.name)}`); }
+    if (G.mode === 'iso') { document.getElementById('card').hidden = true; flyTo(pl.fly ? spot({ at: pl.fly }) : spot(pl), pl.half); toast(`${pl.icon} ${tr(pl.name)}`); }
     else { goal = pl; toast(tr('{place}: follow the arrow!', { place: `${pl.icon} ${tr(pl.name)}` })); }
     emit('place', null);
   }
@@ -143,6 +144,7 @@ const MAP = (() => {
     if (!goal) return null;
     const me = G.mode === 'drive' ? DRIVE.pos() : G.mode === 'fps' && G.sel ? G.sel.pos : null;
     if (!me) { if (G.mode === 'iso') goal = null; return null; }
+    if (onSky(me[0], me[2])) return goal.id === 'sky' ? (goal = null) : { p: SKYISLE.dockP(), text: `🎈 ${tr('Home')}` };   // (up on Penguin Island: by balloon first)
     const p = spot(goal);
     if (Math.hypot(p[0] - me[0], p[2] - me[2]) < (goal.near || 9)) { toast(tr('{place}: here we are!', { place: `${goal.icon} ${tr(goal.name)}` })); emit('mission', me); goal = null; return null; }
     return { p, text: `${goal.icon} ${tr(goal.name)}` };

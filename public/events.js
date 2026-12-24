@@ -296,7 +296,7 @@ const EVENTS = (() => {
     if ((hudT++) % 6) return;
     const el = document.getElementById('evChip');
     if (!el) return;
-    const on = E && G.mode !== 'enter' && G.mode !== 'drive';
+    const on = E && G.mode !== 'enter' && G.mode !== 'drive' && !(G.mode === 'fps' && G.sel && onSky(G.sel.pos[0], G.sel.pos[2]));   // (not up on Penguin Island)
     el.hidden = !on;
     if (!on) return;
     const t = chipTarget(), d = G.mode === 'fps' && G.sel ? Math.round(flat(G.sel.pos, t)) : null;

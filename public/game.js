@@ -573,9 +573,20 @@ for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){
  if(outcrop&&!village(x,z)&&!liftPad(cx,cz)&&Math.hypot(cx-SUMMIT[0]-1.5,cz-SUMMIT[1]-1.5)>=5.5)steep=true;
  const colH=steep?Math.max(PL,Math.round((c[0]+c[1]+c[2]+c[3])/4/PL)*PL+(outcrop?PL:0)):0;
  CELL[cid(x,z)]={t,steep,flat:mx-mn<0.01,colH,mn,c,snowCap:steep&&fbm(x*.21+4,z*.21)>0.45,pi:pd.i};}
-const cellAt=(x,z)=>inFine(x,z)?CELL[cid(x,z)]:null;
+// Penguin Island (sky.js): a little island of its own in the sky, east of the resort (everything beyond SKY.x). Its ground:
+// where it ends (m: metres inside the edge), and how high it is: a hill, a pond, and flat places for the dock and castle
+const SKY={c:[136,44],r:17.5,y:32,x:113,dock:[75,64.5],top:[144,40],pond:[137,52]};
+const skyIn=(x,z,m=0)=>{const a=x-SKY.c[0],b=z-SKY.c[1],d=Math.hypot(a,b);if(d>21)return false;const t=Math.atan2(b,a);return d<SKY.r+1.1*Math.sin(3*t+1)+.7*Math.sin(5*t)-m;};
+const onSky=(x,z)=>x>SKY.x&&skyIn(x,z,-1.5);
+const skyIce=(x,z)=>x>SKY.x&&Math.hypot(x-SKY.pond[0],z-SKY.pond[1])<5.2;
+function skyH(x,z){const a=x-SKY.c[0],b=z-SKY.c[1],s=(e,f,d)=>{const u=clamp((d-e)/(f-e),0,1);return u*u*(3-2*u);};
+ let h=SKY.y+5.4*Math.exp(-((x-SKY.top[0])**2+(z-SKY.top[1])**2)/20)+.3*Math.sin(a*.5+1)*Math.cos(b*.45)+.3;
+ h=mix(h,SKY.y,s(8,5.3,Math.hypot(x-SKY.pond[0],z-SKY.pond[1])));h=mix(h,SKY.y+.25,s(5,3,Math.hypot(a+13.2,b-2)));return mix(h,SKY.y+.35,s(7.5,5,Math.hypot(a+2.5,b+10)));}
+// may someone on the snow be here? (m: metres from the edge of the island they are on)
+const openAt=(x,z,m)=>x>SKY.x?skyIn(x,z,m-1):G.world!=='isle'||isleIn(x,z,m);
+const cellAt=(x,z)=>{if(inFine(x,z))return CELL[cid(x,z)];if(!onSky(x+.5,z+.5))return null;const h=skyH(x+.5,z+.5);return{t:skyIce(x+.5,z+.5)?'ice':'snow',steep:false,flat:false,colH:0,mn:h,c:[h,h,h,h],pi:-1};};
 const studded=c=>c&&(c.steep||(c.flat&&(c.t==='snow'||c.t==='rock')));
-function surfAt(x,z){const xi=Math.floor(x),zi=Math.floor(z);const c=cellAt(xi,zi);if(!c)return qc(rawH(x,z));if(c.steep)return c.colH;
+function surfAt(x,z){if(x>SKY.x&&onSky(x,z))return skyH(x,z);const xi=Math.floor(x),zi=Math.floor(z);const c=cellAt(xi,zi);if(!c)return qc(rawH(x,z));if(c.steep)return c.colH;
  const u=x-xi,v=z-zi;const[a,b,d,e]=c.c;return(u+v<=1)?a+(b-a)*u+(d-a)*v:e+(d-e)*(1-u)+(b-e)*(1-v);}
 const hAt=(x,z)=>surfAt(x,z)+(studded(cellAt(Math.floor(x),Math.floor(z)))?0.12:0);
 // mesh helpers
@@ -665,7 +676,7 @@ function treeParts(g,s,v){const c=v?C.pine2:C.pine;
 // the Troll Forest (troll.js): thick trees on both sides of the Troll Trail, and the troll's own clearing
 const TROLL_AT=[32.5,-1.5];
 const trollWood=(()=>{const s=PISTES[PISTES.length-1].s;return(x,z)=>{if(x<20||x>50||z<-27||z>14||Math.hypot(x-TROLL_AT[0]-1.6,z-TROLL_AT[1]-1)<5.6)return 0;let d=1e9;for(const p of s)d=Math.min(d,Math.hypot(p[0]-x,p[1]-z));return d<11?1:0;};})();
-const trollRoom=(x,z)=>Math.hypot(x-TROLL_AT[0]-1.6,z-TROLL_AT[1]-1)<5.6||Math.hypot(x-33.2,z+13)<3.8||Math.hypot(x-34.4,z+17)<3.8;// (and room for the snow tunnel)
+const trollRoom=(x,z)=>Math.hypot(x-TROLL_AT[0]-1.6,z-TROLL_AT[1]-1)<5.6||Math.hypot(x-33.2,z+13)<3.8||Math.hypot(x-34.4,z+17)<3.8||Math.hypot(x-SKY.dock[0],z-SKY.dock[1])<5;// (and room for the snow tunnel, and the balloons' dock)
 function buildTrees(){for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){const c=CELL[cid(x,z)];if(c.t!=='snow'||c.steep)continue;const cx=x+.5,cz=z+.5;
  if(surfAt(cx,cz)>19)continue;if(c.mn+2<surfAt(cx,cz))continue;
  if(pisteDist(cx,cz).d<0.9)continue;if(liftDist(cx,cz)<2.2)continue;if(LIFTS.some(l=>Math.hypot(cx-l.A[0],cz-l.A[1])<8||Math.hypot(cx-l.B[0],cz-l.B[1])<5.5))continue;if(HUTS.some(h=>cx>h[0]-1.5&&cz>h[1]-1.5&&cx<h[0]+h[2]+1.5&&cz<h[1]+h[3]+1.5))continue;
@@ -918,7 +929,7 @@ function buildOffpiste(o){
 function clouds(){for(const[cx,cy,cz,s]of[[38,33,8,1],[-6,30,30,.85]]){const r=mulberry32(cx|0);for(let i=0;i<10;i++){const sz=(1.6+r()*2.2)*s;W.sph([cx+(r()-.5)*7*s,cy+(r()-.3)*1.5*s,cz+(r()-.5)*4*s],[sz*1.4,sz,sz*1.3],C.white,MAT(.05,.15),I3,false);}}}
 function snowfall(n,box,k=1){const r=mulberry32(99);for(let i=0;i<n;i++){const x=box[0]+r()*(box[3]-box[0]),z=box[2]+r()*(box[5]-box[2]);const y=box[1]+r()*(box[4]-box[1]);const s=(.06+r()*.08)*k;W.box([x,y,z],[s,s,s],C.white,MAT(.2,.6),m3mul(rY(r()*3),rX(r()*3)),false);}}
 function buildWorld(o){rnd=mulberry32(11);HOUSES.length=0;
- buildTerrain(o);buildTrees();buildMarkers();const L=LIFTS.map((_,i)=>buildLift(o,i))[0];buildVillage(o);buildSummit(o);if(o.game)buildRailway(o);if(o.game){buildTracks();buildExtras(o);if(typeof TROLL!=='undefined'){TROLL.build(o);CRYSTALS.build(o);}}else{buildSkiers();buildOffpiste(o);}
+ buildTerrain(o);buildTrees();buildMarkers();const L=LIFTS.map((_,i)=>buildLift(o,i))[0];buildVillage(o);buildSummit(o);if(o.game)buildRailway(o);if(o.game){buildTracks();buildExtras(o);if(typeof TROLL!=='undefined'){TROLL.build(o);CRYSTALS.build(o);SKYISLE.build(o);}}else{buildSkiers();buildOffpiste(o);}
  SC.mesh=TM;if(o.clouds)clouds();if(o.snow)snowfall(o.snow,o.snowBox||[0,4,0,N,34,N],o.snowSize||1);return L;}
 // hero NPC on the red piste
 function heroSkier(t=0.5){const s=pisteAt(0,t);const nn=[s.d[2],0,-s.d[0]];const x=s.p[0]+nn[0]*.4,z=s.p[1]+nn[2]*.4;const yaw=Math.atan2(s.d[0],s.d[2])+.25;return{p:[x,hAt(x,z),z],yaw,fwd:[Math.sin(yaw),0,Math.cos(yaw)]};}
@@ -1463,7 +1474,7 @@ function simulate(dt){G.t+=dt;
  railStep(dt);
  let fallen=0;for(const g of G.guests)if(g.state==='fallen')fallen++;
  if(G.crowd!==Q.crowd){const grow=Q.crowd>G.crowd;G.crowd=Q.crowd;if(grow)for(const g of G.guests)if(g.state==='inside'&&g.id<G.crowd)g.timer=gr(1,20);}
- for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle','toTrain','platform','boarding','school','toSchool','sled','regroup','lost','tag','event'].includes(g.state)){unqueue(g);leaveTrain(g);g.toy=null;g.holding=false;g.help=false;g.lead=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
+ for(const g of G.guests){if(g.id>=G.crowd&&!g.ctrl&&!g.remote&&!g.hiding&&['ski','toPiste','toQueue','queue','toLodge','fallen','toy','idle','toTrain','platform','boarding','school','toSchool','sled','regroup','lost','tag','event','sky'].includes(g.state)){unqueue(g);leaveTrain(g);g.toy=null;g.holding=false;g.help=false;g.lead=null;g.state='inside';g.pos=[...G.door];g.timer=1e9;}
   if(g.ctrl&&G.mode==='fps'&&['ski','toPiste','toQueue','toLodge','idle','toy','sled','regroup','lost','tag','event'].includes(g.state)){unqueue(g);g.toy=null;g.ev=null;g.arms=null;g.holding=false;g.help=false;g.lead=null;g.lostNext=false;G.pl.v=g.state==='ski'?g.v:0;g.state='player';}
   if(g.ctrl&&g.state==='player')continue;if(g.remote)continue;// (a friend rides it: net.js moves it)
   needStep(g,dt);
@@ -1491,7 +1502,7 @@ g.state='fallen';g.fallT=0;fallen++;}break;}
    case 'train':break;// (railStep keeps them in their seats)
    // (up again after a while, unless the ski patrol is on its way: then they wait for it)
    case 'fallen':{g.fallT+=dt;if(g.fallT>55&&!g.patrolBy){g.state='ski';}break;}
-   case 'buried':case 'scripted':case 'toy':case 'hidden':case 'carried':case 'school':case 'toSchool':case 'sled':case 'regroup':case 'lost':case 'tag':case 'event':break;// (missions.js, toys.js, patrol.js, skischool.js, sleds.js, groups.js and events.js move these)
+   case 'buried':case 'scripted':case 'toy':case 'hidden':case 'carried':case 'school':case 'toSchool':case 'sled':case 'regroup':case 'lost':case 'tag':case 'event':case 'sky':break;// (missions.js, toys.js, patrol.js, skischool.js, sleds.js, groups.js, events.js and sky.js move these)
    case 'idle':default:{g.state='toQueue';}
   }}
 }
@@ -1538,9 +1549,9 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;g.walking=!!P.walk;
  // trees and rock steps ahead: the skier curves round them, smoothly and without stopping
  if(!air&&P.v>0.3){const look=1.4+P.v*0.4;if(!clearAhead(g,g.yaw,look)){const a=freeTurn(g,look);
   if(a!=null){g.yaw=angLerp(g.yaw,g.yaw+a,Math.min(1,dt*(3+P.v*0.4)));P.v*=Math.exp(-dt*0.5);}else P.v*=Math.exp(-dt*2.5);}}
- let fw=playerFwd(g),nx=clamp(g.pos[0]+fw[0]*P.v*dt,G0+2,G0+GS-2),nz=clamp(g.pos[2]+fw[2]*P.v*dt,G0+2,G0+GS-2);
+ let fw=playerFwd(g),nx=g.pos[0]+fw[0]*P.v*dt,nz=g.pos[2]+fw[2]*P.v*dt;if(g.pos[0]<SKY.x){nx=clamp(nx,G0+2,G0+GS-2);nz=clamp(nz,G0+2,G0+GS-2);}
  // on the island, its edge is a soft wall: the skier slows and slides along it
- if(G.world==='isle'&&!isleIn(nx,nz,2.5)){if(isleIn(nx,g.pos[2],2.5))nz=g.pos[2];else if(isleIn(g.pos[0],nz,2.5))nx=g.pos[0];else{nx=g.pos[0];nz=g.pos[2];}P.v*=Math.exp(-dt*4);}
+ if(!openAt(nx,nz,2.5)){if(openAt(nx,g.pos[2],2.5))nz=g.pos[2];else if(openAt(g.pos[0],nz,2.5))nx=g.pos[0];else{nx=g.pos[0];nz=g.pos[2];}P.v*=Math.exp(-dt*4);}
  // right up against one: slide along it the way that is open, a little slower
  if(!air&&blockedAt(g,nx,nz)){const step=Math.hypot(nx-g.pos[0],nz-g.pos[2]);let moved=false;
   for(const a of[0.35,-0.35,0.7,-0.7,1.05,-1.05,1.4,-1.4]){const y=g.yaw+(P.steer<0?-a:a),x=g.pos[0]+Math.sin(y)*step,z=g.pos[2]+Math.cos(y)*step;
@@ -1552,7 +1563,7 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;g.walking=!!P.walk;
  const mv=Math.hypot(nx-g.pos[0],nz-g.pos[2]);P.stuckT=(push>0.2||slope>0.15)&&mv<0.3*dt&&!air?(P.stuckT||0)+dt:0;
  if(P.stuckT>1.5){P.stuckT=0;let best=null,bh=1e9;
   for(let r=1;r<=4&&!best;r+=0.75)for(let i=0;i<16;i++){const a=i/16*Math.PI*2,x=g.pos[0]+Math.sin(a)*r,z=g.pos[2]+Math.cos(a)*r;
-   if(treeHit(x,z)||inHouse(x,z)||(G.world==='isle'&&!isleIn(x,z,2.5))||Math.abs(hAt(x,z)-g.pos[1])>2.5)continue;const h=hAt(x,z);if(h<bh){bh=h;best=[x,z,a];}}
+   if(treeHit(x,z)||inHouse(x,z)||!openAt(x,z,2.5)||Math.abs(hAt(x,z)-g.pos[1])>2.5)continue;const h=hAt(x,z);if(h<bh){bh=h;best=[x,z,a];}}
   if(best){nx=best[0];nz=best[1];g.yaw=best[2];P.v=1.5;TOYS.puff([nx,hAt(nx,nz)+.3,nz],10,1.6,2);}}
  const hn=hAt(nx,nz);
  g.pos=[nx,g.pos[1]+(hn-g.pos[1])*Math.min(1,dt*14),nz];
@@ -1571,10 +1582,10 @@ function walkBlocked(g,x,z){return treeHit(x,z)||hAt(x,z)-g.pos[1]>1.3||inHouse(
 function walkStep(g,dt,steer,push,brake){const P=G.pl;P.pushK=0;P.pushPh=0;P.roll=mix(P.roll,0,Math.min(1,dt*4));P.slope=0;
  const f=playerFwd(g),up=clamp((groundAvg(g.pos[0]+f[0]*1.2,g.pos[2]+f[2]*1.2)-groundAvg(g.pos[0],g.pos[2]))/1.2,-1,1);
  // (on the pond's ice: slow to get going and slow to stop: a slide)
- const ice=BUILD.onIce(g.pos[0],g.pos[2]),tv=brake?0:push*(ice?3.4:2.7)*(1-Math.max(0,up)*.45);P.v=mix(P.v,tv,Math.min(1,dt*(ice?0.9:tv>P.v?5:9)));
+ const ice=BUILD.onIce(g.pos[0],g.pos[2])||skyIce(g.pos[0],g.pos[2]),tv=brake?0:push*(ice?3.4:2.7)*(1-Math.max(0,up)*.45);P.v=mix(P.v,tv,Math.min(1,dt*(ice?0.9:tv>P.v?5:9)));
  g.yaw+=steer*2.4*dt;
- let nx=clamp(g.pos[0]+f[0]*P.v*dt,G0+2,G0+GS-2),nz=clamp(g.pos[2]+f[2]*P.v*dt,G0+2,G0+GS-2);
- if(G.world==='isle'&&!isleIn(nx,nz,2.5)){nx=g.pos[0];nz=g.pos[2];}
+ let nx=g.pos[0]+f[0]*P.v*dt,nz=g.pos[2]+f[2]*P.v*dt;if(g.pos[0]<SKY.x){nx=clamp(nx,G0+2,G0+GS-2);nz=clamp(nz,G0+2,G0+GS-2);}
+ if(!openAt(nx,nz,2.5)){nx=g.pos[0];nz=g.pos[2];}
  if(walkBlocked(g,nx,nz)){if(!walkBlocked(g,nx,g.pos[2]))nz=g.pos[2];else if(!walkBlocked(g,g.pos[0],nz))nx=g.pos[0];else{nx=g.pos[0];nz=g.pos[2];P.v*=Math.exp(-dt*6);}}
  g.pos=[nx,g.pos[1]+(hAt(nx,nz)-g.pos[1])*Math.min(1,dt*12),nz];
  if(!P.dragging){P.lookYaw*=Math.pow(0.4,dt);P.lookPitch*=Math.pow(0.4,dt);}}
@@ -1594,10 +1605,10 @@ function runAhead(p,f){let best=null;for(const P of G.paths){if(P.off)continue;f
   const t=clamp(((p[0]-a[0])*vx+(p[2]-a[1])*vz)/L2,0,1),px=a[0]+vx*t,pz=a[1]+vz*t,d=Math.hypot(p[0]-px,p[2]-pz);if(d<P.w+4&&(!best||d<best.d)){const L=Math.sqrt(L2);best={d,P,at:P.c[i]+t*L,x:px,z:pz,dx:vx/L,dz:vz/L};}}}
  if(!best||best.dx*f[0]+best.dz*f[2]<0.2)return null;if(!best.P.slow)return{yaw:Math.atan2(best.x+best.dx*5-p[0],best.z+best.dz*5-p[2]),k:1};
  const to=best.at+4,q=pathAt(best.P,to),o=Math.max(0,to-best.P.len);return{yaw:Math.atan2(q.p[0]+best.dx*o-p[0],q.p[1]+best.dz*o-p[2]),k:2,slow:best.P.slow};}
-function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='school')return SKISCHOOL.nearby(g);if(g.state==='queue')return LIFTFIX.nearby(g);if(g.state==='train'||g.state==='platform')return stopAct(g);if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
+function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='school')return SKISCHOOL.nearby(g);if(g.state==='queue')return LIFTFIX.nearby(g);if(g.state==='train'||g.state==='platform')return stopAct(g);if(['queue','lift','toTrain','platform','boarding','train','sky'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
  if(best)return{type:'help',who:best,label:tr('🤝 Help {name}',{name:best.name})};
- {const e=EVENTS.nearby(g)||TROLL.nearby(g);if(e)return e;}{const k=GROUPS.nearby(g);if(k)return k;}{const t=TRASH.nearby(g);if(t)return t;}{const f=LIFTFIX.nearby(g);if(f)return f;}{const s=SLEDS.nearby(g);if(s)return s;}{const s=SKISCHOOL.nearby(g);if(s)return s;}
+ {const e=EVENTS.nearby(g)||TROLL.nearby(g)||SKYISLE.nearby(g);if(e)return e;}{const k=GROUPS.nearby(g);if(k)return k;}{const t=TRASH.nearby(g);if(t)return t;}{const f=LIFTFIX.nearby(g);if(f)return f;}{const s=SLEDS.nearby(g);if(s)return s;}{const s=SKISCHOOL.nearby(g);if(s)return s;}
  {const li=nearLiftBase(g.pos,9);if(li!=null)return{type:'lift',li,label:tr('🚡 Ride the lift')};}
  {const j=nearStation(g.pos,7);if(j>=0)return{type:'train',st:j,label:tr('🚂 Take the train')};}return null;}
 // the lift nearest p whose bottom station is within r metres, or null
@@ -1610,7 +1621,7 @@ function doAction(){if(G.mode==='drive'){const h=DRIVE.action();if(h)h.run();ret
  if(a.type==='help'){a.who.state='ski';G.assists++;WISHES.note('help');emit('help',a.who.pos);TOYS.give(3,tr('{name} is up again!',{name:a.who.name}),a.who.pos);a.who.waveT=2.5;}
  if(a.type==='lift'){const lf=G.lifts[a.li];setWalk(false,true);unqueue(g);g.lift=a.li;g.state='queue';g.ready=true;lf.queue.unshift(g);g.pos=slotPos(lf,0);g.yaw=lf.yawL;G.pl.v=0;toast(tr('🚡 Wait for the chair…'));emit('queue',g.pos);}
  if(a.type==='train'){goTrain(g,a.st);g.dest=(a.st+1)%STATIONS.length;g.pos=[...g.spot];g.state='platform';G.pl.v=0;toast(tr('🚉 Wait for the train…'));emit('queue',g.pos);}}
-function releaseToAI(g){g.ctrl=false;g.walking=false;if(['queue','lift','toTrain','platform','boarding','train','school','toSchool'].includes(g.state))return;if(SKISCHOOL.keep(g))return;
+function releaseToAI(g){g.ctrl=false;g.walking=false;if(SKYISLE.keep(g))return;if(['queue','lift','toTrain','platform','boarding','train','school','toSchool'].includes(g.state))return;if(SKISCHOOL.keep(g))return;
  let best=null;G.paths.forEach((P,pi)=>{P.s.forEach((s,i)=>{const d=Math.hypot(s[0]-g.pos[0],s[1]-g.pos[2]);if(!best||d<best.d)best={d,pi,dd:P.c[i]};});});
  if(best&&best.d<6){g.state='ski';g.path=best.pi;g.d=best.dd;g.v=Math.max(2.5,Math.min(G.pl.v,4+g.skill*4));}else joinQueue(g,nearestLift(g.pos));}
 
@@ -1620,11 +1631,11 @@ function isoCam(){const I=G.iso;const d=[Math.sin(I.yaw)*Math.cos(ISO_PITCH),Mat
 const KID={vmax:14,roll:0.03,blur:0.12,eyeRate:1.6,follow:true,tiltRate:1.8,tilt:0.22,assist:1.2};
 // the ground under the rider, averaged over about a metre and without the studs, so bricks don't jolt the view
 function groundAvg(x,z){let s=0;for(const[a,b]of[[0,0],[.6,0],[-.6,0],[0,.6],[0,-.6]])s+=surfAt(x+a,z+b);return s/5;}
-function eyeTarget(g){if((g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar')||g.state==='train'||g.state==='platform')return g.pos[1];return groundAvg(g.pos[0],g.pos[2]);}
+function eyeTarget(g){if((g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar')||g.state==='train'||g.state==='platform'||g.state==='sky')return g.pos[1];return groundAvg(g.pos[0],g.pos[2]);}
 // once a frame, for the guest being ridden: ease the eye height and the downhill tilt toward the terrain
 function updateEye(dt){const g=G.sel,P=G.pl;if(!g)return;const f=playerFwd(g);
- const onCable=(g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar')||g.state==='train';
- const sl=g.state==='player'?clamp((groundAvg(g.pos[0]-f[0],g.pos[2]-f[2])-groundAvg(g.pos[0]+f[0]*1.5,g.pos[2]+f[2]*1.5))/2.5,-1,1.2):g.state==='lift'||g.state==='train'?0:0.35;
+ const onCable=(g.state==='lift'&&G.lifts[g.lift||0].T.kind!=='tbar')||g.state==='train'||g.state==='sky';
+ const sl=g.state==='player'?clamp((groundAvg(g.pos[0]-f[0],g.pos[2]-f[2])-groundAvg(g.pos[0]+f[0]*1.5,g.pos[2]+f[2]*1.5))/2.5,-1,1.2):g.state==='lift'||g.state==='train'||g.state==='sky'?0:0.35;
  if(P.slS==null)P.slS=sl;P.slS+=(sl-P.slS)*(1-Math.exp(-dt*KID.tiltRate));
  const ty=eyeTarget(g);if(P.eyeY==null||Math.abs(P.eyeY-ty)>4)P.eyeY=ty;
  // ride the run's average slope at the current speed, then ease out the bumps on top of it (no lag on long slopes)
@@ -1662,7 +1673,7 @@ function chaseFocus(g){const P=G.pl,o=g.off||[0,0,0],mine=g===G.sel&&P.eyeY!=nul
 // on the mountain); k: how far it has glided there
 function railEye(g){const t=TRAINS[g.train],n=t?t.riders.indexOf(g):-1;if(n<0||!t.S)return null;const s=t.S.s-2.5*seatCar(n)+seatZ(n);let near=false;for(let d=-5;d<=9;d+=2)if(tunAt(s+d)){near=true;break;}
  const b=s-3.6,a=trackAt(b),F=chaseFocus(g),wd=inCave(s)?1:0;return{near,eye:[a.p[0],thAt(b)+2.3+.35*wd,a.p[1]],F};}
-function chaseOf(g){const C=chaseOut(g),P=G.pl;if(g.state!=='train'||!(P.railK>.001))return C;const R=railEye(g);if(!R)return C;
+function chaseOf(g){let C=chaseOut(g);const P=G.pl;{const S=SKYISLE.eye(g);if(S.k>.001)C={eye:vmix(C.eye,S.eye,S.k),yaw:S.yaw,pitch:mix(C.pitch,S.pitch,S.k),roll:0};}if(g.state!=='train'||!(P.railK>.001))return C;const R=railEye(g);if(!R)return C;
  const e=R.eye,F=R.F,yaw=Math.atan2(F[0]-e[0],F[2]-e[2])+P.lookYaw,pitch=-Math.atan2(e[1]-F[1]-.3,Math.hypot(F[0]-e[0],F[2]-e[2]))+.12+P.lookPitch*.6,k=ease(P.railK);
  return{eye:vmix(C.eye,e,k),yaw:angLerp(C.yaw,yaw,k),pitch:mix(C.pitch,pitch,k),roll:0};}
 function chaseOut(g){const P=G.pl,yaw=P.chYaw??g.yaw,a=P.chA??0.34,d=P.chD??5.2,F=chaseFocus(g);
@@ -1841,7 +1852,8 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   const bob=walk?Math.abs(Math.sin(G.t*7+g.id))*0.05:0;const p=add(g.pos,[0,bob+(g.jy||0),0]),yw=g.yaw+(g.spinA||0);
   let fr=null;// (throwing a snowball: the right arm up)
   const ARM=(g===G.sel?G.pl.throwT:g.throwT)>G.t?[[-.3,.1],[-2.8,.35]]:null;
-  if(g.state==='toy'){fr=figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:ARM||g.arms||undefined}));}
+  if(g.state==='sky'){const sl=g.sky&&g.sky.ph==='slide',sw=g.skyMv?Math.sin(G.t*7+g.id)*.55:0;fr=figure(add(p,[0,sl?.3:g.skyMv?Math.abs(Math.sin(G.t*7+g.id))*.05:0,0]),yw,Object.assign({},A,{pose:'stand',skis:false,board:null},sl?{R:rX(1.45),arms:[[-2.9,.35],[-2.9,.35]]}:{arms:ARM||(g.waveT>0?[[.05,.08],[-2.7+Math.sin(G.t*9)*.3,.3]]:[[sw,.08],[-sw,.08]])}));}
+  else if(g.state==='toy'){fr=figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:ARM||g.arms||undefined}));}
   else if(g.sled&&g.sled.sit){const pj=g===G.sel?G.pl.jy||0:0;fr=figure(add(p,[0,pj-.34,0]),yw,Object.assign({},A,{pose:'sit',skis:false,board:null,arms:ARM||g.arms||[[-.55,.42],[-.55,.42]]}));}
   else if(g.sled){const sw=walk?Math.sin(G.t*7+g.id)*.45:0;fr=figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:ARM||g.arms||[[sw,.08],[.45,.12]]}));}
   else if(g.walking&&(g.state==='player'||g.state==='tag')){const sw=moving?Math.sin(G.t*7+g.id)*.55:0;fr=figure(p,yw,Object.assign({},A,{pose:'stand',skis:false,board:null,arms:ARM||g.arms||[[sw,.08],[-sw,.08]]}));}
@@ -1866,7 +1878,7 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   const pitch=P.tilt!=null?P.tilt/KID.tilt:0;
   for(const sx of[-1,1]){const gg=new Grp(add(foot,add(scl(rr,sx*.13),[0,.02,0])),m3mul(rY(g.yaw+P.steer*.06),rX(pitch)));gg.box([0,.015,.9],[.1,.03,2.5],g.app.skiCol,MAT(.95));gg.box([0,.06,2.2],[.1,.03,.16],g.app.skiCol,MAT(.95),rX(-.5));}
   if(P.v>3){const sr=mulberry32(G.t*30|0);for(let i=0;i<Math.min(12,P.v);i++){const s=.03+sr()*.05;W.sph(add(foot,add(scl(f,1.0+sr()*2.0),add(scl(rr,(sr()-.5)*2.4),[0,.05+sr()*.35,0]))),[s,s,s],C.white,MAT(.1,.3),I3,false);}}}
- SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw(cam);ANIMALS.draw(cam);SKISCHOOL.draw(cam);TRASH.draw(cam);SLEDS.draw(cam);SNOWBALLS.draw(cam);LIFTFIX.draw(cam);EVENTS.draw(cam);FINDS.draw(cam);TROLL.draw(cam);CRYSTALS.draw(cam);SEASONS.draw(cam);
+ SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw(cam);ANIMALS.draw(cam);SKISCHOOL.draw(cam);TRASH.draw(cam);SLEDS.draw(cam);SNOWBALLS.draw(cam);LIFTFIX.draw(cam);EVENTS.draw(cam);FINDS.draw(cam);TROLL.draw(cam);CRYSTALS.draw(cam);SEASONS.draw(cam);SKYISLE.draw(cam);
  // snowfall around the camera focus. From above, the box of falling snow, its flakes, their speed and the wind all
  // scale with the zoom, so the snow looks the same zoomed in or out (a fixed box had put the same flakes, each
  // bigger on screen, into a smaller view: much more snow zoomed in)
@@ -1894,7 +1906,9 @@ function viewOf(cam){if(VWC&&VWC.cam===cam&&VWC.w===innerWidth&&VWC.h===innerHei
 function viewOf0(cam){const VP=m4mul(persp(cam.fov*Math.PI/180,innerWidth/innerHeight,cam.near,cam.far),lookAt(cam.pos,cam.target,cam.up||[0,1,0]));
  return{P:planesOf(VP,VWP),k:(G.renderH||innerHeight)/(2*Math.tan(cam.fov*Math.PI/360))};}
 // ---------- camera flights: every jump of the overview camera is a glide (eased in and out, a little zoom out on long ones) ----------
-function flyTo(p,half,then){const I=G.iso,b=[clamp(p[0],-40,108),p[1],clamp(p[2],-36,100)],d=Math.hypot(b[0]-I.target[0],b[2]-I.target[2]);
+// how far east the overview goes: past the resort's edge only where Penguin Island is
+const isoE=z=>108+34*clamp((30-Math.abs(z-SKY.c[1]))/12,0,1);
+function flyTo(p,half,then){const I=G.iso,b=[clamp(p[0],-40,isoE(p[2])),p[1],clamp(p[2],-36,100)],d=Math.hypot(b[0]-I.target[0],b[2]-I.target[2]);
  I.follow=null;I.fly={a:[...I.target],b,h0:I.halfH,h1:half??I.halfGoal,up:Math.min(22,d*0.22),t:0,d:clamp(0.55+d/70,0.6,1.6),then};}
 function flight(dt){const I=G.iso,F=I.fly;if(!F)return;F.t+=dt;const u=Math.min(1,F.t/F.d),e=ease(u);
  I.target=vmix(F.a,F.b,e);I.halfGoal=I.halfH=mix(F.h0,F.h1,e)+Math.sin(Math.PI*u)*F.up;
@@ -1926,8 +1940,8 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   const mx=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0),mz=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);if(mx||mz){I.fly=null;I.follow=null;}if(mx||mz)I.target=add(I.target,add(scl(r,mx*sp),scl(f,mz*sp)));
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  flight(dt);I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
- I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);FINDS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);WISHES.update(dt);EVENTS.update(dt);FINDS.update(dt);TROLL.update(dt);CRYSTALS.update(dt);SEASONS.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
+ I.target[2]=clamp(I.target[2],-36,100);if(!I.fly)I.target[0]=clamp(I.target[0],-40,isoE(I.target[2]));I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);FINDS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);WISHES.update(dt);EVENTS.update(dt);FINDS.update(dt);TROLL.update(dt);CRYSTALS.update(dt);SEASONS.update(dt);SKYISLE.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
  G.snowK=mix(G.snowK,G.lookName==='snow'?1:0,Math.min(1,dt*1.2));lerpLook(G.look,dayLook(G.clock,G.snowK),Math.min(1,dt*3));
  // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
@@ -1998,7 +2012,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  $('gear').onclick=()=>showSettings($('settings').hidden);$('rotL').onclick=()=>G.iso.yawGoal-=Math.PI/2;$('rotR').onclick=()=>G.iso.yawGoal+=Math.PI/2;
  $('zin').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal/1.4,4,62));$('zout').onclick=()=>(G.iso.fly=null,G.iso.halfGoal=clamp(G.iso.halfGoal*1.4,4,62));
  $('help').onclick=()=>{const f=G.guests.find(g=>g.state==='fallen');if(f&&G.mode==='iso'){flyTo(f.pos,8,()=>showCard(f,innerWidth/2,innerHeight/2));}};}
-function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});{const w=LIFTFIX.why(g)||GROUPS.why(g)||EVENTS.why(g);if(w)return w;}switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr({bed:'🌙 Going to bed',cold:'🥶 Going in to warm up',hungry:'🍲 Going for lunch',tired:'😴 Going for a rest',loo:'🚻 Off to the loo'}[g.goal]||'🏠 Going inside');case 'inside':return G.night&&!g.owl?tr('🛏️ Sleeping'):tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return g.patrolBy?tr('🚑 The ski patrol is coming'):tr('🆘 Fell over!');case 'carried':return tr('🚑 With the ski patrol');case 'player':return g.sled?tr('🛷 Sledding'):g.walking?tr('🥾 Out for a walk'):tr('⭐ You');case 'sled':return tr('🛷 Sledding');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr({bonfire:'🔥 Warming up by the fire',speaker:'🎶 Dancing'}[g.toy&&g.toy.t.kind]||'☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toSchool':return tr('🎓 Going to ski school');case 'school':return g.sp==='wait'?tr('🎓 Waiting for the ski class'):tr('🎓 At ski school');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');default:return'';}}
+function activity(g){if(g.remote)return tr('{friend} is riding',{friend:g.remote.animal});{const w=LIFTFIX.why(g)||GROUPS.why(g)||EVENTS.why(g);if(w)return w;}switch(g.state){case 'ski':return tr('⛷️ Skiing');case 'queue':case 'toQueue':return tr('⏳ Waiting for the lift');case 'lift':return tr('🚡 On the lift');case 'toLodge':return tr({bed:'🌙 Going to bed',cold:'🥶 Going in to warm up',hungry:'🍲 Going for lunch',tired:'😴 Going for a rest',loo:'🚻 Off to the loo'}[g.goal]||'🏠 Going inside');case 'inside':return G.night&&!g.owl?tr('🛏️ Sleeping'):tr('🍲 Having lunch');case 'toPiste':return tr('⛷️ Going skiing');case 'fallen':return g.patrolBy?tr('🚑 The ski patrol is coming'):tr('🆘 Fell over!');case 'carried':return tr('🚑 With the ski patrol');case 'player':return g.sled?tr('🛷 Sledding'):g.walking?tr('🥾 Out for a walk'):tr('⭐ You');case 'sled':return tr('🛷 Sledding');case 'buried':return tr('❄️ Stuck in the snow!');case 'scripted':return tr('🚶 Walking');case 'toy':return tr({bonfire:'🔥 Warming up by the fire',speaker:'🎶 Dancing'}[g.toy&&g.toy.t.kind]||'☕ Cocoa time');case 'hidden':return tr('🙈 Hiding');case 'toSchool':return tr('🎓 Going to ski school');case 'school':return g.sp==='wait'?tr('🎓 Waiting for the ski class'):tr('🎓 At ski school');case 'toTrain':case 'platform':case 'boarding':return tr('🚉 Waiting for the train');case 'train':return tr('🚂 On the train');case 'sky':return tr('🎈 On a trip to Penguin Island');default:return'';}}
 // the weather: everyone playing together shares it (NET sends a change made here)
 const WEATHER=['day','snow'],WEATHER_ICON={day:'☀️',snow:'❄️'};
 function setWeather(w,mine){if(!WEATHER.includes(w))return;G.lookName=w;$('weatherI').textContent=WEATHER_ICON[w];if(mine){NET.weather(w);emit('place',null);}}
@@ -2049,7 +2063,7 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
   $('help').hidden=cnt.fallen===0;$('helpN').textContent=cnt.fallen;if(!$('settings').hidden)$('fpsN').textContent=`${Math.round(G.fps)} fps · ${Math.round(Q.scale*100)}% · fx ${Q.fx} · cpu ${Q.cpu} · ${rt.stats.chunks}▦ ${Math.round(rt.stats.inst/1000)}k −${Math.round(rt.stats.small/1000)}k 🌲${rt.stats.boards}`;
   if(G.cardG&&!$('card').hidden){$('cardAct').textContent=activity(G.cardG);$('cardWant').textContent=wantsText(G.cardG);}if(G.cardO&&!$('card').hidden)$('cardAct').textContent=G.cardO.status();timeButton();}
  // fallen labels
- if(G.mode!=='enter'&&!CRYSTALS.inside){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab',`🆘 ${g.name}`,s);}}
+ if(G.mode!=='enter'&&!CRYSTALS.inside&&!(G.mode==='fps'&&G.sel&&onSky(G.sel.pos[0],G.sel.pos[2]))){for(const g of G.guests){if(g.state!=='fallen')continue;const s=project(add(g.pos,[0,3.1,0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;lab('lab',`🆘 ${g.name}`,s);}}
  friendLabels();
  // what guests want, over their heads: the ones nearest the middle of the screen, when close enough to see
  if(G.mode!=='enter'&&(G.mode!=='iso'||G.iso.halfH<40)){const B=[],cx=innerWidth/2,cy=innerHeight/2,me=G.mode==='iso'?null:G.sel;

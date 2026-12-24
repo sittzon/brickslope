@@ -92,6 +92,14 @@ const I18N = (() => {
     'Troll Forest': 'Trollskogen', 'Troll Trail': 'Trollstigen', '🧙 A gnome! {n} of {all}': '🧙 En tomte! {n} av {all}', '🎉 All the gnomes are home! The troll is happy.': '🎉 Alla tomtar är hemma! Trollet är glatt.',
     '🧌 You found the troll!': '🧌 Du hittade trollet!', '🤧 Atchoo!': '🤧 Attjo!', '👃 Tickle the troll': '👃 Kittla trollet', '👋 Wave to the troll': '👋 Vinka till trollet',
     '🧌 Visit the troll in the Troll Forest': '🧌 Hälsa på trollet i Trollskogen', '🧙 Find {n} gnomes by the Troll Trail': '🧙 Hitta {n} tomtar vid Trollstigen',
+    // Penguin Island
+    'Penguin Island': 'Pingvinön', '🎈 On a trip to Penguin Island': '🎈 På utflykt till Pingvinön', 'Home': 'Hem', '🐧 You found Penguin Island!': '🐧 Du hittade Pingvinön!', '🐧 Welcome back to Penguin Island!': '🐧 Välkommen tillbaka till Pingvinön!',
+    '🎈 Fly to Penguin Island!': '🎈 Flyg till Pingvinön!', '🎈 Fly home': '🎈 Flyg hem', '🎈 Wait for the balloon': '🎈 Vänta på ballongen', '⏳ Coming in {n} s': '⏳ Kommer om {n} s',
+    '🎈 The balloon is on its way!': '🎈 Ballongen är på väg!', '🎈 Up, up and away!': '🎈 Upp, upp och iväg!', '🎈 Home to the resort!': '🎈 Hem till skidorten!',
+    '🐧 A penguin follows you!': '🐧 En pingvin följer efter dig!', '🐧 {n} penguins follow you!': '🐧 {n} pingviner följer efter dig!', '🐧 A penguin parade!': '🐧 En pingvinparad!',
+    '🐧 All the penguins are in your parade!': '🐧 Alla pingviner är med i din parad!', '🐟 Feed the penguins': '🐟 Mata pingvinerna', '🐟 Yum! The penguins love fish.': '🐟 Mums! Pingvinerna älskar fisk.',
+    '🐧 Slide on your belly!': '🐧 Glid på magen!', '🐧 Wheee! Just like a penguin!': '🐧 Hiii! Precis som en pingvin!',
+    '🎈 Fly the balloon to Penguin Island': '🎈 Flyg ballongen till Pingvinön', '🐧 Lead a parade of five penguins': '🐧 Led en parad med fem pingviner',
     // the seasons
     'Season': 'Årstid', '📅 By the date': '📅 Efter datumet', '🎄 Christmas': '🎄 Jul', '🕯️ Lucia': '🕯️ Lucia', '🏅 Winter break': '🏅 Sportlov', '🐣 Easter': '🐣 Påsk', '❄️ Just winter': '❄️ Bara vinter',
     '🎄 Merry Christmas! Look for presents on the snow.': '🎄 God jul! Leta efter paket på snön.', '🕯️ Happy Lucia! Look for saffron buns on the snow.': '🕯️ Glad Lucia! Leta efter lussekatter på snön.',

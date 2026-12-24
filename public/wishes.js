@@ -28,6 +28,7 @@ const WISHES = (() => {
     { id: 'help', tier: 1, kind: 'help', n: 2, text: '🤝 Help {n} skiers who fell' },
     { id: 'gnome', tier: 1, kind: 'gnome', n: 3, text: '🧙 Find {n} gnomes by the Troll Trail' },
     { id: 'cave', tier: 1, kind: 'cave', n: 1, text: '💎 Take the train through the crystal cave' },
+    { id: 'sky', tier: 1, kind: 'sky', n: 1, text: '🎈 Fly the balloon to Penguin Island' },
     // (only in that season, and then the first of its tier to be picked)
     { id: 'gifts', tier: 1, kind: 'season', season: 'xmas', n: 3, text: '🎁 Find {n} presents by the green runs' },
     { id: 'buns', tier: 1, kind: 'season', season: 'lucia', n: 3, text: '🥐 Find {n} saffron buns by the green runs' },
@@ -37,6 +38,7 @@ const WISHES = (() => {
     { id: 'crew', tier: 2, kind: 'crew', n: 1, text: '👫 Ride a lift with your family or friends' },
     { id: 'school', tier: 2, kind: 'school', n: 1, text: '🎓 Get a ski school diploma' },
     { id: 'mission', tier: 2, kind: 'mission', n: 1, text: '👑 Help out with a mission' },
+    { id: 'parade', tier: 2, kind: 'parade', n: 1, text: '🐧 Lead a parade of five penguins' },
     { id: 'race', tier: 2, kind: 'race', n: 1, text: '🏁 Race in the slalom' },
     { id: 'torch', tier: 2, kind: 'torch', n: 1, text: '🔥 Join the torchlight descent' },
   ];

@@ -85,7 +85,7 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   runs, into the queue after you and off at the top after you.
 - **Daily wishes**: every in-game morning, three wishes: an easy one (wave to guests, put hats on them, take the
   train, ride a given lift, find an animal), a bigger one (snowball hits, jumps, sledding, litter, helping skiers who
-  fell, three different lifts, the troll, the crystal cave, something for the season) and a special one (bring a lost child home, ride a lift with your family or friends, a
+  fell, three different lifts, the troll, the crystal cave, the balloon, something for the season) and a special one (bring a lost child home, ride a lift with your family or friends, a
   ski school diploma, a mission, the slalom race, the torchlight descent). ✨ 1/3 in the top row shows how far along you are; tap it for the list. Each wish
   that comes true gives 2 stars, all three 5 more. Unfinished ones go at the next morning.
 - **Events**: two a day, at the same time for everyone playing together. Late in the morning, a **slalom race** on
@@ -118,13 +118,17 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **The resort**: four peaks, six lifts (chairs, a gondola and a T-bar), seventeen runs and four off-piste lines, five
   train stations and 180 guests. Every lift has an easy way down.
 - **The map** (🗺️ or M): a round picture button for each place a child might want to go (🏠 the village, 🎓 the ski
-  school, 🧌 the Troll Forest, …). From the overview a tap flies there; while riding, an arrow shows the
+  school, 🧌 the Troll Forest, 🐧 Penguin Island, …). From the overview a tap flies there; while riding, an arrow shows the
   way. 🔤 puts names on everything.
 - **The Troll Forest**: a slow green run, the Troll Trail, winds down through the trees in the middle valley, past
   lanterns and through a snow tunnel, to a troll who sleeps by a fire. 👃 tickles it awake. Five gnomes hide along the
   trail, somewhere new each morning; find them all and they have a party round the fire.
 - **The crystal cave**: inside the North Peak tunnel the train slows down in a cave of glowing crystals with a lake, bats
   and a miner who waves. Take the train to see it; a few crystals at the tunnel mouths give it away.
+- **Penguin Island**: a small island of its own in the sky. Two balloons shaped like penguins go there from a dock by the
+  village, one up as the other comes down; press 🎈 at the dock. Up there are an ice castle, an igloo, a frozen pond and
+  ten penguins: walk up to one and it follows you, five make a parade. 🐟 feeds them, and 🐧 on top of the hill is a
+  slide on your belly. At night there are northern lights over it. A skier left up there comes home by themselves.
 - **Seasons**: by the device's date (or chosen in ⚙️) the resort dresses up for Lucia, Christmas (fireworks at New Year),
   the winter break or Easter: the village square, the lifts, the guests' hats and the troll. There are presents, buns,
   medals or eggs to find by the green runs, the torchlight descent becomes a Lucia procession, and at night Santa or the
@@ -164,7 +168,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
 - **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars, what is built with stars (`public/build.js` the shop),
-  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/wishes.js` the daily wishes; `public/events.js` the slalom race and the torchlight descent; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map; `public/finds.js` things hidden to be found; `public/troll.js` the Troll Forest; `public/cave.js` the crystal cave; `public/seasons.js` Lucia, Christmas, winter break and Easter;
+  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/wishes.js` the daily wishes; `public/events.js` the slalom race and the torchlight descent; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map; `public/finds.js` things hidden to be found; `public/troll.js` the Troll Forest; `public/cave.js` the crystal cave; `public/seasons.js` Lucia, Christmas, winter break and Easter; `public/sky.js` Penguin Island and its balloons;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail

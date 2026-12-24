@@ -131,7 +131,7 @@ const TOYS = (() => {
     let prev = a;
     for (let i = 1; i <= 800; i++) {
       const p = vmix(a, b, i / 800);
-      if (p[1] < hAt(p[0], p[2])) {
+      if (p[1] < hAt(p[0], p[2]) && !(onSky(p[0], p[2]) && p[1] < SKY.y - 3)) {   // (under Penguin Island is only air)
         let lo = prev, hi = p;
         for (let k = 0; k < 24; k++) { const m = vmix(lo, hi, 0.5); if (m[1] < hAt(m[0], m[2])) hi = m; else lo = m; }
         return [hi[0], hAt(hi[0], hi[2]), hi[2]];
@@ -140,7 +140,7 @@ const TOYS = (() => {
     }
     return null;
   }
-  const okGround = (x, z) => { const c = cellAt(Math.floor(x), Math.floor(z)); return !!c && !c.steep && (c.t === 'snow' || c.t === 'piste' || c.t === 'path') && !treeHit(x, z) && liftDist(x, z) > 3.5; };
+  const okGround = (x, z) => { const c = cellAt(Math.floor(x), Math.floor(z)); return !!c && x < SKY.x && Math.hypot(x - SKY.dock[0], z - SKY.dock[1]) > 4 && !c.steep && (c.t === 'snow' || c.t === 'piste' || c.t === 'path') && !treeHit(x, z) && liftDist(x, z) > 3.5; };
   // the nearest marked run within reach: the point on its centre line and its direction
   function nearRun(x, z, reach) {
     let best = null;
