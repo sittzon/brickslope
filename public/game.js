@@ -469,15 +469,17 @@ const PISTES=[
  // the back of Brick Summit: its north and west faces, from the Back Side lift (and one round from the Summit Express)
  {name:'sunrise',label:'Sunrise',lift:5,diff:1,col:C.blue,w:2.4,pts:[[8,0],[7,-6],[3,-12],[-3,-17],[-9,-22],[-13,-27]]},
  {name:'backbowl',label:'Back Bowl',lift:5,diff:2,col:C.red,w:2.0,pts:[[2,2],[-5,0],[-11,-4],[-16,-10],[-19,-16],[-19,-20]]},
- {name:'roundtop',label:'Round the Top',lift:0,diff:0,col:C.green,w:2.3,pts:[[22,16],[25,8],[24,-1],[20,-10],[13,-18],[3,-25],[-11,-26]]},
- {name:'sunset',label:'Sunset Link',lift:5,diff:0,col:C.green,w:2.6,pts:[[2,7],[-3,11],[-6,19],[-7,26],[-5,31],[-1,35]]}];
+ {name:'roundtop',label:'Round the Top',lift:0,diff:0,col:C.green,w:2.3,pts:[[21.5,14.5],[22.5,7],[22.5,-1],[19.5,-10],[13,-18],[3,-25],[-11,-26]]},
+ {name:'sunset',label:'Sunset Link',lift:5,diff:0,col:C.green,w:2.6,pts:[[2,7],[-3,11],[-6,19],[-7,26],[-5,31],[-1,35]]},
+ // through the Troll Forest, in the valley between Brick Summit and the gondola, down to its own train stop (troll.js)
+ {name:'troll',label:'Troll Trail',lift:0,diff:0,col:C.green,w:1.9,st:2,slow:4.6,pts:[[24,12.5],[29,7.5],[35,5.5],[40,2.5],[42,-2],[40,-6.5],[36,-9.5],[33.5,-13.5],[34,-18],[31.5,-22.5],[25,-25]]}];
 for(const p of PISTES){p.s=cr(p.pts,8);let a=[1e9,1e9],b=[-1e9,-1e9];for(const q of p.s){a=[Math.min(a[0],q[0]),Math.min(a[1],q[1])];b=[Math.max(b[0],q[0]),Math.max(b[1],q[1])];}p.bb=[a[0]-p.w-4,a[1]-p.w-4,b[0]+p.w+4,b[1]+p.w+4];}
 function pisteAt(pi,t){const s=PISTES[pi].s;const f=t*(s.length-1),i=Math.min(s.length-2,Math.floor(f)),u=f-i;const a=s[i],b=s[i+1];return{p:[mix(a[0],b[0],u),mix(a[1],b[1],u)],d:norm([b[0]-a[0],0,b[1]-a[1]])};}
 function segDist(px,pz,a,b){const vx=b[0]-a[0],vz=b[1]-a[1];const t=clamp(((px-a[0])*vx+(pz-a[1])*vz)/(vx*vx+vz*vz),0,1);return Math.hypot(px-a[0]-vx*t,pz-a[1]-vz*t);}
 function pisteDist(x,z){let best={d:1e9,i:-1};PISTES.forEach((p,i)=>{if(x<p.bb[0]||z<p.bb[1]||x>p.bb[2]||z>p.bb[3])return;for(let k=0;k<p.s.length-1;k++){const d=segDist(x,z,p.s[k],p.s[k+1])-p.w;if(d<best.d)best={d,i};}});return best;}
 // off-piste lines: no grooming, no markers; they raise the avalanche risk
 const OFFPS=[
- {label:'Off-piste',lift:0,w:1.4,pts:[[23,15],[31,10],[39,9],[44,13],[45,19],[45,27],[46,34],[50,41],[51,47]]},
+ {label:'Off-piste',lift:0,w:1.4,pts:[[24.5,15.5],[31,14],[38,12.5],[43,14.5],[45,20],[45,27],[46,34],[50,41],[51,47]]},
  {label:'North Couloir',lift:4,w:1.4,pts:[[63,-20],[57,-18],[51,-16],[47,-11],[47,-4],[49,3],[49.5,10],[49.5,20],[50,28],[53,34],[58,37]]},
  {label:'East Back Bowl',lift:1,w:1.5,pts:[[88,23],[97,20],[104,26],[106,36],[103,48],[99,62],[89,62],[78,56]]},
  {label:'West Trees',lift:2,w:1.4,pts:[[-18,30],[-24,35],[-27.5,43],[-26.5,51],[-22,59],[-14,67],[-4,71],[5,70]]}];
@@ -504,9 +506,9 @@ const liftPad=(x,z)=>{for(let i=1;i<LIFTS.length;i++){const l=LIFTS[i];if(Math.h
 // ---------- endless terrain: smooth slope pieces + stepped bricks only where steep ----------
 const G0=-48,GS=160,CQ=0.2,qc=h=>Math.round(h/CQ)*CQ;
 // The railway round the island: a loop near its edge, through tunnels under the peaks, with a station by four of
-// the lifts. TRACK starts by the village; the trains go round it clockwise, as the map shows it.
+// the lifts and one at the foot of the Troll Trail. TRACK starts by the village; the trains go round it clockwise, as the map shows it.
 const STATIONS=[{name:'Village',icon:'🏠',a:[48,75],b:[60,75],roof:C.blue},{name:'East Peak',icon:'🏔️',a:[95,58],b:[95,46],roof:C.green},
- {name:'Back Side',icon:'🌲',a:[-10,-32],b:[-22,-32],roof:C.orange},{name:'West Bowl',icon:'⛷️',a:[0,78],b:[12,78],roof:hex('#A855F7')}];
+ {name:'Troll Forest',icon:'🧌',a:[30,-32],b:[18,-32],roof:C.green},{name:'Back Side',icon:'🌲',a:[-10,-32],b:[-22,-32],roof:C.orange},{name:'West Bowl',icon:'⛷️',a:[0,78],b:[12,78],roof:hex('#A855F7')}];
 const TRACK=(()=>{const P=[[40,75],[46,75],[54,75],[62,75],[68,75],[80,73],[89,67],[95,62],[95,58],[95,52],[95,46],[95,40],[96,28],[96,16],[94,2],[90,-10],[84,-20],[74,-28],
   [62,-32],[46,-32],[30,-32],[14,-32],[4,-32],[-6,-32],[-16,-32],[-22,-32],[-26,-30],[-31,-20],[-34,-6],[-34,8],[-34,22],[-33,38],[-30,52],[-24,63],[-15,72],[-6,78],[0,78],[6,78],[12,78],[18,78],[28,77],[34,76]];
  const n=P.length,s=[];
@@ -657,12 +659,16 @@ function treeParts(g,s,v){const c=v?C.pine2:C.pine;
  g.cone([0,.85*s,0],[1.3*s,.85*s,1.3*s],c,MAT(.55));g.cone([0,1.3*s,0],[1.0*s,.75*s,1.0*s],c,MAT(.55));g.cone([0,1.72*s,0],[.68*s,.62*s,.68*s],c,MAT(.55));
  g.cone([0,1.98*s,0],[.34*s,.32*s,.34*s],C.white,MAT(.4,0,1));
  g.cyl([0,1.35*s,0],[.62*s,.06*s,.62*s],C.white,MAT(.4,0,1));g.cyl([0,.92*s,0],[.9*s,.06*s,.9*s],C.white,MAT(.4,0,1));}
+// the Troll Forest (troll.js): thick trees on both sides of the Troll Trail, and the troll's own clearing
+const TROLL_AT=[32.5,-1.5];
+const trollWood=(()=>{const s=PISTES[PISTES.length-1].s;return(x,z)=>{if(x<20||x>50||z<-27||z>14||Math.hypot(x-TROLL_AT[0]-1.6,z-TROLL_AT[1]-1)<5.6)return 0;let d=1e9;for(const p of s)d=Math.min(d,Math.hypot(p[0]-x,p[1]-z));return d<11?1:0;};})();
+const trollRoom=(x,z)=>Math.hypot(x-TROLL_AT[0]-1.6,z-TROLL_AT[1]-1)<5.6||Math.hypot(x-33.2,z+13)<3.8||Math.hypot(x-34.4,z+17)<3.8;// (and room for the snow tunnel)
 function buildTrees(){for(let x=G0;x<G0+GS;x++)for(let z=G0;z<G0+GS;z++){const c=CELL[cid(x,z)];if(c.t!=='snow'||c.steep)continue;const cx=x+.5,cz=z+.5;
  if(surfAt(cx,cz)>19)continue;if(c.mn+2<surfAt(cx,cz))continue;
  if(pisteDist(cx,cz).d<0.9)continue;if(liftDist(cx,cz)<2.2)continue;if(LIFTS.some(l=>Math.hypot(cx-l.A[0],cz-l.A[1])<8||Math.hypot(cx-l.B[0],cz-l.B[1])<5.5))continue;if(HUTS.some(h=>cx>h[0]-1.5&&cz>h[1]-1.5&&cx<h[0]+h[2]+1.5&&cz<h[1]+h[3]+1.5))continue;
- if(Math.hypot(cx-RS[0],cz-RS[1])<6.5)continue;if(offDist(cx,cz)<2.2)continue;if(cx>32&&cx<44&&cz>53&&cz<66)continue;if(cx>21&&cx<31&&cz>55&&cz<63)continue;if(village(x,z))continue;if(onRails(cx,cz,3.2))continue;if(stationAt(cx,cz,2)>=0)continue;
+ if(Math.hypot(cx-RS[0],cz-RS[1])<6.5)continue;if(offDist(cx,cz)<2.2)continue;if(cx>32&&cx<44&&cz>53&&cz<66)continue;if(cx>21&&cx<31&&cz>55&&cz<63)continue;if(village(x,z))continue;if(onRails(cx,cz,3.2))continue;if(stationAt(cx,cz,2)>=0)continue;if(trollRoom(cx,cz))continue;
  const out=!(x>=0&&z>=0&&x<N&&z<N)&&Math.hypot(cx-EPEAK[0],cz-EPEAK[1])>34;
- if(fbm(x*.16+5,z*.16+1)>(out?0.5:0.47)&&h2(x*1.3,z*.7)<(out?0.38:0.42)){TGT=isleIn(cx,cz)?SC:FAR;tree(cx+rr(-.15,.15),hAt(cx,cz)-.05,cz+rr(-.15,.15),0.8+rnd()*0.45);TGT=SC;}}}
+ if((fbm(x*.16+5,z*.16+1)>(out?0.5:0.47)&&h2(x*1.3,z*.7)<(out?0.38:0.42))||(trollWood(cx,cz)&&h2(x*1.3,z*.7)<.34)){TGT=isleIn(cx,cz)?SC:FAR;tree(cx+rr(-.15,.15),hAt(cx,cz)-.05,cz+rr(-.15,.15),0.8+rnd()*0.45);TGT=SC;}}}
 // ---------- people ----------
 function figure(p,yaw,o={}){const s=o.scale||1,k=v=>v.map(x=>x*s);const g=new Grp(p,m3mul(rY(yaw),o.R||I3));
  const J=o.jacket||pick(JACK),Pn=o.pants||pick(PANTS),Sk=o.skin||pick(SKIN),Hm=o.helmet||pick(HELM),Bt=o.boot||hex('#2A2D33'),P=MAT(.62);
@@ -909,7 +915,7 @@ function buildOffpiste(o){
 function clouds(){for(const[cx,cy,cz,s]of[[38,33,8,1],[-6,30,30,.85]]){const r=mulberry32(cx|0);for(let i=0;i<10;i++){const sz=(1.6+r()*2.2)*s;W.sph([cx+(r()-.5)*7*s,cy+(r()-.3)*1.5*s,cz+(r()-.5)*4*s],[sz*1.4,sz,sz*1.3],C.white,MAT(.05,.15),I3,false);}}}
 function snowfall(n,box,k=1){const r=mulberry32(99);for(let i=0;i<n;i++){const x=box[0]+r()*(box[3]-box[0]),z=box[2]+r()*(box[5]-box[2]);const y=box[1]+r()*(box[4]-box[1]);const s=(.06+r()*.08)*k;W.box([x,y,z],[s,s,s],C.white,MAT(.2,.6),m3mul(rY(r()*3),rX(r()*3)),false);}}
 function buildWorld(o){rnd=mulberry32(11);HOUSES.length=0;
- buildTerrain(o);buildTrees();buildMarkers();const L=LIFTS.map((_,i)=>buildLift(o,i))[0];buildVillage(o);buildSummit(o);if(o.game)buildRailway(o);if(o.game){buildTracks();buildExtras(o);}else{buildSkiers();buildOffpiste(o);}
+ buildTerrain(o);buildTrees();buildMarkers();const L=LIFTS.map((_,i)=>buildLift(o,i))[0];buildVillage(o);buildSummit(o);if(o.game)buildRailway(o);if(o.game){buildTracks();buildExtras(o);if(typeof TROLL!=='undefined')TROLL.build(o);}else{buildSkiers();buildOffpiste(o);}
  SC.mesh=TM;if(o.clouds)clouds();if(o.snow)snowfall(o.snow,o.snowBox||[0,4,0,N,34,N],o.snowSize||1);return L;}
 // hero NPC on the red piste
 function heroSkier(t=0.5){const s=pisteAt(0,t);const nn=[s.d[2],0,-s.d[0]];const x=s.p[0]+nn[0]*.4,z=s.p[1]+nn[2]*.4;const yaw=Math.atan2(s.d[0],s.d[2])+.25;return{p:[x,hAt(x,z),z],yaw,fwd:[Math.sin(yaw),0,Math.cos(yaw)]};}
@@ -1339,7 +1345,7 @@ function setup(){
   const T=L.T;const up=polyMk(L.pts.map(p=>add(p,scl(L.perp,T.off)))),dn=polyMk(L.pts.map(p=>add(p,scl(L.perp,-T.off))).reverse());const loop=up.len+dn.len;
   const nCh=Math.floor(loop/T.gap);const chairs=[];for(let i=0;i<nCh;i++)chairs.push({s:i*loop/nCh,base:i*loop/nCh,riders:[],li,ci:i});
   return{li,name:LIFTS[li].name,col:LIFTS[li].col,T,L,yawL,up,dn,loop,chairs,queue:[],qb:add(L.A,scl(L.dir,-3.2)),topOut:add(L.B,scl(L.dir,2.4))};});
- const paths=PISTES.map(p=>Object.assign(mkPath(p.s,p.w,p.label,p.col),{lifts:[p.lift,...(p.also||[])],diff:p.diff}));for(const o of OFFPS)paths.push(Object.assign(mkPath(o.s,o.w,o.label,C.orange),{lifts:[o.lift],diff:4,off:true}));
+ const paths=PISTES.map(p=>Object.assign(mkPath(p.s,p.w,p.label,p.col),{lifts:[p.lift,...(p.also||[])],diff:p.diff,st:p.st??-1,slow:p.slow||0}));for(const o of OFFPS)paths.push(Object.assign(mkPath(o.s,o.w,o.label,C.orange),{lifts:[o.lift],diff:4,off:true}));
  // where a run ends, the nearest lift is where its skiers queue next
  for(const P of paths){const e=P.s[P.s.length-1];let bd=1e9;LIFTS.forEach((l,i)=>{const d=Math.hypot(l.A[0]-e[0],l.A[1]-e[1]);if(d<bd){bd=d;P.toLift=i;}});}
  // tree spatial hash for collisions
@@ -1419,6 +1425,7 @@ function afterRun(g,P){if(GROUPS.afterRun(g))return;const t=topNeed(g);
  if(G.night&&!g.owl&&goInside(g,'bed'))return;
  if(t.v<.6&&SKISCHOOL.wants(g))return;
  if(t.v>.7){if((t.k==='cold'||t.k==='hungry')&&TOYS.visitNear&&TOYS.visitNear(g,45,t.k)){g.goal=t.k;return;}if(goInside(g,t.k))return;}
+ if(P.st>=0&&!G.night&&grng()<.6&&roomAt(P.st)){goTrain(g,P.st);return;}// (the Troll Trail ends at a train stop)
  if(grng()<(P.toLift<2?0.1:0.04)&&goInside(g,null,40))return;
  joinQueue(g,nextLift(g.pos));}
 function leaveInside(g){const d=g.door||G.door,main=d===G.door;g.pos=[d[0]+.6,hAt(d[0]+.6,d[2]),d[2]];g.door=null;g.goal=null;feel(g,'😊');
@@ -1523,7 +1530,7 @@ function updatePlayer(g,dt){const P=G.pl;const K=G.keys;g.walking=!!P.walk;
  g.yaw+=P.steer*(2.1-Math.min(P.v,16)*0.06)*dt;
  // hands off the steering: the skis gently follow the run
  if(les&&Math.abs(steer)<0.05)g.yaw=angLerp(g.yaw,les.yaw,Math.min(1,dt*2.6));
- else if(Math.abs(steer)<0.05&&P.v>1.5&&!(P.jy>0.3)){const ty=runAhead(g.pos,f);if(ty!=null)g.yaw=angLerp(g.yaw,ty,Math.min(1,dt*KID.assist));}
+ else if(Math.abs(steer)<0.05&&P.v>1.5&&!(P.jy>0.3)){const to=runAhead(g.pos,f);if(to){g.yaw=angLerp(g.yaw,to.yaw,Math.min(1,dt*KID.assist*to.k));if(to.slow&&P.v>to.slow)P.v+=(to.slow-P.v)*Math.min(1,dt*2.5);}}
  const air=(P.jy||0)>0.6;// in the air over a jump: nothing to bump into
  // trees and rock steps ahead: the skier curves round them, smoothly and without stopping
  if(!air&&P.v>0.3){const look=1.4+P.v*0.4;if(!clearAhead(g,g.yaw,look)){const a=freeTurn(g,look);
@@ -1578,14 +1585,16 @@ function clearAhead(g,yaw,look){let px=g.pos[0],pz=g.pos[2],py=g.pos[1];for(let 
 // the smallest turn that clears the way, toward where the rider is steering (or the slope's way down)
 function freeTurn(g,look){const P=G.pl,sd=P.steer>0.05?1:P.steer<-0.05?-1:(h2(Math.floor(g.pos[0]),Math.floor(g.pos[2]))<.5?1:-1);
  for(let a=.2;a<=1.6;a+=.2)for(const s of[sd,-sd])if(clearAhead(g,g.yaw+s*a,look))return s*a;return null;}
-// the marked run under the rider: the heading toward a point a few metres down it, or null when off the runs
+// the marked run under the rider: the heading toward a point a few metres down it, or null when off the runs. A slow run
+// (the Troll Trail: tight bends) is followed round its bends, and holds the speed down so there is time to look around
 function runAhead(p,f){let best=null;for(const P of G.paths){if(P.off)continue;for(let i=0;i<P.s.length-1;i++){const a=P.s[i],b=P.s[i+1],vx=b[0]-a[0],vz=b[1]-a[1],L2=vx*vx+vz*vz;
-  const t=clamp(((p[0]-a[0])*vx+(p[2]-a[1])*vz)/L2,0,1),px=a[0]+vx*t,pz=a[1]+vz*t,d=Math.hypot(p[0]-px,p[2]-pz);if(d<P.w+4&&(!best||d<best.d)){const L=Math.sqrt(L2);best={d,x:px,z:pz,dx:vx/L,dz:vz/L};}}}
- if(!best||best.dx*f[0]+best.dz*f[2]<0.2)return null;const tx=best.x+best.dx*5-p[0],tz=best.z+best.dz*5-p[2];return Math.atan2(tx,tz);}
+  const t=clamp(((p[0]-a[0])*vx+(p[2]-a[1])*vz)/L2,0,1),px=a[0]+vx*t,pz=a[1]+vz*t,d=Math.hypot(p[0]-px,p[2]-pz);if(d<P.w+4&&(!best||d<best.d)){const L=Math.sqrt(L2);best={d,P,at:P.c[i]+t*L,x:px,z:pz,dx:vx/L,dz:vz/L};}}}
+ if(!best||best.dx*f[0]+best.dz*f[2]<0.2)return null;if(!best.P.slow)return{yaw:Math.atan2(best.x+best.dx*5-p[0],best.z+best.dz*5-p[2]),k:1};
+ const to=best.at+4,q=pathAt(best.P,to),o=Math.max(0,to-best.P.len);return{yaw:Math.atan2(q.p[0]+best.dx*o-p[0],q.p[1]+best.dz*o-p[2]),k:2,slow:best.P.slow};}
 function nearbyAction(g){if(!g||G.mode!=='fps')return null;if(g.state==='school')return SKISCHOOL.nearby(g);if(g.state==='queue')return LIFTFIX.nearby(g);if(g.state==='train'||g.state==='platform')return stopAct(g);if(['queue','lift','toTrain','platform','boarding','train'].includes(g.state))return null;{const m=MISSIONS.nearby(g);if(m)return m;}
  let best=null,bd=2.8;for(const o of G.guests){if(o===g||o.state!=='fallen')continue;const d=Math.hypot(o.pos[0]-g.pos[0],o.pos[2]-g.pos[2]);if(d<bd){bd=d;best=o;}}
  if(best)return{type:'help',who:best,label:tr('🤝 Help {name}',{name:best.name})};
- {const e=EVENTS.nearby(g);if(e)return e;}{const k=GROUPS.nearby(g);if(k)return k;}{const t=TRASH.nearby(g);if(t)return t;}{const f=LIFTFIX.nearby(g);if(f)return f;}{const s=SLEDS.nearby(g);if(s)return s;}{const s=SKISCHOOL.nearby(g);if(s)return s;}
+ {const e=EVENTS.nearby(g)||TROLL.nearby(g);if(e)return e;}{const k=GROUPS.nearby(g);if(k)return k;}{const t=TRASH.nearby(g);if(t)return t;}{const f=LIFTFIX.nearby(g);if(f)return f;}{const s=SLEDS.nearby(g);if(s)return s;}{const s=SKISCHOOL.nearby(g);if(s)return s;}
  {const li=nearLiftBase(g.pos,9);if(li!=null)return{type:'lift',li,label:tr('🚡 Ride the lift')};}
  {const j=nearStation(g.pos,7);if(j>=0)return{type:'train',st:j,label:tr('🚂 Take the train')};}return null;}
 // the lift nearest p whose bottom station is within r metres, or null
@@ -1838,7 +1847,7 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   const pitch=P.tilt!=null?P.tilt/KID.tilt:0;
   for(const sx of[-1,1]){const gg=new Grp(add(foot,add(scl(rr,sx*.13),[0,.02,0])),m3mul(rY(g.yaw+P.steer*.06),rX(pitch)));gg.box([0,.015,.9],[.1,.03,2.5],g.app.skiCol,MAT(.95));gg.box([0,.06,2.2],[.1,.03,.16],g.app.skiCol,MAT(.95),rX(-.5));}
   if(P.v>3){const sr=mulberry32(G.t*30|0);for(let i=0;i<Math.min(12,P.v);i++){const s=.03+sr()*.05;W.sph(add(foot,add(scl(f,1.0+sr()*2.0),add(scl(rr,(sr()-.5)*2.4),[0,.05+sr()*.35,0]))),[s,s,s],C.white,MAT(.1,.3),I3,false);}}}
- SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw(cam);ANIMALS.draw(cam);SKISCHOOL.draw(cam);TRASH.draw(cam);SLEDS.draw(cam);SNOWBALLS.draw(cam);LIFTFIX.draw(cam);EVENTS.draw(cam);
+ SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw(cam);ANIMALS.draw(cam);SKISCHOOL.draw(cam);TRASH.draw(cam);SLEDS.draw(cam);SNOWBALLS.draw(cam);LIFTFIX.draw(cam);EVENTS.draw(cam);FINDS.draw(cam);TROLL.draw(cam);
  // snowfall around the camera focus. From above, the box of falling snow, its flakes, their speed and the wind all
  // scale with the zoom, so the snow looks the same zoomed in or out (a fixed box had put the same flakes, each
  // bigger on screen, into a smaller view: much more snow zoomed in)
@@ -1899,7 +1908,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  flight(dt);I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);WISHES.update(dt);EVENTS.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);FINDS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);WISHES.update(dt);EVENTS.update(dt);FINDS.update(dt);TROLL.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
  G.snowK=mix(G.snowK,G.lookName==='snow'?1:0,Math.min(1,dt*1.2));lerpLook(G.look,dayLook(G.clock,G.snowK),Math.min(1,dt*3));
  // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
@@ -1948,7 +1957,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  const up=e=>{if(!ptrs.delete(e.pointerId))return;pinchStart();G.pl.dragging=ptrs.size>0&&(G.mode==='fps'||G.mode==='drive');
   if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0&&TOYS.tool){TOYS.tap(e.clientX,e.clientY);$('card').hidden=true;}
   else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='fps'&&down.btn===0)SNOWBALLS.throwAt(e.clientX,e.clientY);// (a tap while riding: a snowball)
-  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g){$('card').hidden=true;if(TOYS.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY)||SNOW.tap(e.clientX,e.clientY)||PATROL.tap(e.clientX,e.clientY)||SKISCHOOL.tap(e.clientX,e.clientY)||TRASH.tap(e.clientX,e.clientY)||SLEDS.tap(e.clientX,e.clientY)||LIFTFIX.tap(e.clientX,e.clientY)||trainTap(e.clientX,e.clientY)){down=null;return;}}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
+  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g){$('card').hidden=true;if(TOYS.tap(e.clientX,e.clientY)||FINDS.tap(e.clientX,e.clientY)||TROLL.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY)||SNOW.tap(e.clientX,e.clientY)||PATROL.tap(e.clientX,e.clientY)||SKISCHOOL.tap(e.clientX,e.clientY)||TRASH.tap(e.clientX,e.clientY)||SLEDS.tap(e.clientX,e.clientY)||LIFTFIX.tap(e.clientX,e.clientY)||trainTap(e.clientX,e.clientY)){down=null;return;}}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
  addEventListener('pointerup',up);addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();if(G.mode==='iso'){G.iso.fly=null;}if(G.mode==='iso')G.iso.halfGoal=clamp(G.iso.halfGoal*Math.exp(e.deltaY*0.0012),4,62);},{passive:false});
  addEventListener('keydown',e=>{G.keys[e.code]=true;if(e.code==='KeyM')MAP.toggle();if(e.code==='Escape'){if(MAP.isOpen())MAP.toggle(false);else if(G.mode==='fps'||G.mode==='enter')leave();else if(!$('shop').hidden)BUILD.open(false);else if(TOYS.tool)TOYS.setTool(null);else $('card').hidden=true;}
@@ -2028,7 +2037,7 @@ function updateHUD(VP){hudT+=1;const hh=Math.floor(G.clock/60)%24,mm=Math.floor(
   for(const g of G.guests){if(g.state==='inside'||g.state==='buried'||g.state==='fallen'||g===G.hover)continue;if(me&&flat2(g.pos,me.pos)>900)continue;const e=bubbleOf(g);if(!e)continue;
    const s=project(add(g.pos,[0,2.35+(g.jy||0),0]));if(s[2]>1||s[0]<0||s[1]<0||s[0]>innerWidth||s[1]>innerHeight)continue;B.push([Math.hypot(s[0]-cx,s[1]-cy),s,e,g.mood?' happy':'']);}
   B.sort((a,b)=>a[0]-b[0]);for(const[,s,e,c]of B.slice(0,14))lab('lab bub'+c,e,s);}
- LIFTFIX.hud();GROUPS.hud();EVENTS.hud();
+ LIFTFIX.hud();GROUPS.hud();EVENTS.hud();TROLL.hud();
  if(G.hover&&G.mode==='iso'){const s=project(add(G.hover.pos,[0,2.2,0]));lab('lab tip',`${G.hover.name} · ${activity(G.hover)}`,s);}
  labsDone();
  if(G.mode==='fps'||G.mode==='leave'||G.mode==='enter'){const g=G.sel;

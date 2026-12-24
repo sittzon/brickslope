@@ -86,9 +86,12 @@ const I18N = (() => {
     'You are {animal}': 'Du är {animal}', 'Fox': 'Räven', 'Bear': 'Björnen', 'Panda': 'Pandan', 'Frog': 'Grodan', 'Penguin': 'Pingvinen', 'Bunny': 'Kaninen', 'Lion': 'Lejonet', 'Tiger': 'Tigern',
     '✨ A new version: reloading…': '✨ En ny version: laddar om…', 'Find {friend}': 'Hitta {friend}', '{n} m away': '{n} m bort', '🎮 {friend} is driving it': '🎮 {friend} kör den', '🎮 {friend} is driving it!': '🎮 {friend} kör den!', '💤 Away a while: out of the vehicle': '💤 Borta ett tag: ute ur fordonet', '🎮 {friend} is flying it': '🎮 {friend} flyger den',
     '🏝️ Everyone is on the island': '🏝️ Alla är på ön', '🏔️ Everyone is on the mainland': '🏔️ Alla är på fastlandet', '{animal} joined!': '{animal} är med!', '{animal} left': '{animal} gick',
-    // the picture map
+    // the picture map, the Troll Forest
     'Names on the map': 'Namn på kartan', 'Ski school': 'Skidskolan', 'Skating': 'Skridskor', 'Sledding': 'Pulkabacken', 'Train': 'Tåget', 'Summit': 'Toppen',
     '{place}: follow the arrow!': '{place}: följ pilen!', '{place}: here we are!': '{place}: framme!', '🚉 Off at: {station}': '🚉 Gå av: {station}',
+    'Troll Forest': 'Trollskogen', 'Troll Trail': 'Trollstigen', '🧙 A gnome! {n} of {all}': '🧙 En tomte! {n} av {all}', '🎉 All the gnomes are home! The troll is happy.': '🎉 Alla tomtar är hemma! Trollet är glatt.',
+    '🧌 You found the troll!': '🧌 Du hittade trollet!', '🤧 Atchoo!': '🤧 Attjo!', '👃 Tickle the troll': '👃 Kittla trollet', '👋 Wave to the troll': '👋 Vinka till trollet',
+    '🧌 Visit the troll in the Troll Forest': '🧌 Hälsa på trollet i Trollskogen', '🧙 Find {n} gnomes by the Troll Trail': '🧙 Hitta {n} tomtar vid Trollstigen',
     // the map
     'Tap ✕ to close': 'Tryck ✕ för att stänga', 'Easy': 'Lätt', 'Intermediate': 'Medel', 'Advanced': 'Svår', 'Expert': 'Expert',
     'Off-piste (unmarked)': 'Offpist (omarkerad)', 'Gondola  ━   Chairlift  ┼   T-bar  ┄': 'Gondol  ━   Stollift  ┼   Ankarlift  ┄',

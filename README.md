@@ -85,7 +85,7 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   runs, into the queue after you and off at the top after you.
 - **Daily wishes**: every in-game morning, three wishes: an easy one (wave to guests, put hats on them, take the
   train, ride a given lift, find an animal), a bigger one (snowball hits, jumps, sledding, litter, helping skiers who
-  fell, three different lifts) and a special one (bring a lost child home, ride a lift with your family or friends, a
+  fell, three different lifts, the troll) and a special one (bring a lost child home, ride a lift with your family or friends, a
   ski school diploma, a mission, the slalom race, the torchlight descent). ✨ 1/3 in the top row shows how far along you are; tap it for the list. Each wish
   that comes true gives 2 stars, all three 5 more. Unfinished ones go at the next morning.
 - **Events**: two a day, at the same time for everyone playing together. Late in the morning, a **slalom race** on
@@ -115,11 +115,14 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
 - **Missions**: dig out a stuck snowmobile, find a child lost from ski school, play hide and seek with the guest in the
   golden crown (hiding beside a run, peeking out now and then), and dig out skiers after a snow slide (no timer). An
   arrow shows the way while riding.
-- **The resort**: four peaks, six lifts (chairs, a gondola and a T-bar), sixteen runs and four off-piste lines, four
+- **The resort**: four peaks, six lifts (chairs, a gondola and a T-bar), seventeen runs and four off-piste lines, five
   train stations and 180 guests. Every lift has an easy way down.
 - **The map** (🗺️ or M): a round picture button for each place a child might want to go (🏠 the village, 🎓 the ski
-  school, …). From the overview a tap flies there; while riding, an arrow shows the
+  school, 🧌 the Troll Forest, …). From the overview a tap flies there; while riding, an arrow shows the
   way. 🔤 puts names on everything.
+- **The Troll Forest**: a slow green run, the Troll Trail, winds down through the trees in the middle valley, past
+  lanterns and through a snow tunnel, to a troll who sleeps by a fire. 👃 tickles it awake. Five gnomes hide along the
+  trail, somewhere new each morning; find them all and they have a party round the fire.
 
 - **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
   network). Everyone is an animal (🦊 Fox, 🐻 Bear, 🐼 Panda, …) and sees the others ski, ride the same chairs, drive and help.
@@ -155,7 +158,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
 - **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars, what is built with stars (`public/build.js` the shop),
-  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/wishes.js` the daily wishes; `public/events.js` the slalom race and the torchlight descent; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map;
+  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/wishes.js` the daily wishes; `public/events.js` the slalom race and the torchlight descent; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map; `public/finds.js` things hidden to be found; `public/troll.js` the Troll Forest;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail

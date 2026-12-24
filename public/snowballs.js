@@ -149,7 +149,7 @@ const SNOWBALLS = (() => {
         if (gone) break;
         // a snowman waves; a tree or the snow: a puff
         for (const t of TOYS.items) if (t.kind === 'snowman' && flat(t.p, b.p) < 0.8 && b.p[1] - t.p[1] < 2.2) { t.waveT = 2.5; TOYS.puff(b.p, 8, 0.6, 1); emit('splat', b.p); gone = true; break; }
-        if (gone) break;
+        if (gone || TROLL.ball(b.p)) { gone = true; break; }
         const gy = hAt(b.p[0], b.p[2]);
         if (b.p[1] <= gy + 0.1 || (b.p[1] < gy + 2.5 && treeHit(b.p[0], b.p[2]))) { TOYS.puff([b.p[0], Math.max(gy, b.p[1]), b.p[2]], 6, 0.5, 0.8); gone = true; }
       }

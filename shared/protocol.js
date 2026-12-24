@@ -12,7 +12,7 @@
 // against what each device confirmed).
 import { Writer } from '../fieldkit/wire/codec.js';
 
-export const VERSION = 10;           // bump when a message changes: an old page is told to reload
+export const VERSION = 11;           // bump when a message changes, or the runs, lifts or timetables all devices share: an old page is told to reload
 export const TICK_RATE = 20, TICK_MS = 1000 / TICK_RATE, SNAPSHOT_EVERY = 1;
 export const MAX_PLAYERS = 8, MAX_TOYS = 12, MAX_MISSIONS = 4, MAX_BUILDS = 32;
 

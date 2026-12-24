@@ -184,6 +184,29 @@ class SkiAudio extends AudioCore {
     if (this._rec(c, 'toot')) return;
     for (const [t, f] of [[0, 587], [0.28, 740]]) { this._tone(c.out, c.when + t, 0.32, f, f, 0.2, 'triangle'); this._noise(c.out, c.when + t, 0.3, { type: 'bandpass', freq: f * 2, gain: 0.08 }); }
   }
+  snore(pos) {   // the troll, asleep: a rumble in, a whistle out
+    const c = this._chain(pos, 0.45); if (!c) return;
+    for (let i = 0; i < 9; i++) this._tone(c.out, c.when + 0.1 + i * 0.14, 0.12, 62 + i * 2, 55 + i * 2, 0.35, 'sawtooth');
+    this._noise(c.out, c.when, 1.4, { type: 'lowpass', freq: 260, gain: 0.5, attack: 0.5, buffer: this.brown });
+    this._tone(c.out, c.when + 2.1, 1.5, 720, 430, 0.07, 'sine'); this._noise(c.out, c.when + 2.1, 1.5, { type: 'bandpass', freq: 900, q: 0.8, gain: 0.12, attack: 0.3 });
+  }
+  sniff(pos) {   // the troll's nose tickles: aah, aaah...
+    const c = this._chain(pos, 0.5); if (!c) return;
+    [[0, 0.35, 150, 190], [0.5, 0.4, 170, 230], [1.05, 0.55, 190, 320]].forEach(([t, d, a, b]) => { this._tone(c.out, c.when + t, d, a, b, 0.25, 'triangle'); this._noise(c.out, c.when + t, d, { type: 'bandpass', freq: 1100, sweepTo: 2200, q: 0.8, gain: 0.25, attack: 0.15 }); });
+  }
+  sneeze(pos) {  // ...tchoo!
+    const c = this._chain(pos, 0.9); if (!c) return;
+    this._noise(c.out, c.when, 0.18, { type: 'highpass', freq: 2500, gain: 0.7 }); this._tone(c.out, c.when + 0.1, 0.5, 360, 110, 0.5, 'triangle');
+    this._noise(c.out, c.when + 0.1, 0.8, { type: 'lowpass', freq: 1500, sweepTo: 200, gain: 0.9, buffer: this.brown });
+  }
+  troll(pos) {   // hello, says the troll: two low hums
+    const c = this._chain(pos, 0.6); if (!c) return;
+    for (const [t, a, b] of [[0, 120, 150], [0.35, 155, 105]]) { this._tone(c.out, c.when + t, 0.3, a, b, 0.4, 'sawtooth'); this._tone(c.out, c.when + t, 0.3, a * 2, b * 2, 0.15, 'triangle'); }
+  }
+  giggle(pos) {  // a gnome close by, hee hee
+    const c = this._chain(pos, 0.3); if (!c) return;
+    for (let i = 0; i < 4; i++) this._tone(c.out, c.when + i * 0.11, 0.08, 1250 - i * 60, 1500 - i * 70, 0.3, 'triangle');
+  }
   honk(pos) {    // a snowcat's horn: two notes at once
     const c = this._chain(pos, 0.5); if (!c) return;
     if (this._rec(c, 'honk')) return;
@@ -301,6 +324,7 @@ HOOKS.event = (name, pos) => {
   else if (name === 'rotor') audio.rotor(pos);
   else if (name === 'engine') audio.engine(pos);
   else if (name === 'grunt') audio.grunt(pos);
+  else if (name === 'snore' || name === 'sniff' || name === 'sneeze' || name === 'troll' || name === 'giggle') audio[name](pos);
   else if (name === 'morning') audio.dawn();
 };
 
