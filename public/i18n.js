@@ -92,6 +92,8 @@ const I18N = (() => {
     'Troll Forest': 'Trollskogen', 'Troll Trail': 'Trollstigen', '🧙 A gnome! {n} of {all}': '🧙 En tomte! {n} av {all}', '🎉 All the gnomes are home! The troll is happy.': '🎉 Alla tomtar är hemma! Trollet är glatt.',
     '🧌 You found the troll!': '🧌 Du hittade trollet!', '🤧 Atchoo!': '🤧 Attjo!', '👃 Tickle the troll': '👃 Kittla trollet', '👋 Wave to the troll': '👋 Vinka till trollet',
     '🧌 Visit the troll in the Troll Forest': '🧌 Hälsa på trollet i Trollskogen', '🧙 Find {n} gnomes by the Troll Trail': '🧙 Hitta {n} tomtar vid Trollstigen',
+    // the crystal cave
+    '💎 You found the crystal cave!': '💎 Du hittade kristallgrottan!', '💎 The crystal cave!': '💎 Kristallgrottan!', '💎 Take the train through the crystal cave': '💎 Åk tåget genom kristallgrottan',
     // the map
     'Tap ✕ to close': 'Tryck ✕ för att stänga', 'Easy': 'Lätt', 'Intermediate': 'Medel', 'Advanced': 'Svår', 'Expert': 'Expert',
     'Off-piste (unmarked)': 'Offpist (omarkerad)', 'Gondola  ━   Chairlift  ┼   T-bar  ┄': 'Gondol  ━   Stollift  ┼   Ankarlift  ┄',

@@ -184,6 +184,11 @@ class SkiAudio extends AudioCore {
     if (this._rec(c, 'toot')) return;
     for (const [t, f] of [[0, 587], [0.28, 740]]) { this._tone(c.out, c.when + t, 0.32, f, f, 0.2, 'triangle'); this._noise(c.out, c.when + t, 0.3, { type: 'bandpass', freq: f * 2, gain: 0.08 }); }
   }
+  crystal(pos) { // the crystal cave: a few glassy notes, never the same twice
+    const c = this._chain(pos, 0.34, 60, 0.7); if (!c) return;
+    const S = [1047, 1175, 1319, 1568, 1760, 2093, 2349]; let k = Math.floor(Math.random() * S.length);
+    for (let i = 0; i < 4; i++) { const f = S[k]; this._tone(c.out, c.when + i * 0.19, 1.3, f, f, 0.16, 'sine'); this._tone(c.out, c.when + i * 0.19, 0.7, f * 2.76, f * 2.76, 0.04, 'sine'); k = (k + 1 + Math.floor(Math.random() * 3)) % S.length; }
+  }
   snore(pos) {   // the troll, asleep: a rumble in, a whistle out
     const c = this._chain(pos, 0.45); if (!c) return;
     for (let i = 0; i < 9; i++) this._tone(c.out, c.when + 0.1 + i * 0.14, 0.12, 62 + i * 2, 55 + i * 2, 0.35, 'sawtooth');
@@ -324,7 +329,7 @@ HOOKS.event = (name, pos) => {
   else if (name === 'rotor') audio.rotor(pos);
   else if (name === 'engine') audio.engine(pos);
   else if (name === 'grunt') audio.grunt(pos);
-  else if (name === 'snore' || name === 'sniff' || name === 'sneeze' || name === 'troll' || name === 'giggle') audio[name](pos);
+  else if (name === 'snore' || name === 'sniff' || name === 'sneeze' || name === 'troll' || name === 'giggle' || name === 'crystal') audio[name](pos);
   else if (name === 'morning') audio.dawn();
 };
 

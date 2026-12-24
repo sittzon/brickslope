@@ -27,6 +27,7 @@ const WISHES = (() => {
     { id: 'trash', tier: 1, kind: 'trash', n: 3, text: '🗑️ Put {n} pieces of litter in a bin' },
     { id: 'help', tier: 1, kind: 'help', n: 2, text: '🤝 Help {n} skiers who fell' },
     { id: 'gnome', tier: 1, kind: 'gnome', n: 3, text: '🧙 Find {n} gnomes by the Troll Trail' },
+    { id: 'cave', tier: 1, kind: 'cave', n: 1, text: '💎 Take the train through the crystal cave' },
     { id: 'lost', tier: 2, kind: 'lost', n: 1, text: '🧒 Bring a lost child back to their family' },
     { id: 'crew', tier: 2, kind: 'crew', n: 1, text: '👫 Ride a lift with your family or friends' },
     { id: 'school', tier: 2, kind: 'school', n: 1, text: '🎓 Get a ski school diploma' },
