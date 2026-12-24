@@ -85,7 +85,7 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   runs, into the queue after you and off at the top after you.
 - **Daily wishes**: every in-game morning, three wishes: an easy one (wave to guests, put hats on them, take the
   train, ride a given lift, find an animal), a bigger one (snowball hits, jumps, sledding, litter, helping skiers who
-  fell, three different lifts, the troll, the crystal cave) and a special one (bring a lost child home, ride a lift with your family or friends, a
+  fell, three different lifts, the troll, the crystal cave, something for the season) and a special one (bring a lost child home, ride a lift with your family or friends, a
   ski school diploma, a mission, the slalom race, the torchlight descent). ✨ 1/3 in the top row shows how far along you are; tap it for the list. Each wish
   that comes true gives 2 stars, all three 5 more. Unfinished ones go at the next morning.
 - **Events**: two a day, at the same time for everyone playing together. Late in the morning, a **slalom race** on
@@ -125,6 +125,10 @@ game fills the screen: one row of buttons at the top, the toys at the bottom, hi
   trail, somewhere new each morning; find them all and they have a party round the fire.
 - **The crystal cave**: inside the North Peak tunnel the train slows down in a cave of glowing crystals with a lake, bats
   and a miner who waves. Take the train to see it; a few crystals at the tunnel mouths give it away.
+- **Seasons**: by the device's date (or chosen in ⚙️) the resort dresses up for Lucia, Christmas (fireworks at New Year),
+  the winter break or Easter: the village square, the lifts, the guests' hats and the troll. There are presents, buns,
+  medals or eggs to find by the green runs, the torchlight descent becomes a Lucia procession, and at night Santa or the
+  Easter witches fly over (tap them for stars).
 
 - **Play together**: open the game on several devices from the same server (⚙️ shows the address for the home
   network). Everyone is an animal (🦊 Fox, 🐻 Bear, 🐼 Panda, …) and sees the others ski, ride the same chairs, drive and help.
@@ -160,7 +164,7 @@ Built on [fieldkit](https://github.com/sittzon/fieldkit), kept in `fieldkit/` as
 - **Page** (`public/app.js`): `client/pwa.js` (worker registration, install button), `audio/core.js` (procedural
   sounds: ski hiss, star chimes, boings, jumps, fireworks, lift clack) and `input/devices.js` (gamepad).
 - **Game** (`public/game.js`): the WebGL2 renderer and the resort simulation; `public/toys.js` the toy box, stars, what is built with stars (`public/build.js` the shop),
-  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/wishes.js` the daily wishes; `public/events.js` the slalom race and the torchlight descent; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map; `public/finds.js` things hidden to be found; `public/troll.js` the Troll Forest; `public/cave.js` the crystal cave;
+  jumps and hats; `public/animals.js` the animals; `public/snow.js` the snow on the runs and the snowcats; `public/patrol.js` the ski patrol, the helicopter and the dog; `public/skischool.js` the ski school; `public/sleds.js` the sledding hill; `public/snowballs.js` the snowballs; `public/liftfix.js` the lift breakdowns and the mechanic; `public/groups.js` families and friends; `public/wishes.js` the daily wishes; `public/events.js` the slalom race and the torchlight descent; `public/drive.js` driving the vehicles; `public/trash.js` the litter, the bins and the janitor; `public/missions.js` the missions and snow slides; `public/map.js` the resort map; `public/finds.js` things hidden to be found; `public/troll.js` the Troll Forest; `public/cave.js` the crystal cave; `public/seasons.js` Lucia, Christmas, winter break and Easter;
   `public/i18n.js` the English and Swedish text.
 
 ## Detail

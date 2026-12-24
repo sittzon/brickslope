@@ -5,7 +5,8 @@
 //                    costs two seconds), and your place among the racers gives stars.
 //   torchlight       at dusk, a line of skiers with burning torches snakes slowly down the Blue run while guests
 //                    watch from the bottom. Ride up to the line and press 🔥 to join it, torch and all: a star, and
-//                    more if you ski it to the bottom with them.
+//                    more if you ski it to the bottom with them. In the Lucia season (seasons.js) it is a Lucia procession:
+//                    white gowns, candles for torches, and Lucia herself first with lights in her hair.
 // When: from the day's clock (G.dayS), so playing together everyone has the event at the same time; who races and
 // who watches is each device's own, like its guests. A chip under the mission cards says what's on (🎿 to go).
 // Classic script, loaded after wishes.js. game.js calls EVENTS.update(dt), .draw(cam), .hud(), .nearby(g),
@@ -23,6 +24,13 @@ const EVENTS = (() => {
   let forced = null;     // EVENTS.start(): an event now, on a clock of its own
   let you = null;        // the player's part: { kind, phase, t, d, miss, gate } or { kind: 'torch' }
 
+  // the descent's words, for the torches or for Lucia
+  const WORDS = {
+    torch: { hello: '🔥 Torchlight descent down the {run}! Watch from the bottom, or ride up and join.', join: '🔥 Join the torchlight descent', on: '🔥 You carry a torch in the line!', done: '🔥 What a beautiful torchlight descent!', title: 'Torchlight descent · {run}', in: '🔥 In the torchlight descent', watch: '👀 Watching the torches' },
+    lucia: { hello: '🕯️ Lucia comes down the {run}! Watch from the bottom, or ride up and join.', join: '🕯️ Join the Lucia procession', on: '🕯️ You carry a candle in the procession!', done: '🕯️ What a beautiful Lucia procession!', title: 'Lucia · {run}', in: '🕯️ In the Lucia procession', watch: '👀 Watching Lucia' },
+  };
+  const lucia = () => SEASONS.id === 'lucia', say = () => WORDS[lucia() ? 'lucia' : 'torch'];
+  const icon = () => (E.def.kind === 'torch' && lucia() ? '🕯️' : E.def.icon);
   const now = () => (forced ? forced.s0 + (G.t - forced.t0) : G.dayS);
   // a place d metres down run P, lat metres to the side (as the skiers' 'ski' state places them)
   function onRun(P, d, lat) {
@@ -106,7 +114,7 @@ const EVENTS = (() => {
     });
     if (G.mode === 'fps' || G.mode === 'iso') toast(def.kind === 'race'
       ? tr('🏁 Slalom race on the {run}! Ride to the start to race, or watch at the finish.', { run: tr(P.name) })
-      : tr('🔥 Torchlight descent down the {run}! Watch from the bottom, or ride up and join.', { run: tr(P.name) }));
+      : tr(say().hello, { run: tr(P.name) }));
     emit('yay', bot.p);
   }
   function finish() {
@@ -191,8 +199,8 @@ const EVENTS = (() => {
       return { type: 'race', label: tr('🏁 Race!'), run() { raceStart(g); } };
     }
     if (!E.g.some((o) => o.ev && !o.ev.done && flat(o.pos, g.pos) < 6)) return null;
-    return { type: 'torch', label: tr('🔥 Join the torchlight descent'), run() {
-      you = { kind: 'torch', t: G.t }; G.pl.torch = true; TOYS.give(1, tr('🔥 You carry a torch in the line!'), g.pos); WISHES.note('torch');
+    return { type: 'torch', label: tr(say().join), run() {
+      you = { kind: 'torch', t: G.t }; G.pl.torch = true; TOYS.give(1, tr(say().on), g.pos); WISHES.note('torch');
     } };
   }
   function raceStart(g) {
@@ -239,7 +247,7 @@ const EVENTS = (() => {
     const g = G.sel;
     if (!g || !E) return;
     const bot = onRun(E.P, E.P.len - 1, 0).p;
-    if (flat(g.pos, bot) < 20) TOYS.give(4, tr('🔥 What a beautiful torchlight descent!'), g.pos);
+    if (flat(g.pos, bot) < 20) TOYS.give(4, tr(say().done), g.pos);
   }
 
   // ---------- drawing ----------
@@ -250,6 +258,7 @@ const EVENTS = (() => {
     W.box(m, [L, 0.45, 0.06], col, MAT(0.8, 0.4), rY(Math.atan2(b[2] - a[2], -(b[0] - a[0])) + Math.PI / 2));
   }
   function torch(p, k) {
+    if (lucia()) { const f = 1 + Math.sin(G.t * 15 + k * 2.1) * .12; W.cyl([p[0], p[1] + .2, p[2]], [.08, .42, .08], C.white, MAT(.5)); W.sph([p[0], p[1] + .5, p[2]], [.11 * f, .22 * f, .11 * f], C.yellow, MAT(.9, 3.6), I3, false); return; }
     W.cyl([p[0], p[1] + 0.25, p[2]], [0.05, 0.5, 0.05], C.wood, MAT(0.6));
     const f = 0.24 + Math.sin(G.t * 17 + k * 2.1) * 0.04 + Math.sin(G.t * 29 + k) * 0.02;
     W.sph([p[0], p[1] + 0.58, p[2]], [f, f * 1.5, f], C.orange, MAT(0.9, 3.2), I3, false);
@@ -291,11 +300,11 @@ const EVENTS = (() => {
     el.hidden = !on;
     if (!on) return;
     const t = chipTarget(), d = G.mode === 'fps' && G.sel ? Math.round(flat(G.sel.pos, t)) : null;
-    const title = E.def.kind === 'race' ? tr('Slalom race · {run}', { run: tr(E.P.name) }) : tr('Torchlight descent · {run}', { run: tr(E.P.name) });
-    const key = `${E.def.icon}${title}${d ?? ''}${G.mode}${I18N.lang}`;
+    const title = E.def.kind === 'race' ? tr('Slalom race · {run}', { run: tr(E.P.name) }) : tr(say().title, { run: tr(E.P.name) });
+    const key = `${icon()}${title}${d ?? ''}${G.mode}${I18N.lang}`;
     if (key !== chipKey) {
       chipKey = key;
-      el.innerHTML = `<span class="me">${E.def.icon}</span><b>${title}${d != null ? ` · ${d} m` : ''}</b>${G.mode === 'iso' ? `<button class="go">${tr('🎿 Go!')}</button>` : ''}`;
+      el.innerHTML = `<span class="me">${icon()}</span><b>${title}${d != null ? ` · ${d} m` : ''}</b>${G.mode === 'iso' ? `<button class="go">${tr('🎿 Go!')}</button>` : ''}`;
     }
     const mb = document.getElementById('missions'), r = mb.hidden ? null : mb.getBoundingClientRect();
     el.style.top = r && r.height ? `${r.bottom + 6}px` : '';
@@ -317,8 +326,8 @@ const EVENTS = (() => {
   function why(g) {
     if (g.state !== 'event' || !g.ev) return null;
     if (g.ev.role === 'racer') return g.ev.done ? tr('🏁 Raced: {time} s', { time: g.ev.time.toFixed(2) }) : tr('🏁 In the slalom race');
-    if (g.ev.role === 'torch') return tr('🔥 In the torchlight descent');
-    return E && E.def.kind === 'race' ? tr('👀 Watching the race') : tr('👀 Watching the torches');
+    if (g.ev.role === 'torch') return tr(say().in);
+    return E && E.def.kind === 'race' ? tr('👀 Watching the race') : tr(say().watch);
   }
   function start(kind) {
     const def = kind === 'torch' ? TORCH : RACE;

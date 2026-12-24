@@ -92,6 +92,21 @@ const I18N = (() => {
     'Troll Forest': 'Trollskogen', 'Troll Trail': 'Trollstigen', '🧙 A gnome! {n} of {all}': '🧙 En tomte! {n} av {all}', '🎉 All the gnomes are home! The troll is happy.': '🎉 Alla tomtar är hemma! Trollet är glatt.',
     '🧌 You found the troll!': '🧌 Du hittade trollet!', '🤧 Atchoo!': '🤧 Attjo!', '👃 Tickle the troll': '👃 Kittla trollet', '👋 Wave to the troll': '👋 Vinka till trollet',
     '🧌 Visit the troll in the Troll Forest': '🧌 Hälsa på trollet i Trollskogen', '🧙 Find {n} gnomes by the Troll Trail': '🧙 Hitta {n} tomtar vid Trollstigen',
+    // the seasons
+    'Season': 'Årstid', '📅 By the date': '📅 Efter datumet', '🎄 Christmas': '🎄 Jul', '🕯️ Lucia': '🕯️ Lucia', '🏅 Winter break': '🏅 Sportlov', '🐣 Easter': '🐣 Påsk', '❄️ Just winter': '❄️ Bara vinter',
+    '🎄 Merry Christmas! Look for presents on the snow.': '🎄 God jul! Leta efter paket på snön.', '🕯️ Happy Lucia! Look for saffron buns on the snow.': '🕯️ Glad Lucia! Leta efter lussekatter på snön.',
+    '🏅 It is the winter break! Look for medals on the snow.': '🏅 Det är sportlov! Leta efter medaljer på snön.', '🐣 Happy Easter! Look for painted eggs on the snow.': '🐣 Glad påsk! Leta efter målade ägg på snön.',
+    '🎁 A present! {n} of {all}': '🎁 Ett paket! {n} av {all}', '🎅 You found every present!': '🎅 Du hittade alla paketen!',
+    '🥐 A saffron bun! {n} of {all}': '🥐 En lussekatt! {n} av {all}', '🕯️ You found every saffron bun!': '🕯️ Du hittade alla lussekatterna!',
+    '🏅 A medal! {n} of {all}': '🏅 En medalj! {n} av {all}', '🏆 You found every medal!': '🏆 Du hittade alla medaljerna!',
+    '🥚 An Easter egg! {n} of {all}': '🥚 Ett påskägg! {n} av {all}', '🐣 You found every Easter egg!': '🐣 Du hittade alla påskäggen!',
+    '🎁 Find {n} presents by the green runs': '🎁 Hitta {n} paket vid de gröna backarna', '🥐 Find {n} saffron buns by the green runs': '🥐 Hitta {n} lussekatter vid de gröna backarna',
+    '🏅 Find {n} medals by the green runs': '🏅 Hitta {n} medaljer vid de gröna backarna', '🥚 Find {n} Easter eggs by the green runs': '🥚 Hitta {n} påskägg vid de gröna backarna',
+    '🎅 Look up! Santa is flying over the resort!': '🎅 Titta upp! Tomten flyger över skidorten!', '🧹 Look up! The Easter witches are flying to Blåkulla!': '🧹 Titta upp! Påskkärringarna flyger till Blåkulla!',
+    '🎅 Ho ho ho! Santa dropped you a present!': '🎅 Ho ho ho! Tomten släppte ner ett paket till dig!', '🧹 The Easter witches dropped you some sweets!': '🧹 Påskkärringarna släppte ner lite godis till dig!',
+    '🎆 Happy New Year!': '🎆 Gott nytt år!',
+    '🕯️ Lucia comes down the {run}! Watch from the bottom, or ride up and join.': '🕯️ Lucia kommer nerför {run}! Titta från nedanför, eller åk upp och var med.', '🕯️ Join the Lucia procession': '🕯️ Var med i luciatåget',
+    '🕯️ You carry a candle in the procession!': '🕯️ Du bär ett ljus i luciatåget!', '🕯️ What a beautiful Lucia procession!': '🕯️ Vilket vackert luciatåg!', 'Lucia · {run}': 'Lucia · {run}', '🕯️ In the Lucia procession': '🕯️ Med i luciatåget', '👀 Watching Lucia': '👀 Tittar på luciatåget',
     // the crystal cave
     '💎 You found the crystal cave!': '💎 Du hittade kristallgrottan!', '💎 The crystal cave!': '💎 Kristallgrottan!', '💎 Take the train through the crystal cave': '💎 Åk tåget genom kristallgrottan',
     // the map

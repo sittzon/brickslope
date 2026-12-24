@@ -28,6 +28,11 @@ const WISHES = (() => {
     { id: 'help', tier: 1, kind: 'help', n: 2, text: '🤝 Help {n} skiers who fell' },
     { id: 'gnome', tier: 1, kind: 'gnome', n: 3, text: '🧙 Find {n} gnomes by the Troll Trail' },
     { id: 'cave', tier: 1, kind: 'cave', n: 1, text: '💎 Take the train through the crystal cave' },
+    // (only in that season, and then the first of its tier to be picked)
+    { id: 'gifts', tier: 1, kind: 'season', season: 'xmas', n: 3, text: '🎁 Find {n} presents by the green runs' },
+    { id: 'buns', tier: 1, kind: 'season', season: 'lucia', n: 3, text: '🥐 Find {n} saffron buns by the green runs' },
+    { id: 'medals', tier: 1, kind: 'season', season: 'sport', n: 3, text: '🏅 Find {n} medals by the green runs' },
+    { id: 'eggs', tier: 1, kind: 'season', season: 'easter', n: 3, text: '🥚 Find {n} Easter eggs by the green runs' },
     { id: 'lost', tier: 2, kind: 'lost', n: 1, text: '🧒 Bring a lost child back to their family' },
     { id: 'crew', tier: 2, kind: 'crew', n: 1, text: '👫 Ride a lift with your family or friends' },
     { id: 'school', tier: 2, kind: 'school', n: 1, text: '🎓 Get a ski school diploma' },
@@ -53,8 +58,10 @@ const WISHES = (() => {
   function roll(day) {
     const r = mulberry32(day * 2654435761 + 77), was = new Set(S ? S.list.map((w) => w.id) : []);
     const list = [0, 1, 2].map((tier) => {
-      let c = POOL.filter((w) => w.tier === tier && !was.has(w.id));
-      if (!c.length) c = POOL.filter((w) => w.tier === tier);
+      const all = POOL.filter((w) => w.tier === tier && (!w.season || w.season === SEASONS.id));
+      let c = all.filter((w) => !was.has(w.id));
+      if (c.some((w) => w.season)) c = c.filter((w) => w.season);
+      if (!c.length) c = all;
       const w = c[Math.floor(r() * c.length)], o = { id: w.id, have: 0, keys: [], done: false };
       if (w.one) o.lift = Math.floor(r() * G.lifts.length);
       return o;

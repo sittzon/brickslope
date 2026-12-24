@@ -151,6 +151,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
  <div class="row"><span class="lbl" data-t="Sound">Sound</span><button id="mute" aria-pressed="false" data-t-aria="Sound">🔊</button></div>
  <div class="row"><span class="lbl" data-t="World">World</span><button data-world="isle" aria-pressed="true">🏝️ <span data-t="Island">Island</span></button><button data-world="land" aria-pressed="false">🏔️ <span data-t="Mountains">Mountains</span></button></div>
  <div class="row"><span class="lbl" data-t="Picture">Picture</span><select id="qual" data-t-aria="Picture"><option value="auto" data-t="Auto">Auto</option><option value="low" data-t="Low">Low</option><option value="medium" data-t="Medium">Medium</option><option value="high" data-t="High">High</option></select><span id="fpsN"></span></div>
+ <div class="row"><span class="lbl" data-t="Season">Season</span><select id="season" data-t-aria="Season"><option value="auto" data-t="📅 By the date">📅 By the date</option><option value="xmas" data-t="🎄 Christmas">🎄 Christmas</option><option value="lucia" data-t="🕯️ Lucia">🕯️ Lucia</option><option value="sport" data-t="🏅 Winter break">🏅 Winter break</option><option value="easter" data-t="🐣 Easter">🐣 Easter</option><option value="none" data-t="❄️ Just winter">❄️ Just winter</option></select></div>
  <div id="netBox"><span id="netState" data-t="Playing alone">Playing alone</span><div id="netHelp" hidden><span data-t="Open this on another device on the same network:">Open this on another device on the same network:</span><div id="netAddr"></div></div></div>
  <button id="install" hidden data-t="Install app">Install app</button>
  <div id="build" hidden></div>
@@ -205,6 +206,7 @@ body:not(.fps) #toybar,#nav:not([hidden]),#toolHint:not([hidden]){animation:rise
 <script src="/build.js"></script>
 <script src="/finds.js"></script>
 <script src="/troll.js"></script>
+<script src="/seasons.js"></script>
 <script src="/cave.js"></script>
 <script src="/animals.js"></script>
 <script src="/snow.js"></script>

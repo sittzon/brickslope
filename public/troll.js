@@ -210,6 +210,7 @@ const TROLL = (() => {
     for (let i = 0; i < 9; i++) { const a = -2.2 + i / 8 * 4.4; h.sph([Math.sin(a) * .72, 1.0 + Math.cos(i * 2.4) * .06, -Math.cos(a) * .5 - .08], [.62, .6, .58], i % 2 ? COL.moss : COL.mossD, MAT(.2)); }
     const sw = Math.sin(G.t * 1.3) * .05 + ach * .5; const tr1 = h.sub([.1, 1.25, -.1], rZ(sw)); tr1.cyl([0, .15, 0], [.13, .4, .13], C.wood, MAT(.3)); for (let i = 0; i < 3; i++) { tr1.cone([0, .5 + i * .32, 0], [.9 - i * .24, .52, .9 - i * .24], i % 2 ? C.pine2 : C.pine, MAT(.4)); if (T.snow > .3) tr1.cone([0, .6 + i * .32, 0], [.62 - i * .18, .34, .62 - i * .18], C.white, MAT(.3)); }
     if (T.snow > .15) { const k = T.snow; h.sph([-.4, 1.28, -.05], [.95 * k, .32 * k, .85 * k], C.white, MAT(.2)); for (const sx of [-1, 1]) g.sph([sx * .95, 2.58, 0], [1.0 * k, .32 * k, .95 * k], C.white, MAT(.2)); }
+    SEASONS.troll(tr1, g);
     // the tail over the snow beside it, with its tuft
     const tw = Math.sin(G.t * 1.6) * .2, low = (x, z, r) => { const q = g.at([x, 0, z]); return [x, hAt(q[0], q[2]) - HOME[1] + r, z]; };
     const t0 = [-.8, .5, -.8], t1 = low(-1.8, -.2 + tw, .16), t2 = low(-2.1, .7 + tw, .3);

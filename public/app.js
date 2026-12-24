@@ -208,6 +208,10 @@ class SkiAudio extends AudioCore {
     const c = this._chain(pos, 0.6); if (!c) return;
     for (const [t, a, b] of [[0, 120, 150], [0.35, 155, 105]]) { this._tone(c.out, c.when + t, 0.3, a, b, 0.4, 'sawtooth'); this._tone(c.out, c.when + t, 0.3, a * 2, b * 2, 0.15, 'triangle'); }
   }
+  jingle(pos) {  // Santa's sleigh: little bells in time with the reindeer
+    const c = this._chain(pos, 0.4, 160, 0.3); if (!c) return;
+    for (let i = 0; i < 5; i++) for (const f of [2637, 3520, 4186]) this._tone(c.out, c.when + i * 0.24 + (i % 2) * 0.03, 0.16, f + i * 7, f, 0.09, 'triangle');
+  }
   giggle(pos) {  // a gnome close by, hee hee
     const c = this._chain(pos, 0.3); if (!c) return;
     for (let i = 0; i < 4; i++) this._tone(c.out, c.when + i * 0.11, 0.08, 1250 - i * 60, 1500 - i * 70, 0.3, 'triangle');
@@ -329,7 +333,7 @@ HOOKS.event = (name, pos) => {
   else if (name === 'rotor') audio.rotor(pos);
   else if (name === 'engine') audio.engine(pos);
   else if (name === 'grunt') audio.grunt(pos);
-  else if (name === 'snore' || name === 'sniff' || name === 'sneeze' || name === 'troll' || name === 'giggle' || name === 'crystal') audio[name](pos);
+  else if (name === 'snore' || name === 'sniff' || name === 'sneeze' || name === 'troll' || name === 'giggle' || name === 'crystal' || name === 'jingle') audio[name](pos);
   else if (name === 'morning') audio.dawn();
 };
 

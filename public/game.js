@@ -699,7 +699,7 @@ function figure(p,yaw,o={}){const s=o.scale||1,k=v=>v.map(x=>x*s);const g=new Gr
  if(o.poles&&pose!=='sit'){hands.forEach((hd,i)=>{const sx=i?1:-1;wbeam(hd,g.at(k([sx*.32,o.poleUp||0,-.3+(o.poleFwd||0)])),.035*s,C.dgrey,MAT(.9),'cyl');});}
  return{g,u,hands};}
 // silly hats (TOYS.hat puts them on): on top of whatever the guest already wears
-function hatOn(u,h,k,col){const y=1.0;
+function hatOn(u,h,k,col){const y=1.0;if(typeof SEASONS!=='undefined'&&SEASONS.hat(u,h,k))return;// (the seasons' own)
  if(h==='party'){u.cone(k([0,y+.2,0]),k([.3,.42,.3]),col,MAT(.7,.2));u.cyl(k([0,y+.08,0]),k([.27,.05,.27]),C.white,MAT(.5));u.sph(k([0,y+.44,0]),k([.12,.12,.12]),C.yellow,MAT(.4,.4));}
  else if(h==='crown'){const m=MAT(.95,.7);u.cyl(k([0,y+.02,0]),k([.36,.12,.36]),C.yellow,m);for(let i=0;i<5;i++){const a=i/5*Math.PI*2;u.box(k([Math.sin(a)*.15,y+.14,Math.cos(a)*.15]),k([.08,.14,.08]),C.yellow,m,rY(a));}u.sph(k([0,y+.03,.18]),k([.07,.07,.04]),C.red,MAT(1,1));}
  else if(h==='top'){u.cyl(k([0,y-.02,0]),k([.52,.04,.52]),C.black,MAT(.7));u.cyl(k([0,y+.18,0]),k([.33,.4,.33]),C.black,MAT(.7));u.cyl(k([0,y+.04,0]),k([.34,.07,.34]),C.red,MAT(.6));}
@@ -1826,7 +1826,7 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
  // guests: only those in view, each at the detail its size on screen needs (fieldkit's governor raises Q.figBias
  // when the page's own work is what slows the frame)
  G.selHands=null;swapDrawn();for(const g of G.guests){if(g.state==='inside'||g.state==='buried'||g.state==='carried')continue;// (patrol.js draws a guest on the sled or in the helicopter)
- if(hideSel&&g===G.sel)continue;const A=g.app;
+ if(hideSel&&g===G.sel)continue;const A=SEASONS.dress(g);
   if(!sphereIn(VW.P,[g.pos[0],g.pos[1]+.9,g.pos[2]],1.8))continue;
   const ppm=VW.k/Math.max(1,len(sub(g.pos,cam.pos)))/fb,lod=g.remote||g===G.hover||g===G.sel?0:ppm<5?2:ppm<13?1:0;
   // a headlamp after dark (the player's own and friends' too)
@@ -1866,7 +1866,7 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
   const pitch=P.tilt!=null?P.tilt/KID.tilt:0;
   for(const sx of[-1,1]){const gg=new Grp(add(foot,add(scl(rr,sx*.13),[0,.02,0])),m3mul(rY(g.yaw+P.steer*.06),rX(pitch)));gg.box([0,.015,.9],[.1,.03,2.5],g.app.skiCol,MAT(.95));gg.box([0,.06,2.2],[.1,.03,.16],g.app.skiCol,MAT(.95),rX(-.5));}
   if(P.v>3){const sr=mulberry32(G.t*30|0);for(let i=0;i<Math.min(12,P.v);i++){const s=.03+sr()*.05;W.sph(add(foot,add(scl(f,1.0+sr()*2.0),add(scl(rr,(sr()-.5)*2.4),[0,.05+sr()*.35,0]))),[s,s,s],C.white,MAT(.1,.3),I3,false);}}}
- SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw(cam);ANIMALS.draw(cam);SKISCHOOL.draw(cam);TRASH.draw(cam);SLEDS.draw(cam);SNOWBALLS.draw(cam);LIFTFIX.draw(cam);EVENTS.draw(cam);FINDS.draw(cam);TROLL.draw(cam);CRYSTALS.draw(cam);
+ SNOW.draw(cam);PATROL.draw(cam);MISSIONS.draw();TOYS.draw(cam);ANIMALS.draw(cam);SKISCHOOL.draw(cam);TRASH.draw(cam);SLEDS.draw(cam);SNOWBALLS.draw(cam);LIFTFIX.draw(cam);EVENTS.draw(cam);FINDS.draw(cam);TROLL.draw(cam);CRYSTALS.draw(cam);SEASONS.draw(cam);
  // snowfall around the camera focus. From above, the box of falling snow, its flakes, their speed and the wind all
  // scale with the zoom, so the snow looks the same zoomed in or out (a fixed box had put the same flakes, each
  // bigger on screen, into a smaller view: much more snow zoomed in)
@@ -1927,7 +1927,7 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
   if(K.KeyQ)I.yawGoal-=dt*1.6;if(K.KeyE)I.yawGoal+=dt*1.6;}
  flight(dt);I.yaw=angLerp(I.yaw,I.yawGoal,Math.min(1,dt*6));I.halfH=mix(I.halfH,I.halfGoal,Math.min(1,dt*8));
  I.target[0]=clamp(I.target[0],-40,108);I.target[2]=clamp(I.target[2],-36,100);I.target[1]=mix(I.target[1],hAt(I.target[0],I.target[2]),Math.min(1,dt*4));
- if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);FINDS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);WISHES.update(dt);EVENTS.update(dt);FINDS.update(dt);TROLL.update(dt);CRYSTALS.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
+ if(HOOKS.frame)HOOKS.frame(dt);simulate(dt);if(G.sel&&G.sel.ctrl&&G.sel.state==='player'){updatePlayer(G.sel,dt);TOYS.player(G.sel,dt);ANIMALS.player(G.sel);FINDS.player(G.sel);}else G.pl.jy=0;MISSIONS.update(dt);TOYS.update(dt);ANIMALS.update(dt);SNOW.update(dt);PATROL.update(dt);SKISCHOOL.update(dt);TRASH.update(dt);SLEDS.update(dt);SNOWBALLS.update(dt);LIFTFIX.update(dt);GROUPS.update(dt);WISHES.update(dt);EVENTS.update(dt);FINDS.update(dt);TROLL.update(dt);CRYSTALS.update(dt);SEASONS.update(dt);DRIVE.update(dt);settle(dt);updateEye(dt);G.vk=clamp(G.vk+(G.view==='third'?dt:-dt)/0.7,0,1);if(G.sel)updateChase(G.sel,dt);
  G.snowK=mix(G.snowK,G.lookName==='snow'?1:0,Math.min(1,dt*1.2));lerpLook(G.look,dayLook(G.clock,G.snowK),Math.min(1,dt*3));
  // render size: the device's pixel budget (fieldkit/gfx/device.js, through app.js) times the quality's scale
  const cv=$('c'),dpr=Math.min(window.devicePixelRatio||1,2),cw=Math.max(2,Math.round(innerWidth*dpr)),chh=Math.max(2,Math.round(innerHeight*dpr));
@@ -1976,7 +1976,7 @@ function initInput(){const cv=$('c');const ptrs=new Map();let down=null,pinch=nu
  const up=e=>{if(!ptrs.delete(e.pointerId))return;pinchStart();G.pl.dragging=ptrs.size>0&&(G.mode==='fps'||G.mode==='drive');
   if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0&&TOYS.tool){TOYS.tap(e.clientX,e.clientY);$('card').hidden=true;}
   else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='fps'&&down.btn===0)SNOWBALLS.throwAt(e.clientX,e.clientY);// (a tap while riding: a snowball)
-  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g){$('card').hidden=true;if(TOYS.tap(e.clientX,e.clientY)||FINDS.tap(e.clientX,e.clientY)||TROLL.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY)||SNOW.tap(e.clientX,e.clientY)||PATROL.tap(e.clientX,e.clientY)||SKISCHOOL.tap(e.clientX,e.clientY)||TRASH.tap(e.clientX,e.clientY)||SLEDS.tap(e.clientX,e.clientY)||LIFTFIX.tap(e.clientX,e.clientY)||trainTap(e.clientX,e.clientY)){down=null;return;}}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
+  else if(down&&down.moved<8&&ptrs.size===0&&G.mode==='iso'&&down.btn===0){const g=pickGuest(e.clientX,e.clientY);if(!g){$('card').hidden=true;if(TOYS.tap(e.clientX,e.clientY)||SEASONS.tap(e.clientX,e.clientY)||FINDS.tap(e.clientX,e.clientY)||TROLL.tap(e.clientX,e.clientY)||ANIMALS.tap(e.clientX,e.clientY)||SNOW.tap(e.clientX,e.clientY)||PATROL.tap(e.clientX,e.clientY)||SKISCHOOL.tap(e.clientX,e.clientY)||TRASH.tap(e.clientX,e.clientY)||SLEDS.tap(e.clientX,e.clientY)||LIFTFIX.tap(e.clientX,e.clientY)||trainTap(e.clientX,e.clientY)){down=null;return;}}const now=performance.now();if(g&&G.lastTap&&G.lastTap.g===g&&now-G.lastTap.t<400){enter(g);}else if(g)showCard(g,e.clientX,e.clientY);else $('card').hidden=true;G.lastTap={g,t:now};}if(ptrs.size===0)down=null;};
  addEventListener('pointerup',up);addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();if(G.mode==='iso'){G.iso.fly=null;}if(G.mode==='iso')G.iso.halfGoal=clamp(G.iso.halfGoal*Math.exp(e.deltaY*0.0012),4,62);},{passive:false});
  addEventListener('keydown',e=>{G.keys[e.code]=true;if(e.code==='KeyM')MAP.toggle();if(e.code==='Escape'){if(MAP.isOpen())MAP.toggle(false);else if(G.mode==='fps'||G.mode==='enter')leave();else if(!$('shop').hidden)BUILD.open(false);else if(TOYS.tool)TOYS.setTool(null);else $('card').hidden=true;}
