@@ -19,7 +19,6 @@ const SLEDS = (() => {
   const COLS = [hex('#EF4444'), hex('#F97316'), hex('#3B82F6'), hex('#22C55E')];
   const slots = [null, null, null, null];
   let recruitT = 8;
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const at = (x, z) => [x, hAt(x, z), z];
   const okHere = () => G.world !== 'isle' || isleIn(RACK[0], RACK[1], 2);
 

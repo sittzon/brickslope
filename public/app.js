@@ -305,40 +305,24 @@ const setMute = (m) => { muted = m; audio.setVolume(m ? 0 : 0.8); mute.textConte
 setMute(muted);
 mute.onclick = () => setMute(!muted);
 
+// a game event's sound (SkiAudio's methods above; stars, digging and music need a little more, below)
+const SOUND = {
+  boing: 'boing', jump: 'whee', land: 'land', place: 'plop', wave: 'hello', launch: 'whistle', burst: 'bang',
+  yay: 'yay', help: 'chime', mission: 'chime', catch: 'chime', crash: 'thud', whoosh: 'whoosh', splat: 'splat',
+  queue: 'clack', top: 'clack', avalanche: 'rumble', charge: 'boom', newmission: 'ping', night: 'hoot',
+  chirp: 'chirp', honk: 'honk', train: 'toot', bark: 'bark', rotor: 'rotor', engine: 'engine', grunt: 'grunt',
+  snore: 'snore', sniff: 'sniff', sneeze: 'sneeze', troll: 'troll', giggle: 'giggle', crystal: 'crystal',
+  jingle: 'jingle', penguin: 'penguin', morning: 'dawn',
+};
 HOOKS.event = (name, pos) => {
   if (name === 'stars') {
     const n = starBase + G.stars;
     try { localStorage.setItem(STARS_KEY, String(n)); } catch { /* no storage */ }
     showStars(left(n));
   } else if (name === 'star') audio.star(TOYS.streak);
-  else if (name === 'boing') audio.boing(pos);
-  else if (name === 'jump') audio.whee(pos);
-  else if (name === 'land') audio.land(pos);
-  else if (name === 'place') audio.plop(pos);
-  else if (name === 'wave') audio.hello(pos);
-  else if (name === 'launch') audio.whistle(pos);
-  else if (name === 'burst') audio.bang(pos);
-  else if (name === 'yay') audio.yay();
-  else if (name === 'help' || name === 'mission' || name === 'catch') audio.chime(pos);
-  else if (name === 'crash') audio.thud(pos);
-  else if (name === 'whoosh') audio.whoosh(pos);
-  else if (name === 'splat') audio.splat(pos);
-  else if (name === 'queue' || name === 'top') audio.clack(pos);
-  else if (name === 'avalanche') audio.rumble(pos);
-  else if (name === 'charge') audio.boom(pos);
   else if (name === 'dig') { audio.dig(pos); audio.chime(pos); }
-  else if (name === 'newmission') audio.ping();
-  else if (name === 'night') audio.hoot();
-  else if (name === 'chirp') audio.chirp(pos);
-  else if (name === 'honk') audio.honk(pos);
-  else if (name === 'train') audio.toot(pos);
-  else if (name === 'bark') audio.bark(pos);
   else if (name === 'music') audio.music(pos, pos && pos.bar);
-  else if (name === 'rotor') audio.rotor(pos);
-  else if (name === 'engine') audio.engine(pos);
-  else if (name === 'grunt') audio.grunt(pos);
-  else if (name === 'snore' || name === 'sniff' || name === 'sneeze' || name === 'troll' || name === 'giggle' || name === 'crystal' || name === 'jingle' || name === 'penguin') audio[name](pos);
-  else if (name === 'morning') audio.dawn();
+  else if (SOUND[name]) audio[SOUND[name]](pos);
 };
 
 // ---------- gamepad (fieldkit InputDevices; mouse, touch and keys stay with game.js) ----------
@@ -422,7 +406,7 @@ HOOKS.after = (interval, work, sim, draw) => { perf(interval, work, sim, draw); 
 // work: this device's own time on a frame (sim: the game, draw: handing it to the GPU); a frame much longer than its
 // work waited on the GPU (or the governor paced it)
 const P = { n: 0, first: [], t: 0, frames: 0, work: 0, sim: 0, draw: 0, slow: 0, worst: 0 };
-// the GPU's time for a frame, measured every 60th one (game.js): the median since the last report
+// the GPU's time for a frame, measured every 300th one (game.js): the median since the last report
 function gpuNote() {
   const a = (G.gpuMs || []).sort((x, y) => x - y), w = (G.gpuWait || []).sort((x, y) => x - y); G.gpuMs = []; G.gpuWait = [];
   return a.length ? ` · gpu ${a[a.length >> 1].toFixed(1)} ms (wait ${w[w.length >> 1].toFixed(1)})` : '';

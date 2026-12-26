@@ -25,7 +25,6 @@ const SEASONS = (() => {
     flame: hex('#FFD27A'), snow: hex('#EEF5FB'), birch: hex('#7A5A44'), deer: hex('#9A6B43'), santa: hex('#D3262C'), gown: hex('#FAFAF7'), wood: hex('#8A5A34'), night: hex('#2B2A4C'),
   };
   const BULBS = [C.red, X.gold, C.green, C.azure, X.pink], FEATHER = [C.yellow, X.pink, X.lime, X.purple, C.orange];
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
   // ---------- which season ----------
   // Easter Sunday of a year (the Gregorian computus)

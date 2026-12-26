@@ -19,7 +19,6 @@ const SKISCHOOL = (() => {
   const SKI = [START, [36.8, 56.6], [40.4, 58.3], [36.8, 60.0], [40.4, 61.7], END];
   const HERE = [38.6, 64.4];                 // where the class waits; the teacher stands facing it
   const SPEED = { walk: 1.4, carpet: 1.1, ski: 1.8 };
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const fwd = (y) => [Math.sin(y), 0, Math.cos(y)];
 
   // the loop as segments, each a polyline of [x, z] with a kind

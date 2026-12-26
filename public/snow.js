@@ -60,16 +60,15 @@ const SNOW = (() => {
     let best = null, bs = -1e9;
     for (const P of G.paths) {
       if (P.off || !P.gs || claimed(P, c) || (ropedOnly && !roped(P))) continue;
-      const a = P.cc[0].p, b = P.cc[P.cc.length - 1].p, near = Math.min(flatD(c.p, a), flatD(c.p, b));
+      const a = P.cc[0].p, b = P.cc[P.cc.length - 1].p, near = Math.min(flat(c.p, a), flat(c.p, b));
       const s = (1 - P.gMean) + P.pMean * 0.8 - near / 300 + rnd() * 0.05 + (roped(P) ? 0.5 : 0);
       if (s > bs) { bs = s; best = P; }
     }
     if (!best || bs < -0.1) return false;   // (everything is fresh)
-    const a = best.cc[0].p, b = best.cc[best.cc.length - 1].p, fromTop = flatD(c.p, a) <= flatD(c.p, b);
+    const a = best.cc[0].p, b = best.cc[best.cc.length - 1].p, fromTop = flat(c.p, a) <= flat(c.p, b);
     c.P = best; c.dir = fromTop ? 1 : -1; c.d = fromTop ? 0 : best.len; c.to = fromTop ? a : b; c.mode = 'drive';
     return true;
   }
-  const flatD = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   // on the snow, nose and tail on the ground (the tracks follow the slope)
   function place(c, x, z) {
     const f = [Math.sin(c.yaw), Math.cos(c.yaw)], hf = hAt(x + f[0] * 1.6, z + f[1] * 1.6), hb = hAt(x - f[0] * 1.6, z - f[1] * 1.6);
@@ -106,7 +105,7 @@ const SNOW = (() => {
     place(c, a.p[0], a.p[1]);
     const i = cellOf(P, c.d - c.dir * 2);
     P.gs[i] = 1; P.pw[i] = 0;
-    if ((sprayT -= dt) <= 0 && TOYS.puff && flatD(c.p, G.iso.target) < 40) { sprayT = 0.2; const f = [Math.sin(c.yaw), 0, Math.cos(c.yaw)]; TOYS.puff(add(c.p, add(scl(f, -2.7), [0, .1, 0])), 3, 0.5, 1.2); }
+    if ((sprayT -= dt) <= 0 && TOYS.puff && flat(c.p, G.iso.target) < 40) { sprayT = 0.2; const f = [Math.sin(c.yaw), 0, Math.cos(c.yaw)]; TOYS.puff(add(c.p, add(scl(f, -2.7), [0, .1, 0])), 3, 0.5, 1.2); }
     if (c.d < 0 || c.d > P.len) {
       P.gMean = mean(P.gs); P.pMean = mean(P.pw);
       if (c.called) { c.called = false; c.mode = 'home'; c.P = null; }
@@ -174,7 +173,7 @@ const SNOW = (() => {
     if (!c || c.mode === 'player') return;
     if (!st) { if (c.mode === 'remote') { c.by = null; c.mode = 'home'; } return; }
     if (c.mode !== 'remote') { c.mode = 'remote'; c.P = null; c.called = false; c.gd = 0; }
-    c.gd = (c.gd || 0) + flatD(st.p, c.p);
+    c.gd = (c.gd || 0) + flat(st.p, c.p);
     c.p = st.p; c.yaw = st.yaw; c.pitch = st.a; c.by = who;
     if (c.gd > 0.8) { c.gd = 0; groomUnder(c); }
   }
@@ -192,7 +191,7 @@ const SNOW = (() => {
     let best = null, bs = -1e9;
     for (const P of G.paths) { if (P.off || !P.gs) continue; const s = (1 - P.gMean) + P.pMean * 0.8; if (s > bs) { bs = s; best = P; } }
     if (!best || bs < 0.05) return null;
-    let q = best.cc[0]; for (const cc of best.cc) if (flatD(cc.p, c.p) < flatD(q.p, c.p)) q = cc;
+    let q = best.cc[0]; for (const cc of best.cc) if (flat(cc.p, c.p) < flat(q.p, c.p)) q = cc;
     return { P: best, p: q.p };
   }
   function catVeh(c) {

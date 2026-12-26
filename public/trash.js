@@ -18,7 +18,6 @@ const TRASH = (() => {
   const OLD = 75, MAX = 12, CARRY = 5;
   const COL = { can: hex('#E11D48'), cup: hex('#F8FAFC'), lid: hex('#7C4A2D'), wrap: hex('#FACC15'), wrap2: hex('#A855F7'), banana: hex('#FDE047'), bottle: hex('#16A34A'),
     bin: hex('#15803D'), binD: hex('#14532D'), suit: hex('#2F855A'), suitD: hex('#1E5B3D'), hat: hex('#F97316'), bag: hex('#1F2937') };
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const items = [], flying = [];
   let bins = null, carry = [], tick = 0, J = null, told = false;
 

@@ -44,7 +44,6 @@ const TOYS = (() => {
   };
   const rnd = Math.random;
   const fwdOf = (yaw) => [Math.sin(yaw), 0, Math.cos(yaw)];
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   // a toy that goes melts down over half a second (t.melt counts down)
   const sizeOf = (t) => popIn(t.age) * (t.melt != null ? smooth(0, 0.5, t.melt) : 1);
   const melting = [];
@@ -851,34 +850,19 @@ const TOYS = (() => {
     b.cyl([0, 0, 0], S([.95, 1.3, .95]), C.yellow, MAT(.8)); b.cyl(S([0, .66, 0]), S([.8, .04, .8]), C.dgrey, MAT(.8));
     b.sub(S([0, .2, 0]), rY(G.t * 25)).box([0, 0, 0], S([.7, .04, .12]), C.dgrey, MAT(.8), I3, false);
   }
+  const DRAW = {
+    bonfire: drawBonfire, speaker: drawSpeaker, rope: drawRope, cannon: drawCannon, snowman: drawSnowman,
+    ramp: drawRamp, cocoa: drawCocoa, hotdog: drawHotdog, igloo: drawIgloo, rink: drawRink, arch: drawArch,
+    xmas: drawXmas, castle: drawCastle, waffle: drawWaffle, sauna: drawSauna, carousel: drawCarousel,
+    wheel: drawWheel, lantern: drawLantern, slide: drawSlide, stage: drawStage, tower: drawTower,
+    balloon: drawBalloon, fireworks: drawLauncher,
+  };
   function draw(cam) {
     // (only what is in view: the stars line every run, and the toys can be anywhere)
     const VW = cam ? viewOf(cam) : null, inView = (p, r) => !VW || sphereIn(VW.P, p, r), ppm = (p) => VW ? VW.k / Math.max(1, len(sub(p, cam.pos))) : 99;
     for (const t of [...T.items, ...melting]) {
       if (t.hide || (t.kind !== 'fireworks' && !inView(add(t.p, [0, 2, 0]), t.big || BIG.has(t.kind) ? 7 : 4))) continue;
-      if (t.kind === 'bonfire') drawBonfire(t);
-      else if (t.kind === 'speaker') drawSpeaker(t);
-      else if (t.kind === 'rope') drawRope(t);
-      else if (t.kind === 'cannon') drawCannon(t);
-      else if (t.kind === 'snowman') drawSnowman(t);
-      else if (t.kind === 'ramp') drawRamp(t);
-      else if (t.kind === 'cocoa') drawCocoa(t);
-      else if (t.kind === 'hotdog') drawHotdog(t);
-      else if (t.kind === 'igloo') drawIgloo(t);
-      else if (t.kind === 'rink') drawRink(t);
-      else if (t.kind === 'arch') drawArch(t);
-      else if (t.kind === 'xmas') drawXmas(t);
-      else if (t.kind === 'castle') drawCastle(t);
-      else if (t.kind === 'waffle') drawWaffle(t);
-      else if (t.kind === 'sauna') drawSauna(t);
-      else if (t.kind === 'carousel') drawCarousel(t);
-      else if (t.kind === 'wheel') drawWheel(t);
-      else if (t.kind === 'lantern') drawLantern(t);
-      else if (t.kind === 'slide') drawSlide(t);
-      else if (t.kind === 'stage') drawStage(t);
-      else if (t.kind === 'tower') drawTower(t);
-      else if (t.kind === 'balloon') drawBalloon(t);
-      else if (t.kind === 'fireworks') drawLauncher(t);
+      const d = DRAW[t.kind]; if (d) d(t);
     }
     // stars: only the near ones while riding
     const near = G.mode === 'fps' && G.sel ? G.sel.pos : null;

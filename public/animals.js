@@ -29,7 +29,6 @@ const ANIMALS = (() => {
     tit: hex('#F5C518'), titB: hex('#1F5FBF'), titW: hex('#F4F4F4'),
     owl: hex('#8B6A4A'), owlF: hex('#D8C1A0'), eye: hex('#FFD34D'),
   };
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const fwd = (y) => [Math.sin(y), 0, Math.cos(y)];
   const A = [], flocks = [];
   let found = new Set(), spots = [], ready = false, reactT = 0, owl = null, world = null;

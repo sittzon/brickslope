@@ -23,7 +23,6 @@ const GROUPS = (() => {
   const HOLD = 45;                          // and at the top for the next chairs
   const groups = [];
   let nextLost = 0;
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const away = (m) => m.ctrl || m.remote || m.hiding || m.id >= G.crowd;   // not the AI's to move
   const names = (l) => l.map((m) => m.name).join(', ');
 

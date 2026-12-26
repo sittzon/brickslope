@@ -18,7 +18,6 @@ const EVENTS = (() => {
   const TORCH = { kind: 'torch', pi: 0, at: 455, go: 474, end: 535, icon: '🔥' };
   const PLAN = [RACE, TORCH];
   const RACERS = 4, GAP = 10, WATCH = 9, TORCHES = 11, TSPACE = 2.6, TV = 2.3;
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const free = (g) => !g.ctrl && !g.remote && !g.hiding && !g.grp && g.id < G.crowd;
   let E = null;          // the event on now: { def, P, g: [racers or torches], w: [watchers], ... }
   let forced = null;     // EVENTS.start(): an event now, on a clock of its own

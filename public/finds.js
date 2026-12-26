@@ -9,7 +9,6 @@
 'use strict';
 const FINDS = (() => {
   const SETS = [];
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   let lastS = null, world = null;
 
   // spec: { id, n: how many a day, on(): whether there are any now, spots(): [[x, z, yaw]] to choose from,

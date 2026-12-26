@@ -22,7 +22,6 @@ const SKYISLE = (() => {
     fish: hex('#6FB7E9'), basket: hex('#B98145'), cheek: hex('#FF9DB0'),
   };
   const AUR = [['#4DFFB0', '#1FAE86', '#233C8C'], ['#46E6E0', '#2079B8', '#2B2F8A'], ['#C08BFF', '#6A43C8', '#2E2780']].map((l) => l.map(hex));   // (each curtain from its hem up)
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const at = (x, z, y = 0) => [x, hAt(x, z) + y, z];
   let seen = {}; try { seen = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* no storage */ }
   const first = (k) => { if (seen[k]) return false; seen[k] = 1; try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch { /* no storage */ } return true; };

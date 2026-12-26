@@ -21,7 +21,6 @@ const TROLL = (() => {
     hair: hex('#3F3A2E'), beard: hex('#EDEDE8'), gskin: hex('#F0C9A4'), stem: hex('#F3E9D8'), cap: hex('#D3262C'), ember: hex('#FF7A1A'),
   };
   const HATS = [C.red, C.green, C.blue, C.yellow, hex('#A855F7')];
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   let seen = false; try { seen = localStorage.getItem(KEY) === '1'; } catch { /* no storage */ }
   // mode: sleep, wake (opening its eyes, t from 0), sneeze, awake, clap
   const T = { mode: 'sleep', t: 0, up: 0, snow: 1, wave: 0, breath: 0, snoreT: 0, starDay: -1, starT: -1e9, reactT: 0 };

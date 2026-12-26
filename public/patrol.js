@@ -20,7 +20,6 @@ const PATROL = (() => {
   const HUT = [48.2, 58.5], PAD = [77, 88];
   const DOG = 'Rex';
   const COL = { pants: hex('#1F2937'), helmet: hex('#F4F4F4'), glove: hex('#20242B'), goggle: hex('#F59E0B'), sled: hex('#F97316'), heli: hex('#D3262C'), dog: hex('#8B5A2B'), dogD: hex('#3B2A1A'), vest: hex('#F97316') };
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const at = (x, z) => [x, hAt(x, z), z];
   const fwd = (y) => [Math.sin(y), 0, Math.cos(y)];
   const crew = [], tow = new Map();   // (who is on whose sled)

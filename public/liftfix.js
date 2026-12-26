@@ -15,7 +15,6 @@ const LIFTFIX = (() => {
   const P = 240, CHANCE = 0.6;              // one chance in each 4 minutes of the clock
   const plans = new Map(), prefix = [];
   const ORANGE = hex('#F97316'), HAT = hex('#FACC15'), BOX = hex('#DC2626');
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 
   // the breakdown in period k of the clock (or none): which lift, which tower, and the mechanic's timetable
   function plan(k) {
