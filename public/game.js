@@ -94,17 +94,19 @@ function orient(m){const{P,N,I}=m;for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=
  const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];
  const d=(uy*vz-uz*vy)*(N[a]+N[b]+N[c])+(uz*vx-ux*vz)*(N[a+1]+N[b+1]+N[c+1])+(ux*vy-uy*vx)*(N[a+2]+N[b+2]+N[c+2]);
  if(d<0){const t=I[i+1];I[i+1]=I[i+2];I[i+2]=t;}}return m;}
-function meshBox(){const P=[],N=[],I=[];const F=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,1]],[[0,1,0],[1,0,0],[0,0,1]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[1,0,0],[0,1,0]]];
+// (its three positive sides first: the cheapest level draws only those, each turned to the camera's side, VS_LITE)
+function meshBox(){const P=[],N=[],I=[];const F=[[[1,0,0],[0,1,0],[0,0,1]],[[0,1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[-1,0,0],[0,1,0],[0,0,1]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,-1],[1,0,0],[0,1,0]]];
  for(const[n,u,v]of F){const b=P.length/3;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(n[0]*.5+u[0]*a*.5+v[0]*c*.5,n[1]*.5+u[1]*a*.5+v[1]*c*.5,n[2]*.5+u[2]*a*.5+v[2]*c*.5);N.push(...n);}I.push(b,b+1,b+2,b,b+2,b+3);}return orient({P,N,I});}
-function meshCyl(S=14,cone=false){const P=[],N=[],I=[];
- for(let i=0;i<=S;i++){const a=i/S*Math.PI*2,c=Math.cos(a),s=Math.sin(a);const nn=cone?norm([c,0.5,s]):[c,0,s];
+// (as few corners as the shape allows: no seam, caps without a middle, no triangles of no size at a tip or a pole;
+// caps: which ends are closed - a stud's foot is never seen)
+function meshCyl(S=14,cone=false,caps=cone?[-1]:[1,-1]){const P=[],N=[],I=[];
+ for(let i=0;i<S;i++){const a=i/S*Math.PI*2,c=Math.cos(a),s=Math.sin(a);const nn=cone?norm([c,0.5,s]):[c,0,s];
   P.push(c*.5,-.5,s*.5);N.push(...nn);P.push(cone?0:c*.5,.5,cone?0:s*.5);N.push(...nn);}
- for(let i=0;i<S;i++){const a=i*2;I.push(a,a+1,a+3,a,a+3,a+2);}
- const caps=cone?[-1]:[1,-1];
- for(const y of caps){const b=P.length/3;P.push(0,y*.5,0);N.push(0,y,0);for(let i=0;i<=S;i++){const a=i/S*Math.PI*2;P.push(Math.cos(a)*.5,y*.5,Math.sin(a)*.5);N.push(0,y,0);}for(let i=0;i<S;i++)I.push(b,b+1+i,b+2+i);}
+ for(let i=0;i<S;i++){const a=i*2,b=(i+1)%S*2;if(!cone)I.push(a,a+1,b+1);I.push(a,b+1,b);}
+ for(const y of caps){const b=P.length/3;for(let i=0;i<S;i++){const a=i/S*Math.PI*2;P.push(Math.cos(a)*.5,y*.5,Math.sin(a)*.5);N.push(0,y,0);}for(let i=1;i<S-1;i++)I.push(b,b+i,b+i+1);}
  return orient({P,N,I});}
-function meshSph(A=16,B=10){const P=[],N=[],I=[];for(let j=0;j<=B;j++){const t=j/B*Math.PI;for(let i=0;i<=A;i++){const p=i/A*Math.PI*2;const n=[Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)];P.push(...scl(n,.5));N.push(...n);}}
- for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=j*(A+1)+i,b=a+A+1;I.push(a,b,a+1,a+1,b,b+1);}return orient({P,N,I});}
+function meshSph(A=16,B=10){const P=[],N=[],I=[];for(let j=0;j<=B;j++){const t=j/B*Math.PI;for(let i=0;i<A;i++){const p=i/A*Math.PI*2;const n=[Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)];P.push(...scl(n,.5));N.push(...n);}}
+ for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=j*A+i,a1=j*A+(i+1)%A,b=a+A,b1=a1+A;if(j>0)I.push(a,b,a1);if(j<B-1)I.push(a1,b,b1);}return orient({P,N,I});}
 
 // ---------- shaders ----------
 // DIRECT: straight to the screen (the cheapest levels: no bloom, blur or ambient occlusion to do after), so the
@@ -144,22 +146,26 @@ gl_Position=uVP*vec4(w,1);}`;
 // LITE: the cheapest level (straight to the screen, no shadows, no lamps): the light worked out at each corner and
 // only the colour handed on. An old iPad's tile GPU writes every corner's outputs to memory and reads them back,
 // so ten highp vec3 a corner (FS_SCENE's) cost it more than all its pixels; this is one mediump vec3. (No rounded
-// box edges, glitter or sharp highlights: at that size they don't show.)
+// box edges, glitter or sharp highlights: at that size they don't show.) And of a box only three sides are drawn, half
+// its corners: no more can face the camera, so each of the three is turned (half a turn, about an axis in the side's
+// own plane, so it still winds the right way) to whichever of its two places the camera is on the side of.
 const VS_LITE=`#version 300 es
 precision highp float;
 layout(location=0) in vec3 aPos;layout(location=1) in vec3 aNor;
 layout(location=2) in vec3 iPos;layout(location=3) in vec3 iSize;layout(location=4) in vec3 iR0;layout(location=5) in vec3 iR1;layout(location=6) in vec3 iR2;layout(location=7) in vec3 iCol;layout(location=8) in vec3 iMat;
-uniform mat4 uVP;uniform vec3 uCamPos,uCamDir;uniform int uOrtho;uniform float uAmb,uFog,uGlow,uFogStart,uGlowBase;uniform vec3 uFogCol;
+uniform mat4 uVP;uniform vec3 uCamPos,uCamDir;uniform int uOrtho,uBox;uniform float uAmb,uFog,uGlow,uFogStart,uGlowBase;uniform vec3 uFogCol;
 ${SKYFN}
 out mediump vec3 vCol;
-void main(){mat3 R=mat3(iR0,iR1,iR2);vec3 w=iPos+R*(aPos*iSize);gl_Position=uVP*vec4(w,1);
- vec3 N=normalize(R*(aNor/iSize));
+void main(){mat3 R=mat3(iR0,iR1,iR2);vec3 lp=aPos,ln=aNor;
+ if(uBox==1&&dot(R*ln,uOrtho==1?-uCamDir:uCamPos-iPos)<0.){lp*=1.-2.*(ln+ln.yzx);ln=-ln;}
+ vec3 w=iPos+R*(lp*iSize);gl_Position=uVP*vec4(w,1);
+ vec3 N=normalize(R*(ln/iSize));
  vec3 alb=pow(iCol,vec3(2.2));float gloss=iMat.x,emit=iMat.y;int sp=int(iMat.z+0.5);
  vec3 V=uOrtho==1?-uCamDir:normalize(uCamPos-w);
  if(sp==1||sp==2)alb*=0.965+0.035*hash3(floor(iPos*5.));
  float ndl=max(dot(N,uSun),0.);vec3 hemi=mix(uGround,uSkyTop,N.y*.5+.5);float wrap=max((dot(N,uSun)+0.25)/1.25,0.);
  vec3 col=alb*hemi*uAmb+alb*uSunCol*mix(ndl,wrap,0.25);
- vec3 H=normalize(uSun+V);float pw=min(mix(8.,520.,gloss*gloss),48.);float F=0.04+0.96*pow(1.-max(dot(N,V),0.),5.);
+ vec3 H=normalize(uSun+V);float pw=min(mix(8.,520.,gloss*gloss),48.);float f1=1.-max(dot(N,V),0.),f2=f1*f1,F=0.04+0.96*f2*f2*f1;
  col+=uSunCol*pow(max(dot(N,H),0.),pw)*(pw+8.)/40.*ndl*gloss*0.55;
  vec3 Rf=reflect(-V,N);col+=sky(Rf)*F*gloss*0.85;
  if(sp==3)col=mix(col,sky(Rf)*1.05,0.55);
@@ -908,7 +914,7 @@ class RT{
    const u={};const n=gl.getProgramParameter(q,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(q,i);u[a.name.replace('[0]','')]=gl.getUniformLocation(q,a.name);}
    vars.set(k,{p:q,u});return vars.get(k);};
   // three levels of detail for the round shapes (a box is a box): near, middle distance, far
-  const M={box:[meshBox()],cyl:[meshCyl(12),meshCyl(7),meshCyl(5)],cone:[meshCyl(10,true),meshCyl(6,true),meshCyl(4,true)],sph:[meshSph(12,8),meshSph(7,5),meshSph(5,3)],stud:[meshCyl(8),meshCyl(6),meshCyl(4)]};this.M={};
+  const M={box:[meshBox()],cyl:[meshCyl(12),meshCyl(7),meshCyl(5)],cone:[meshCyl(10,true),meshCyl(6,true),meshCyl(4,true)],sph:[meshSph(12,8),meshSph(7,5),meshSph(5,3)],stud:[8,6,4].map(n=>meshCyl(n,false,[1]))};this.M={};
   for(const t of TYPES)this.M[t]=M[t].map(m=>{const bp=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bp);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.P),gl.STATIC_DRAW);
    const bn=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bn);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.N),gl.STATIC_DRAW);
    const be=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,be);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(m.I),gl.STATIC_DRAW);return{bp,bn,be,count:m.I.length};});
@@ -927,12 +933,14 @@ class RT{
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.be);gl.bindVertexArray(null);return{vao,bi,count:m.count,box:t==='box'?1:0,inst:data?data.length/21:0};}
  // The static scene in 32 m squares: each gets its own instance buffers and bounds, so a frame draws only the squares
  // in view (and, for the shadow map, the ones in the light's box), each at the detail its size on screen calls for.
+ // The studs have squares of their own, of 16 m: they are left out by the square, and one near the camera had brought
+ // thousands of far ones along (riding on an old iPad, more corners than everything else together).
  // trees: the store's tree list, for squares of trees (CH 16) that draw as flat pictures when far
  setStatic(store,mesh,tag=null,trees=null,CH=32){const gl=this.gl,cells=new Map();
-  for(const g of['cast','nocast'])for(const t of TYPES){const L=store[g][t],d=L.f;for(let o=0;o<L.length;o+=21){const key=Math.floor(d[o]/CH)+','+Math.floor(d[o+2]/CH);
-   let c=cells.get(key);if(!c){c={lists:{},min:[1e9,1e9,1e9],max:[-1e9,-1e9,-1e9]};cells.set(key,c);}(c.lists[g+'|'+t]||(c.lists[g+'|'+t]=[])).push(o);
+  for(const g of['cast','nocast'])for(const t of TYPES){const L=store[g][t],d=L.f;for(let o=0;o<L.length;o+=21){const Z=t==='stud'?16:CH,key=(t==='stud'?'s':'')+Math.floor(d[o]/Z)+','+Math.floor(d[o+2]/Z);
+   let c=cells.get(key);if(!c){c={lists:{},stud:t==='stud',min:[1e9,1e9,1e9],max:[-1e9,-1e9,-1e9]};cells.set(key,c);}(c.lists[g+'|'+t]||(c.lists[g+'|'+t]=[])).push(o);
    const r=0.5*Math.hypot(d[o+3],d[o+4],d[o+5]);for(let i=0;i<3;i++){c.min[i]=Math.min(c.min[i],d[o+i]-r);c.max[i]=Math.max(c.max[i],d[o+i]+r);}}}
-  for(const c of cells.values()){const ch={c:scl(add(c.min,c.max),.5),r:len(sub(c.max,c.min))/2,lod:0,items:[],tag};
+  for(const c of cells.values()){const ch={c:scl(add(c.min,c.max),.5),r:len(sub(c.max,c.min))/2,lod:0,items:[],tag,stud:c.stud};
    // pieces largest first, so a frame can draw only the leading ones big enough to see (sz: each one's largest side)
    for(const key in c.lists){const[g,t]=key.split('|'),src=store[g][t].f,big=o=>Math.max(Math.abs(src[o+3]),Math.abs(src[o+4]),Math.abs(src[o+5]));
     const idx=c.lists[key].sort((a,b)=>big(b)-big(a)),f=new Float32Array(idx.length*21),sz=new Float32Array(idx.length);idx.forEach((o,i)=>{sz[i]=big(o);for(let j=0;j<21;j++)f[i*21+j]=src[o+j];});
@@ -944,12 +952,16 @@ class RT{
   // draws only the tiles in view, the runs of neighbours together
   if(mesh&&mesh.length){const TS=24,tiles=new Map();
    for(let i=0;i<mesh.length;i+=36){const k=Math.floor((mesh[i+2]+mesh[i+14]+mesh[i+26])/3/TS)*4096+Math.floor((mesh[i]+mesh[i+12]+mesh[i+24])/3/TS);let t=tiles.get(k);if(!t)tiles.set(k,t=[]);t.push(i);}
-   const out=new Float32Array(mesh.length),parts=[];let n=0;
-   for(const k of[...tiles.keys()].sort((a,b)=>a-b)){const first=n/12,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
-    for(const i of tiles.get(k)){for(let j=0;j<36;j++)out[n+j]=mesh[i+j];for(let v=0;v<36;v+=12)for(let a=0;a<3;a++){const x=mesh[i+v+a];if(x<mn[a])mn[a]=x;if(x>mx[a])mx[a]=x;}n+=36;}
-    const c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];parts.push({first,count:n/12-first,c,r:Math.hypot(mx[0]-c[0],mx[1]-c[1],mx[2]-c[2])});}
-   const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out,gl.STATIC_DRAW);
-   for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:mesh.length/12,tag,parts});}}
+   // (a corner the same as one of the last few is that one again: a cell's two triangles share two of theirs)
+   const out=new Float32Array(mesh.length),ix=new Uint32Array(mesh.length/12),parts=[];let n=0,m=0;
+   for(const k of[...tiles.keys()].sort((a,b)=>a-b)){const first=m,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+    for(const i of tiles.get(k))for(let v=i;v<i+36;v+=12){for(let a=0;a<3;a++){const x=mesh[v+a];if(x<mn[a])mn[a]=x;if(x>mx[a])mx[a]=x;}
+     for(let j=0;j<12;j++)out[n+j]=mesh[v+j];
+     let q=n-12;for(const lo=Math.max(0,n-60);q>=lo;q-=12){let j=0;while(j<12&&out[q+j]===out[n+j])j++;if(j===12)break;}
+     if(q>=Math.max(0,n-60))ix[m++]=q/12;else{ix[m++]=n/12;n+=12;}}
+    const c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];parts.push({first,count:m-first,c,r:Math.hypot(mx[0]-c[0],mx[1]-c[1],mx[2]-c[2])});}
+   const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,out.subarray(0,n),gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
+   for(const[l,off]of[[0,0],[1,12],[7,24],[8,36]]){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,3,gl.FLOAT,false,48,off);}gl.bindVertexArray(null);this.terrs.push({vao,count:m,tag,parts});}}
  // each square of trees gets its trees as pictures too (a tree's pieces all stand at its x,z: the same square)
  treeBoards(cells,T,CH){const gl=this.gl;if(!this.bbQuad){this.bakeTrees();const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,0,1,0,-1,.42,1,.42,-.32,1,.32,1]),gl.STATIC_DRAW);this.bbQuad=b;}
   const by=new Map();for(let i=0;i<T.length;i+=5){const k=Math.floor(T[i]/CH)+','+Math.floor(T[i+2]/CH);if(!by.has(k))by.set(k,[]);by.get(k).push(T[i],T[i+1],T[i+2],T[i+3],T[i+4]);}
@@ -1026,39 +1038,41 @@ class RT{
   this.shF=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,t,0);gl.drawBuffers([gl.NONE]);}
  // P: the frustum planes to cull the static squares by; lod(square): its detail (2: the far one, without the studs);
  // px: the fewest pixels a piece must cover to be drawn (a square's pieces are largest first: draw the leading run)
- drawAll(u,castOnly,P,lod,px=0){const gl=this.gl,S=this.stats;let box=-1;   // (uBox: set only when it changes)
-  for(const ch of this.chunks){if(ch.tag&&this.hide.has(ch.tag))continue;if(P&&!sphereIn(P,ch.c,ch.r))continue;const l=lod?lod(ch):0;if(!castOnly)S.chunks++;const min=px/ch.ppm;
+ drawAll(u,castOnly,P,lod,px=0){const gl=this.gl,S=this.stats;let box=-1;const half=!castOnly&&this.lite;   // (uBox: set only when it changes; half: three sides of a box, VS_LITE)
+  for(const ch of this.chunks){if(ch.tag&&this.hide.has(ch.tag))continue;const l=lod?lod(ch):0;if(ch.stud&&(castOnly||l>=2))continue;if(P&&!sphereIn(P,ch.c,ch.r))continue;if(!castOnly)S.chunks++;const min=px/ch.ppm;
    // (far trees: as pictures, after the pieces; the shadow map keeps the pieces)
    if(ch.bb&&!castOnly&&l>=2){if(u){this.bbQ.push(ch);S.boards+=ch.bb.n;}continue;}
    for(const d of ch.items){if(castOnly&&(!d.cast||d.type==='stud'))continue;if(l>=2&&d.type==='stud')continue;const v=d.vaos[l];
     let n=d.inst;if(min>0&&d.sz[n-1]<min){let a=0,b=n;while(a<b){const m=(a+b)>>1;if(d.sz[m]>=min)a=m+1;else b=m;}n=a;}
     if(!castOnly){S.inst+=n;S.small+=d.inst-n;}if(!n)continue;
-    if(u&&u.uBox&&box!==d.box){gl.uniform1i(u.uBox,box=d.box);}gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,v.count,gl.UNSIGNED_SHORT,0,n);}}
-  for(const d of this.dyn){if(!d.inst||(castOnly&&(!d.cast||d.type==='stud')))continue;if(!castOnly)S.inst+=d.inst;if(u&&u.uBox&&box!==d.box){gl.uniform1i(u.uBox,box=d.box);}gl.bindVertexArray(castOnly?d.vaoSh:d.vao);gl.drawElementsInstanced(gl.TRIANGLES,castOnly?d.countSh:d.count,gl.UNSIGNED_SHORT,0,d.inst);}
+    if(u&&u.uBox&&box!==d.box){gl.uniform1i(u.uBox,box=d.box);}gl.bindVertexArray(v.vao);gl.drawElementsInstanced(gl.TRIANGLES,half&&d.box?18:v.count,gl.UNSIGNED_SHORT,0,n);}}
+  for(const d of this.dyn){if(!d.inst||(castOnly&&(!d.cast||d.type==='stud')))continue;if(!castOnly)S.inst+=d.inst;if(u&&u.uBox&&box!==d.box){gl.uniform1i(u.uBox,box=d.box);}gl.bindVertexArray(castOnly?d.vaoSh:d.vao);gl.drawElementsInstanced(gl.TRIANGLES,castOnly?d.countSh:half&&d.box?18:d.count,gl.UNSIGNED_SHORT,0,d.inst);}
   for(const t of this.terrs){if(t.tag&&this.hide.has(t.tag))continue;if(u&&u.uBox&&box!==0){gl.uniform1i(u.uBox,box=0);}gl.bindVertexArray(t.vao);gl.vertexAttrib3f(2,0,0,0);gl.vertexAttrib3f(3,1,1,1);gl.vertexAttrib3f(4,1,0,0);gl.vertexAttrib3f(5,0,1,0);gl.vertexAttrib3f(6,0,0,1);
-   if(!P){gl.drawArrays(gl.TRIANGLES,0,t.count);continue;}
-   let s=-1,e=0;for(const q of t.parts){if(!sphereIn(P,q.c,q.r))continue;if(s>=0&&q.first===e)e+=q.count;else{if(s>=0)gl.drawArrays(gl.TRIANGLES,s,e-s);s=q.first;e=q.first+q.count;}}
-   if(s>=0)gl.drawArrays(gl.TRIANGLES,s,e-s);}
+   const run=(a,n)=>gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,a*4);if(!P){run(0,t.count);continue;}
+   let s=-1,e=0;for(const q of t.parts){if(!sphereIn(P,q.c,q.r))continue;if(s>=0&&q.first===e)e+=q.count;else{if(s>=0)run(s,e-s);s=q.first;e=q.first+q.count;}}
+   if(s>=0)run(s,e-s);}
   gl.bindVertexArray(null);}
  // cam:{pos,target,up,fov,near,far} L: look, F: fx {shadowRes,shCenter,shHalf,ao,aoRad,tilt:{y,w,r,amt},depth:{z,range,r,amt},speed,time,fade}
- frame(cam,L,F,IW,IH){const gl=this.gl,OW=this.c.width,OH=this.c.height;this.targets(IW,IH);const R=this.res;
+ frame(cam,L,F,IW,IH){const gl=this.gl,OW=this.c.width,OH=this.c.height;
   const view=lookAt(cam.pos,cam.target,cam.up||[0,1,0]),proj=persp(cam.fov*Math.PI/180,OW/OH,cam.near,cam.far);const VP=m4mul(proj,view),inv=m4inv(VP);this.VP=VP;
   // each square's detail from how many pixels a metre covers there (a higher bias: lower detail sooner)
   // (ppm: the true pixels a metre covers, for leaving out pieces smaller than F.smallPx pixels; the quality raises that)
   planesOf(VP,this.Pc);const kpx=IH/(2*Math.tan(cam.fov*Math.PI/360)),bias=Math.pow(2,F.lodBias||0);this.stats.chunks=0;this.stats.inst=0;this.stats.small=0;this.stats.boards=0;this.bbQ.length=0;
-  for(const ch of this.chunks){const ppm=ch.ppm=kpx/Math.max(1,len(sub(ch.c,cam.pos))-ch.r);ch.lod=ppm>20*bias?0:ppm>6*bias?1:2;}
+  const[ex,ey,ez]=cam.pos;for(const ch of this.chunks){const cx=ch.c[0]-ex,cy=ch.c[1]-ey,cz=ch.c[2]-ez,ppm=ch.ppm=kpx/Math.max(1,Math.sqrt(cx*cx+cy*cy+cz*cz)-ch.r);ch.lod=ppm>20*bias?0:ppm>6*bias?1:2;}
   this.sortDynamic(cam.pos,kpx,bias,F.smallPx||0,this.Pc,F.shadows===false?0.5:10);
   // shadow
-  this.shadow(F.shadowRes);const SS=this.shRes;const c=F.shCenter,h=F.shHalf;const lv0=lookAt(add(c,scl(L.sun,150)),c,[0,1,0]);
+  const SS=F.shadowRes;const c=F.shCenter,h=F.shHalf;const lv0=lookAt(add(c,scl(L.sun,150)),c,[0,1,0]);
   const unit=2*h/SS;let q=m4p(lv0,c);const snap=[Math.round(q[0]/unit)*unit-q[0],Math.round(q[1]/unit)*unit-q[1]];
   const lp=ortho(-h+snap[0],h+snap[0],-h+snap[1],h+snap[1],150-90,150+90);const LVP=m4mul(lp,lv0);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.viewport(0,0,SS,SS);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
-  // (no shadows: the map stays cleared, so everything is lit)
-  if(F.shadows!==false){planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);gl.enable(gl.CULL_FACE);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1),(F.smallPx||0)*2);gl.disable(gl.CULL_FACE);}gl.disable(gl.POLYGON_OFFSET_FILL);
+  // (without shadows the map is never read: no pass over it, which an old iPad's tile GPU pays for even when empty)
+  if(F.shadows!==false){this.shadow(SS);gl.bindFramebuffer(gl.FRAMEBUFFER,this.shF);gl.viewport(0,0,SS,SS);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
+  planesOf(LVP,this.Pl);gl.useProgram(this.P.depth.p);gl.uniformMatrix4fv(this.P.depth.u.uVP,false,LVP);gl.uniformMatrix4fv(this.P.depth.u.uView,false,lv0);gl.enable(gl.CULL_FACE);this.drawAll(null,true,this.Pl,ch=>Math.min(2,ch.lod+1),(F.smallPx||0)*2);gl.disable(gl.CULL_FACE);}gl.disable(gl.POLYGON_OFFSET_FILL);
   // scene: colour, position and normal for ambient occlusion and depth blur; colour alone without them (thin)
   const thin=!F.ao&&!(F.depth&&F.depth.amt>0);
   // straight to the screen when nothing comes after the scene (no bloom, no blur, no speed lines; the canvas its size)
   const direct=!!F.direct&&thin&&F.bloom===false&&!(F.taps>0)&&!(F.speed>0.001)&&IW===OW&&IH===OH;this.direct=direct;
+  // (the passes' own pictures only when there are passes: made for nothing at every change of size before)
+  if(!direct)this.targets(IW,IH);const R=this.res;
   const gb=`#define GBUF ${thin?1:3}\n#define DIRECT ${direct?1:0}\n`;
   gl.bindFramebuffer(gl.FRAMEBUFFER,direct?null:thin?R.fScene1:R.fScene);gl.viewport(0,0,IW,IH);gl.clearColor(0,0,0,direct?1:0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const setSky=u=>{gl.uniform3fv(u.uSkyTop,L.skyTop);gl.uniform3fv(u.uSkyHor,L.skyHor);gl.uniform3fv(u.uGround,L.ground);gl.uniform3fv(u.uSun,L.sun);gl.uniform3fv(u.uSunCol,L.sunCol);};
@@ -1189,10 +1203,17 @@ function setup(){
  G.guests.forEach((g,i)=>{const r=grng();if(r<0.58){startSki(g,Math.floor(grng()*paths.length),grng()*0.9);}else if(r<0.72){const lf=gpick(lifts);joinQueue(g,lf.li);g.pos=slotPos(lf,lf.queue.length-1);}else if(r<0.84){g.state='inside';g.timer=gr(2,30);g.pos=[...G.door];}else{const lf=gpick(lifts),c=gpick(lf.chairs);if(c.s<lf.up.len&&c.riders.length<lf.T.seats-1){c.riders.push(g);g.state='lift';g.chair=c;g.lift=lf.li;}else startSki(g,Math.floor(grng()*paths.length),grng()*0.5);}});
  for(let i=0;i<10;i++){const g=G.guests[i*17+3];if(g.state!=='ski')continue;goTrain(g,i%STATIONS.length);g.pos=[...g.spot];g.state='platform';}
 }
-function newGuest(i){const board=grng()<0.18;const skill=grng();
+// (every field a guest is ever given, from the start and in this order, unset: given one by one as things happened, each
+// guest was laid out its own way, and every g.something in the game was a slow look-up. A new field goes here too)
+function newGuest(i){const U=undefined,board=grng()<0.18;const skill=grng();
  return{id:i,name:NAMES[i%NAMES.length]+(i>=NAMES.length?' '+String.fromCharCode(65+Math.floor(i/NAMES.length)):''),skill,board,
   app:{jacket:gpick(JACK),pants:gpick(PANTS),skin:gpick(SKIN),helmet:gpick(HELM),skiCol:gpick(SKIC),board:board?gpick(SKIC):null,goggle:grng()<.5?hex('#F59E0B'):hex('#38BDF8'),glove:hex('#20242B'),stripe:grng()<.3?C.white:null,head:'helmet',backpack:grng()<.2?gpick(JACK):null},
-  pos:[50,2.4,52],yaw:0,state:'idle',v:0,d:0,path:0,phase:grng()*6.28,freq:gr(.25,.5),timer:0,target:null,fallT:0,ctrl:false};}
+  pos:[50,2.4,52],yaw:0,state:'idle',v:0,d:0,path:0,phase:grng()*6.28,freq:gr(.25,.5),timer:0,target:null,fallT:0,ctrl:false,
+  need:U,owl:U,lampOn:U,mood:U,jt:U,jd:U,jh:U,jy:U,spin:U,spinA:U,waveT:U,waveCd:U,cheerT:U,throwT:U,dance:U,arms:U,toy:U,sled:U,
+  sledMv:U,lift:U,slot:U,ready:U,chair:U,door:U,goal:U,grp:U,rank:U,lead:U,at:U,sp:U,st:U,dest:U,spot:U,wait:U,train:U,kid:U,cu:U,
+  cs:U,cth:U,cP:U,trk:U,cT:U,pp:U,off:U,py:U,yo:U,dp:U,dy:U,slide:U,sw:U,hiding:U,holding:U,help:U,lostNext:U,lostT:U,wasLost:U,
+  tagV:U,tagLift:U,ev:U,evMv:U,evWalk:U,sky:U,skyMv:U,sl:U,patrolBy:U,buriedYaw:U,script:U,remote:U,rv:U,push:U,pushPh:U,walking:U,
+  animalCd:U,trollCd:U,litT:U};}
 // A skier's turns: across the run and back like a real one, not a wiggle down the middle. cu: how far from the middle
 // (metres, along the run's left normal), cth: the heading off the way down, cs: the side it is heading for. Beginners
 // and children cross nearly the whole width at a steep angle and turn slowly; good skiers make shorter, quicker turns
@@ -1265,8 +1286,9 @@ function nightfall(on){if(G.t<2)return;toast(on?tr('🌙 Good night! The lamps a
 // what to say about what a guest wants (the card)
 function wantsText(g){if(g.ctrl||g.remote)return'';const N=needsOf(g),w=NEEDS.filter(n=>N[n]>=.5).sort((a,b)=>N[b]-N[a]).slice(0,2);return w.length?w.map(n=>tr(NEED_W[n])).join(' · '):tr('😊 Happy');}
 // the bubble over a guest: a feeling just had, where they are going, or what they want badly
+const BUBBLE_ST=new Set(['ski','queue','toQueue','lift','toPiste','fallen']);
 function bubbleOf(g){if(g.mood)return g.mood.e;if(g.ctrl||g.remote||g.hiding)return null;if(g.state==='toLodge'&&g.goal)return NEED_E[g.goal];if(g.state==='toSchool')return'🎓';if(g.state==='toy'&&g.toy&&g.toy.phase==='walk')return{cocoa:'☕',bonfire:'🔥',speaker:'🎶'}[g.toy.t.kind]||'☕';
- if(['ski','queue','toQueue','lift','toPiste','fallen'].includes(g.state)){const t=topNeed(g);if(t.v>=.75)return NEED_E[t.k];}return null;}
+ if(BUBBLE_ST.has(g.state)){const N=needsOf(g);if(N.cold>=.75||N.hungry>=.75||N.tired>=.75||N.loo>=.75)return NEED_E[topNeed(g).k];}return null;}
 
 // ---------- simulation ----------
 function simulate(dt){G.t+=dt;
@@ -1333,7 +1355,8 @@ function seatOn(g,c,i,nr){const cp=chairPos(c),kind=G.lifts[c.li].T.kind;g.yaw=c
  if(kind==='gondola')g.pos=cp.g.at([(i%2-.5)*.6,-2.62,(Math.floor(i/2)-1)*.45]);
  else if(kind==='tbar'){const q=cp.g.at([(i-(nr-1)/2)*.5,0,-.2]);g.pos=[q[0],hAt(q[0],q[2]),q[2]];}
  else g.pos=cp.g.at([(i-(nr-1)/2)*.42,-1.16-.42,.05]);}
-function chairPos(c){const lf=G.lifts[c.li],up=lf.up.len;let p,fy;if(c.s<up){p=polyAt(lf.up,c.s);fy=lf.yawL;}else{p=polyAt(lf.dn,c.s-up);fy=lf.yawL+Math.PI;}
+const chairAt=c=>{const lf=G.lifts[c.li],up=lf.up.len;return c.s<up?polyAt(lf.up,c.s):polyAt(lf.dn,c.s-up);};
+function chairPos(c,p=chairAt(c)){const lf=G.lifts[c.li],fy=c.s<lf.up.len?lf.yawL:lf.yawL+Math.PI;
  // a stopped lift: the chairs (and whoever sits in them) swing on the cable
  const sw=LIFTFIX.sway(c.li)*Math.sin(G.t*2.3+c.ci*1.7);return{p,fy,g:new Grp(p,sw?m3mul(rY(fy),rX(sw)):rY(fy))};}
 
@@ -1643,8 +1666,7 @@ function drawDynamic(cam){TGT=DYN;for(const g of['cast','nocast'])for(const t of
  for(const lf of G.lifts){const T=lf.T,w=T.seats*.42+.07;
   if(!lf.bs){const pts=[...lf.up.P||[],...lf.dn.P||[]];if(pts.length){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const q of pts)for(let a=0;a<3;a++){mn[a]=Math.min(mn[a],q[a]);mx[a]=Math.max(mx[a],q[a]);}const c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2-1,(mn[2]+mx[2])/2];lf.bs={c,r:Math.hypot(mx[0]-c[0],mx[1]-c[1],mx[2]-c[2])+3};}else lf.bs={c:[0,0,0],r:1e9};}
   if(!sphereIn(VW.P,lf.bs.c,lf.bs.r+cm))continue;
-  for(const c of lf.chairs){const cp=chairPos(c),g=cp.g,upSide=c.s<lf.up.len;
-  if(!sphereIn(VW.P,[cp.p[0],cp.p[1]-1.2,cp.p[2]],2+cm))continue;
+  for(const c of lf.chairs){const at=chairAt(c);if(!sphereIn(VW.P,[at[0],at[1]-1.2,at[2]],2+cm))continue;const cp=chairPos(c,at),g=cp.g,upSide=c.s<lf.up.len;
   if(!c.riders.length&&!(G.sel&&G.sel.chair===c)&&VW.k/Math.max(1,len(sub(cp.p,cam.pos)))/fb<4){
    if(T.kind==='gondola')g.box([0,-1.9,0],[1.5,1.5,1.6],lf.col,MAT(.85));else if(T.kind==='tbar')g.box([0,-.5,0],[.05,1,.05],C.dgrey,MAT(.8));else{g.box([0,-.55,0],[.05,1.1,.05],C.dgrey,MAT(.8));g.box([0,-1.05,0],[w,.4,.4],lf.col,MAT(.8));}continue;}
   if(T.kind==='gondola'){if(G.k>0.9&&G.sel&&G.sel.chair===c)continue;// (the player is inside it)
@@ -1734,14 +1756,18 @@ function flight(dt){const I=G.iso,F=I.fly;if(!F)return;F.t+=dt;const u=Math.min(
  if(u>=1){I.fly=null;I.halfGoal=I.halfH=F.h1;if(F.then)F.then();}}
 // ---------- smooth guests: a guest that jumps (into a chair, off a lift, taken over by a friend) slides there instead ----------
 const wrapA=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
-function settle(dt){const k=Math.exp(-dt*7);
- for(const g of G.guests){if(!g.pp){g.pp=[...g.pos];g.off=[0,0,0];g.py=g.yaw;g.yo=0;g.dp=[...g.pos];g.dy=g.yaw;}
-  const jx=g.pp[0]-g.pos[0],jy=g.pp[1]-g.pos[1],jz=g.pp[2]-g.pos[2],d=Math.sqrt(jx*jx+jy*jy+jz*jz);
-  if(g.state==='inside'||d>20){g.off[0]=g.off[1]=g.off[2]=0;}else if(d>Math.max(0.7,30*dt)){g.off[0]+=jx;g.off[1]+=jy;g.off[2]+=jz;}
-  const a=wrapA(g.py-g.yaw);if(Math.abs(a)>Math.max(0.6,9*dt))g.yo=wrapA(g.yo+a);
-  for(let i=0;i<3;i++){g.off[i]*=k;g.pp[i]=g.pos[i];g.dp[i]=g.pos[i]+g.off[i];}g.yo*=k;g.py=g.yaw;g.dy=g.yaw+g.yo;}}
+// (slide: whether there is anything to smooth. Nearly every guest is just where they are, and is left alone)
+function settle(dt){const k=Math.exp(-dt*7),far=Math.max(0.7,30*dt),turn=Math.max(0.6,9*dt);
+ for(const g of G.guests){const p=g.pos;if(!g.pp){g.pp=[...p];g.off=[0,0,0];g.py=g.yaw;g.yo=0;g.dp=[...p];g.dy=g.yaw;}
+  const q=g.pp,o=g.off,jx=q[0]-p[0],jy=q[1]-p[1],jz=q[2]-p[2],d2=jx*jx+jy*jy+jz*jz;
+  if(g.state==='inside'||d2>400){o[0]=o[1]=o[2]=0;}else if(d2>far*far){o[0]+=jx;o[1]+=jy;o[2]+=jz;}
+  if(g.py!==g.yaw){const a=wrapA(g.py-g.yaw);if(Math.abs(a)>turn)g.yo=wrapA(g.yo+a);}
+  q[0]=p[0];q[1]=p[1];q[2]=p[2];g.py=g.yaw;
+  o[0]*=k;o[1]*=k;o[2]*=k;g.yo*=k;
+  if(g.slide=Math.abs(o[0])+Math.abs(o[1])+Math.abs(o[2])+Math.abs(g.yo)>1e-3){const e=g.dp;e[0]=p[0]+o[0];e[1]=p[1]+o[1];e[2]=p[2]+o[2];g.dy=g.yaw+g.yo;}
+  else o[0]=o[1]=o[2]=g.yo=0;}}
 // (drawing reads the smoothed place: swapped in around the guests' drawing, then back)
-function swapDrawn(){for(const g of G.guests)if(g.dp){let t=g.pos;g.pos=g.dp;g.dp=t;t=g.yaw;g.yaw=g.dy;g.dy=t;}}
+function swapDrawn(){for(const g of G.guests)if(g.slide){let t=g.pos;g.pos=g.dp;g.dp=t;t=g.yaw;g.yaw=g.dy;g.dy=t;}}
 // ---------- frame ----------
 function lerpLook(a,b,t){for(const k in b){if(Array.isArray(b[k]))a[k]=a[k]?a[k].map((v,i)=>mix(v,b[k][i],t)):b[k].slice();else if(typeof b[k]==='number')a[k]=a[k]==null?b[k]:mix(a[k],b[k],t);}a.sun=norm(a.sun);}
 let last=performance.now(),fpsAcc=0,fpsN=0;
@@ -1768,8 +1794,10 @@ function frame(now){requestAnimationFrame(frame);// first, so one bad frame does
  const IW=W2,IH=H2;G.renderH=IH;const k=G.k,e3=ease(smooth(0.3,1,k));
  const t1=performance.now();const cam=camera();drawDynamic(cam);
  const L=CRYSTALS.look(Object.assign({},G.look,{fog:mix(0.011,0.0055,e3),fogStart:(cam.dist+22)*(1-e3)}));
+ // (speed: the lines at the edges, on levels with a final pass. At the cheapest they had switched the whole of it back
+ // on, off-screen pictures and all, whenever the player skied)
  const F={direct:Q.fx>=7,shadowRes:Q.shadowRes||1024,shadows:Q.shadows,bloom:Q.bloom,lodBias:Q.lodBias,smallPx:Q.smallPx,pcf:Q.pcf,taps:Q.taps,shCenter:cam.k>0.5?add(cam.pos,scl(norm(sub(cam.target,cam.pos)),14)):cam.target,shHalf:mix(Math.max(22,I.halfH*1.9),26,ease(k)),ao:Q.ao,aoRad:mix(clamp(I.halfH/25,.3,.8),.4,ease(k)),
-  tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5),
+  tilt:{y:0.46,w:0.11,r:9*H2/1080,amt:1-smooth(0.15,0.55,k)},depth:{z:mix(12,6,G.vk),range:40,r:3*H2/1080,amt:0},speed:Q.taps>0&&G.mode==='fps'&&G.sel.state==='player'?G.pl.v/KID.vmax*KID.blur:0,time:G.t,fade:Math.min(1,G.t*1.5),
   lamps:(L.lampK||0)>0.01?pickLamps(cam.k>0.5?cam.pos:cam.target):null,lampN:Q.lamps};
  const VP=rt.frame(cam,L,F,IW,IH);G.VP=VP;updateHUD(VP);
  // every 300th frame: wait for the GPU to finish it (a one-pixel read), for the frame report's GPU time

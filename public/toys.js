@@ -307,6 +307,7 @@ const TOYS = (() => {
     const near = T.items.filter((t) => kinds.includes(t.kind) && flat(g.pos, t.p) < maxD).sort((a, b) => flat(g.pos, a.p) - flat(g.pos, b.p));
     return near.some((t) => visit(g, t));
   }
+  const WAVES = new Set(['ski', 'toQueue', 'queue', 'toLodge', 'toPiste', 'regroup', 'tag']), DANCES = new Set(['queue', 'toQueue', 'toPiste', 'toLodge', 'ski', 'platform']);
   function guests(dt) {
     const snowmen = T.items.filter((t) => t.kind === 'snowman'), ramps = T.items.filter((t) => t.kind === 'ramp'), speakers = T.items.filter((t) => (t.kind === 'speaker' || t.kind === 'stage') && !t.ghost && !t.hide);
     for (const g of G.guests) {
@@ -317,7 +318,7 @@ const TOYS = (() => {
         g.jt -= dt; const u = 1 - Math.max(0, g.jt) / g.jd;
         g.jy = 4 * g.jh * u * (1 - u); g.spinA = g.spin * u;
         if (g.jt <= 0) { g.jy = 0; g.spinA = 0; puff(g.pos, 10, 1.6, 2.4); }
-      } else if (g.state === 'ski') {
+      } else if (g.state === 'ski' && ramps.length) {
         const f = fwdOf(g.yaw);
         for (const t of ramps) {
           const d = sub(g.pos, t.p), tf = fwdOf(t.yaw), along = d[0] * tf[0] + d[2] * tf[2], side = d[0] * tf[2] - d[2] * tf[0];
@@ -329,7 +330,7 @@ const TOYS = (() => {
         }
       }
       // a wave at the snowmen
-      if (!(g.waveT > 0) && G.t > (g.waveCd || 0) && ['ski', 'toQueue', 'queue', 'toLodge', 'toPiste', 'regroup', 'tag'].includes(g.state)) {
+      if (!(g.waveT > 0) && G.t > (g.waveCd || 0) && snowmen.length && WAVES.has(g.state)) {
         for (const t of snowmen) if (!t.ghost && !t.hide && flat(g.pos, t.p) < 5) { g.waveT = 2; g.waveCd = G.t + 25; t.waveT = 2; break; }
       }
       // at a cocoa stand, a fire or the music
@@ -384,7 +385,7 @@ const TOYS = (() => {
         }
       }
       // standing near the music: a dance, right there in the queue
-      if (!dancing && speakers.length && ['queue', 'toQueue', 'toPiste', 'toLodge', 'ski', 'platform'].includes(g.state)) for (const t of speakers) if (flat(g.pos, t.p) < (g.state === 'ski' ? 8 : 14)) { dancing = true; break; }
+      if (!dancing && speakers.length && DANCES.has(g.state)) for (const t of speakers) if (flat(g.pos, t.p) < (g.state === 'ski' ? 8 : 14)) { dancing = true; break; }
       if (dancing && g.state !== 'ski') g.jy = Math.abs(Math.sin(G.t * 6 + g.id)) * 0.18; else if (g.dance && !(g.jt > 0)) g.jy = 0;
       g.dance = dancing;
       // what the arms are doing

@@ -180,7 +180,9 @@ The governor moves three dials, one at a time, by what is slowing the frame:
 - **Effect level** 0-8: finer to coarser shadows (a softer filter with fewer samples), ambient occlusion off, a
   detail bias, bloom off, a lighter tilt-shift blur, shadows off, and the lowest detail everywhere with no blur. Each
   level's shaders are compiled for it, so what it turns off costs nothing; without ambient occlusion the scene writes
-  colour alone. A tablet has two more steps below half resolution, for an old one like an iPad Air 2. At night the
+  colour alone. The last level draws straight to the screen, with no shadow pass, no off-screen pictures and only the
+  three sides of each box that can face the camera. A tablet has two more steps below half resolution, for an old one
+  like an iPad Air 2, and climbs among the last steps at most once in 20 s: each change of size is a long frame. At night the
   twelve lamps nearest the camera (and headlamps) light the snow: six from level 4, none from level 7; by day the
   shaders without them run. The night version is compiled in the background during the day
   (`KHR_parallel_shader_compile`), so nightfall doesn't freeze the game while it compiles. The snow's corduroy
@@ -189,7 +191,7 @@ The governor moves three dials, one at a time, by what is slowing the frame:
 
 Detail follows size on screen. The static scene is cut into 32 m squares; each frame draws only the squares in view
 (and only those in the light's box for the shadow map), each with 12-, 7- or 5-sided round shapes and, far away,
-without the studs. Each square keeps its pieces largest first, so a frame draws only those that cover at least a
+without the studs (these in squares of 16 m, so a near one doesn't bring far ones along). Each square keeps its pieces largest first, so a frame draws only those that cover at least a
 pixel on screen (1.5, 2 and 2.5 px at the lower effect levels; twice that in the shadow map). Moving things (guests,
 chairs, gondolas, the train, toys) get the same three levels piece by piece each frame, from each piece's own distance.
 Guests out of view are skipped; far ones are a few boxes, very far ones two. So are the toys, the star trails, the

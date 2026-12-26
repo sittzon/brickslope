@@ -383,7 +383,11 @@ pad.onDevice = (d) => {
 // (a tablet gets two steps below fieldkit's half resolution: an old one, like an iPad Air 2, still has somewhere to go
 // once every effect is off; fewer pixels than that bought nothing there: its cost is the corners, game.js VS_LITE)
 const CLS = deviceClass(), QKEY = 'brickslope.picture';
-const POL = CLS === 'tablet' ? { ...policyFor(CLS), steps: [...policyFor(CLS).steps, [0.43, 8], [0.36, 8]] } : policyFor(CLS);
+// Among those last steps size buys an old tablet little, and every change of it is a long frame: the iPad had changed
+// size every few seconds all session, up on trial and down again. So on them (alloc) it climbs once in 20 s at most, and
+// at the very lowest the game's own work keeps some room too (CPU level 1).
+const TABLET = [...policyFor('tablet').steps, [0.43, 8], [0.36, 8]];
+const POL = CLS === 'tablet' ? { ...policyFor(CLS), steps: TABLET, alloc: TABLET.map((_, i) => TABLET[i + 1]?.[1] === 8), cpuAtGpuFloor: 1 } : policyFor(CLS);
 const PRESET = {
   high: { gpu: 0, cpu: 0 },
   medium: { gpu: Math.max(0, POL.steps.findIndex(([, fx]) => fx >= 3)), cpu: 1 },
@@ -396,6 +400,7 @@ const governor = new QualityGovernor({
   device: CLS, policy: POL, cpuLevels: 3,
   profile: deviceProfile({ storage: localStorage, key: 'brickslope.quality', id: CLS }),
   pins: () => PRESET[picture] || {},
+  safe: () => CLS !== 'tablet',   // (no moment is: the map and the camera flights are held frames, which it doesn't judge)
   apply: ({ gpu, cpu }) => setQuality(gpu[0], gpu[1], cpu, CLS === 'desktop'),
 });
 HOOKS.gate = (now) => { governor.tick(now); return governor.shouldDraw(now); };
